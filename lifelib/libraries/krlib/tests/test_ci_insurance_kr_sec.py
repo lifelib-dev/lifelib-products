@@ -89,17 +89,19 @@ tests (its §5) and the product's own facts:
 * C2, the fingerprint: every committed point computes what the model computed when its E
   step ended, frozen near the end of this module, in a commit of its own, before its C step
   changed anything (USLIB-SEC-PLAN.md §5.4).
-* The representation, in modelx, in seconds but for the twins' sums: the claims' total,
-  its five kinds left to right in S's order, S's to the last bit, and its order shown on a
+* The representation, in modelx, in seconds but for the twins' sums: the claims' total, its
+  five kinds left to right in S's order, S's to the last bit, and its order shown on a
   committed row; the three sums S takes with ``sum`` over many terms, the payable post-CI
   residual's, the post-CI deaths' under the loan and the decrement sum's total, each
-  ``sum``'s loop written out, S's to the last bit, each loop's order shown on a row of the
-  test's making, and each at an infinite total; every decode on every value; the padding
-  and each reader refusing outside its array at both ends; the age arrays held from their
-  tables' first ages; each vector's dtype, shape and source and each code as the
-  docstrings state them; Python numbers from every cell; the spec's sizes and the sample's
-  limit as their comments derive them; the runner's rebuild; what the vectors cannot hold
-  and the codes no cell takes; and the one power past the largest float.
+  ``sum``'s loop written out, S's to the last bit on the anchor's and the loan point's
+  twins by default and on every twin with the full grid, each loop's order, block by block,
+  shown on rows of the test's making, and each at an infinite total; the totals the model
+  forms of its own, the carried cohorts' and the causes', in S's order; every decode on
+  every value; the padding and each reader refusing outside its array at both ends; the age
+  arrays held from their tables' first ages; each vector's dtype, shape and source and each
+  code as the docstrings state them; Python numbers from every cell; the spec's sizes and
+  the sample's limit as their comments derive them; the runner's rebuild; what the vectors
+  cannot hold and the codes no cell takes; and the one power past the largest float.
 * The compiled model (the C step), each test marked ``cython``: C4 on the splice grid's
   core, at the contract's extremes, where the caps bind, on points counting no pre-CI
   policy, at an infinite total, where a sum's order shows and on keys written as floats;
@@ -121,20 +123,22 @@ issue, is compared as S's ratio to its value at ``d`` (:func:`_compare`).
 
 **The core grid and the full one** (KRLIB-SEC-PLAN.md KR6).  T2 and T3 over every S point
 and variant at every month, about 450 cases, run by default on a core, chosen so that
-between them they reach every branch, every opening-state column, every kind of valuation
-month and both sides of every ``min`` and ``max`` the full grid reaches, which
-``test_the_core_grid_reaches_every_branch`` asserts.  The other cases, and the rules test's
-scan of their rows, carry the ``sec_full`` marker and are skipped, with the reason shown,
-unless ``KRLIB_SEC_FULL=1`` is set.  So do the other cases of T4's tests over the committed
-points and of the float keys' test (``GRIDS``), as in jplib's WholeLife module: the default
-run takes the points among which every counted cell is nonzero and each count check's
-scaling shows (``CORE_POINTS``), or two where the test asks only how a table is read
-(``KEYED_POINTS``), and the full grid the rest.  They are never dropped: one leg of the CI
-matrix sets it, and ``KRLIB_SEC_FULL=1 python -m pytest -m sec_full
+between them they reach every opening-state column, every kind of valuation month, and
+every branch and side of a ``min`` or a ``max`` that the reach test's predicates name,
+which ``test_the_core_grid_reaches_every_branch`` asserts, the full grid reaching none of
+them the core does not.  The other cases, and the rules test's scan of their rows, carry
+the ``sec_full`` marker and are skipped, with the reason shown, unless ``KRLIB_SEC_FULL=1``
+is set.  So do the other cases of T4's tests over the committed points and of the float
+keys' test (``GRIDS``), as in jplib's WholeLife module: the default run takes the points
+among which every counted cell is nonzero and each count check's scaling shows
+(``CORE_POINTS``), or two where the test asks only how a table is read (``KEYED_POINTS``),
+and the full grid the rest.  They are never dropped: one leg of the CI matrix sets it, and
+``KRLIB_SEC_FULL=1 python -m pytest -m sec_full
 lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py`` runs them alone.  Each splice
-row is released once it has been read (``_release``), as ``run_sec.py --block`` releases its
-points, S is swept without its O(T^2) decrement sum (``_sweep_s``), and the splice holds one
-S point swept at a time (``_Splice``), since S's cohorts hold the square of each frame.
+row is released once it has been read (``_release``), as ``run_sec.py --block`` releases
+its points, S is swept without its O(T^2) decrement sum (``_sweep_s``), and the splice
+holds one S point swept at a time (``_Splice``), since S's cohorts hold the square of each
+frame.
 
 Every test keeps four rules.  Each model is read under a name of its own and closed:
 ``conftest.ci_insurance`` reads S under its default name, and reading a model under a name
@@ -187,7 +191,7 @@ from kr_sec_support import (
     temp_inputs, twin_mismatches)
 from kr_sec_support import (
     compiled_case, compiled_mismatches, exact_here, reporting_cells, run_compiled)
-from kr_sec_support import _CI_CODED, _ci_c4_also
+from kr_sec_support import _CI_CODED, _ci_c4_also, _float_texts
 
 SEC, TWIN = "CI_KR_SEC", "CI_KR_S"
 TABLE, COHORTS = "model_point_table_sec.csv", "ci_cohort_sec.csv"
@@ -350,12 +354,16 @@ CORE_SPLICES = {
     ("derived", 16, 828): "the mortality cap binding below the terminal age",
     ("derived", 20, 60): "a 무해지 draw of nothing, inside its 납입기간",
     ("derived", 22, 60): "the loan drawn at t = 0 at the largest cover, 10년납 표준형",
+    ("derived", 25, 60): ("the 110% floor drawn at year 5: the post-CI deaths cohort by "
+                          "cohort, a carried 감액 and a formed full nominal above the floor"),
+    ("derived", 26, 1): "a 납입기간 of a year: the log-linear curve at its target rate",
 }
 CORE_FUTURES = {
     (1, 1): "issued a month off the valuation anniversaries",
     (13, 13): "the premiums paid binding, a loan, a year and a month on",
     (12, 120): "the longest cover, 전기납, issued at the horizon",
     (15, 1): "the post-CI factor at 5, every first-year claim a 감액",
+    (25, 1): "the 110% floor's loan issued a month on: a formed 감액 nominal above the floor",
 }
 
 # The core is a subset of the grid, each case one the full grid runs too.
@@ -1268,20 +1276,57 @@ def _post_ci_loan(x, t):
             max(x.resid_nom_max_pp(t), floor))
 
 
+def _cohort_by_cohort(x, t):
+    """Whether month ``t`` of row ``x`` pays a post-CI death cohort by cohort under the
+    loan: the loan between the floor-widened bounds of the cohorts' nominals."""
+    if not x.pols_death_ci(t) > 0.0:
+        return False
+    loan, low, high = _post_ci_loan(x, t)
+    return low < loan < high
+
+
+# The running greatest nominal of the cohorts row x forms from t_entry() on, by flag, which
+# _branches reads for its row and clears: {(id(x), flag): [the greatest by month u]}.
+_FORMED = {}
+
+
+def _formed_above_floor(x, t, flag):
+    """Whether a cohort of ``flag``, ``"FULL"`` or ``"REDUCED"``, formed since ``t_entry()``
+    has a nominal above the floor of month ``t``, which ``max(resid_nominal_pp(...),
+    floor)`` in the post-CI deaths' loop then takes: a 감액 cohort is formed in a month of
+    the first policy year alone, as the loop reads it."""
+    first = x.t_entry()
+    if t <= first:
+        return False
+    runs = _FORMED.get((id(x), flag))
+    if runs is None:
+        code, best, runs = _code(x, flag), -math.inf, []
+        for u in range(first, x.proj_len()):
+            if flag == "FULL" or x.duration_mth(u) < 12:
+                best = max(best, x.resid_nominal_pp(x.duration_mth(u) + 1, code))
+            runs.append(best)
+        _FORMED[id(x), flag] = runs
+    return runs[t - 1 - first] > _floor_at(x, t)
+
+
 # What test_the_core_grid_reaches_every_branch asks of the core's rows in the model's own
 # values, which no column of the table shows: each holds of some core row, or of a core row
 # in some month of its frame.  At the valuation date, every opening-state column in use,
 # the cohorts of each kind, the first months and the first year past them, a loan drawn
 # at t = 0 and a 무해지 draw of nothing, 납입완료 and the CI cover's end at t = 0, a point past
-# that cover and one in its terminal year.  Later in the frame, every branch and both sides
-# of each min and max the full grid reaches: the waiting period's partial month, each kind
-# of acceleration and the 감액 alone in year 1, the nominals above, below and about the
-# floor, the post-CI deaths and lapses, the two mortality caps and the terminal year's
-# spread, each lapse basis in payment and the ultimate past it, the waiver's entrants and
-# its end, a loan drawn in the frame, the post-CI deaths paid cohort by cohort under it, a
-# 무해지 surrender paying nothing, the surrender charge running and the value below it, the
-# premiums paid and the floor binding the benefit, renewal commission, the CI cover ended
-# and the frame's end at the terminal age.
+# that cover and one in its terminal year.  Later in the frame, the branches and the sides
+# of a min or a max each predicate names: the waiting period's partial month, each kind of
+# acceleration and the 감액 alone in year 1, the nominals above, below and about the floor,
+# the post-CI deaths and lapses, the two mortality caps and the terminal year's spread,
+# each lapse basis in payment, a one-year 납입기간's at the curve's target, and the ultimate
+# past it, the waiver's entrants and its end, a loan drawn in the frame, the post-CI deaths
+# paid cohort by cohort under it and that loop taking a carried 감액, a formed 감액 and a
+# formed full cohort's nominal above the floor, a 무해지 surrender paying nothing, the
+# surrender charge running and the value below it, the premiums paid and the floor binding
+# the benefit, renewal commission, the CI cover ended and the frame's end at the terminal
+# age.  The predicates are coarser than the model's branches: M6's review, instrumenting
+# every branch and both sides of every min and max, found four the full grid reached and
+# the core did not, which the four named after M6 now ask (finding 6).
 AT_VALUATION = {
     "a pre-CI count carried": lambda x: (
         x.duration_mth_init() > 0 and x.policy_count() > 0.0),
@@ -1327,6 +1372,10 @@ IN_FRAME = {
         x.is_active(t) and x.age(t) == x.omega_age()),
     "the log-linear lapse in payment": lambda x, t: (
         _in_payment(x, t) and x.lapse_basis() == "log_linear" and x.policy_year(t) > 1),
+    # The curve's branch for a 납입기간 of a year or less, its target rate in the paying
+    # year, which a policy year past the first never reaches (M6's review, finding 6).
+    "a one-year 납입기간's lapse in payment, at the curve's target": lambda x, t: (
+        _in_payment(x, t) and x.lapse_basis() == "log_linear" and x.prem_end() <= 1),
     "the lapse table in payment": lambda x, t: (
         _in_payment(x, t) and x.lapse_basis() == "table" and x.policy_year(t) > 1),
     "the ultimate lapse past 납입완료": lambda x, t: (
@@ -1341,9 +1390,17 @@ IN_FRAME = {
     "a post-CI death under a loan below every amount": lambda x, t: (
         x.pols_death_ci(t) > 0.0
         and 0.0 < _post_ci_loan(x, t)[0] <= _post_ci_loan(x, t)[1]),
-    "a post-CI death paid cohort by cohort under the loan": lambda x, t: (
-        x.pols_death_ci(t) > 0.0
-        and _post_ci_loan(x, t)[1] < _post_ci_loan(x, t)[0] < _post_ci_loan(x, t)[2]),
+    "a post-CI death paid cohort by cohort under the loan": _cohort_by_cohort,
+    # Inside that loop, each side of max(nominal, floor) a cohort's block takes the nominal
+    # on (M6's review, finding 6): the core's loan rows hold every such cohort at the floor.
+    "cohort by cohort, a carried 감액 cohort's nominal above the floor": lambda x, t: (
+        _cohort_by_cohort(x, t)
+        and any(x.resid_nominal_pp_init(j) > _floor_at(x, t)
+                for j in range(1, x.ci_cohorts_reduced_held() + 1))),
+    "cohort by cohort, a 감액 cohort formed since above the floor": lambda x, t: (
+        _cohort_by_cohort(x, t) and _formed_above_floor(x, t, "REDUCED")),
+    "cohort by cohort, a full cohort formed since above the floor": lambda x, t: (
+        _cohort_by_cohort(x, t) and _formed_above_floor(x, t, "FULL")),
     "a 무해지 surrender paying nothing": lambda x, t: (
         x.cv_floor_ratio() == 0.0 and x.pols_lapse(t) > 0.0
         and x.claims(t, _code(x, "LAPSE")) == 0.0),
@@ -1369,10 +1426,14 @@ IN_FRAME = {
 
 def _branches(x):
     """The names in :data:`AT_VALUATION` and :data:`IN_FRAME` that hold of row ``x``."""
-    reached = {what for what, holds in AT_VALUATION.items() if holds(x)}
-    frame = range(x.t_entry(), x.proj_len())
-    return reached | {what for what, holds in IN_FRAME.items()
-                      if any(holds(x, t) for t in frame)}
+    _FORMED.clear()
+    try:
+        reached = {what for what, holds in AT_VALUATION.items() if holds(x)}
+        frame = range(x.t_entry(), x.proj_len())
+        return reached | {what for what, holds in IN_FRAME.items()
+                          if any(holds(x, t) for t in frame)}
+    finally:
+        _FORMED.clear()
 
 
 # The residuals keyed by the policy clock, a policy month or month-end, which the two models
@@ -1979,14 +2040,19 @@ class TestTheSplice:
 
         Then, on the splice's model, of some core row, each of :data:`AT_VALUATION` and
         :data:`IN_FRAME`, what no column of the table shows: every opening-state column in
-        use, the cohorts of each kind, and each event at ``t = 0``; and every branch and
-        both sides of every ``min`` and ``max`` the full grid reaches, the nominals about
-        the floor and the post-CI deaths under the loan among them.
+        use, the cohorts of each kind, and each event at ``t = 0``; and later in the frame
+        each branch and each side of a ``min`` or a ``max`` they name, the nominals about
+        the floor, the post-CI deaths paid cohort by cohort under the loan, that loop taking
+        a carried 감액, a formed 감액 and a formed full cohort's nominal above the floor, and
+        a one-year 납입기간's lapse at the curve's target among them.  The predicates are
+        coarser than the model's branches, so this holds the core to what they name, which
+        M6's review held to every branch the full grid reaches by instrumenting each, the
+        last four of these being the ones the core then missed (its finding 6).
 
         Each core row's branches were recorded by the T2 or T3 case that compared it
         (:func:`_settle`), and a row no case has recorded is evaluated here.  With
-        ``KRLIB_SEC_FULL=1`` it asks the same of the full grid's rows, which must reach
-        nothing the core does not.
+        ``KRLIB_SEC_FULL=1`` it asks the same of the full grid's rows, which must reach none
+        of them the core does not.
         """
         def at(p, column):
             return S_TABLE.at[p, column]
@@ -2123,20 +2189,23 @@ class TestTheSplice:
         held here: the core's rows of the splice grid (:data:`CORE_GRID`), S's points and
         its variants restated in force at T2's months, with the cohorts S carries, and
         issued later, under the splice's References (:data:`SPLICED_REFS`): the loan on
-        every kind of point, the 전기납 point from 15 at its CI cover's end, the premiums
-        paid binding, the post-CI factor at 5 and the mortality cap below the terminal age
-        among them.  The core reaches every branch the full grid reaches, which
-        :meth:`test_the_core_grid_reaches_every_branch` holds, and it is compared in both
-        runs: the full grid's rows, swept and compared, would take the shard past the
-        cython_kr job's hour, as Cancer's did (KRLIB-SEC-PLAN.md §6.5, *Record — M12*,
-        *Decided* 1; §6.3, *Record — M6*, measures this model's).  The test carries no
-        ``sec_full`` mark, since a skipped compile test fails the cython_kr job.  The rows
-        are built by the generator from S one S point at a time (:func:`_grid_groups`), as
-        the splice builds them, and go beside the build with their cohorts
-        :data:`C4_CHUNK` rows at a time (:func:`_chunked_mismatches`); modelx sweeps every
-        point fully, and the compiled model must agree at every argument modelx caches,
-        identically on x86-64 and to 1e-12 relative elsewhere, with every raise and every
-        ``Data`` array (``kr_sec_support.compiled_mismatches``).
+        every kind of point, the 전기납 point from 15 at its CI cover's end, the premiums paid
+        binding, the post-CI factor at 5 and the mortality cap below the terminal age among
+        them.  The core reaches each predicate of :data:`AT_VALUATION` and :data:`IN_FRAME`
+        the full grid reaches, which :meth:`test_the_core_grid_reaches_every_branch` holds,
+        the four branches M6's review found the core alone missing among them, a one-year
+        납입기간's lapse and the post-CI deaths' loop taking a carried 감액, a formed 감액 and a
+        formed full cohort's nominal above the floor, which its last three rows reach; and
+        it is compared in both runs: the full grid's rows, swept and compared, would take
+        the shard past the cython_kr job's hour, as Cancer's did (KRLIB-SEC-PLAN.md §6.5,
+        *Record — M12*, *Decided* 1; §6.3, *Record — M6*, measures this model's).  The test
+        carries no ``sec_full`` mark, since a skipped compile test fails the cython_kr job.
+        The rows are built by the generator from S one S point at a time
+        (:func:`_grid_groups`), as the splice builds them, and go beside the build with
+        their cohorts :data:`C4_CHUNK` rows at a time (:func:`_chunked_mismatches`); modelx
+        sweeps every point fully, and the compiled model must agree at every argument
+        modelx caches, identically on x86-64 and to 1e-12 relative elsewhere, with every
+        raise and every ``Data`` array (``kr_sec_support.compiled_mismatches``).
         """
         build = sec_build(SEC)
         found, rows = [], 0
@@ -4486,6 +4555,47 @@ def test_a_ci_cover_that_does_not_end_before_cover_is_refused(tmp_path):
         model.close()
 
 
+# ci_cover_end_age at 0, the least value of its domain, as (case, the point, the refusal or
+# None): no point has CI cover, the anchor's twin projects with no CI claim, and the
+# anchor at 13, point 10, carrying cohorts paid up to month-end 13, is refused by them,
+# past CI cover (M6's review, finding 7).
+CI_COVER_AT_0 = [
+    ("the anchor's twin projects", 1, None),
+    ("the anchor at 13 is refused by its cohorts past CI cover", 10,
+     f"point_id 10: {COHORTS} carries a cohort paid at policy month-end 13, past CI cover, "
+     f"which ends at policy month 0"),
+]
+
+
+@pytest.mark.parametrize("case, point, message", CI_COVER_AT_0,
+                         ids=[c[0] for c in CI_COVER_AT_0])
+def test_ci_cover_end_age_at_its_least_value_is_read(case, point, message):
+    """``ci_cover_end_age`` at 0, the least whole age of its domain, is read: no point has
+    CI cover (M6's review, finding 7).
+
+    The domain's cases ask its greatest value, 101, and values past either end
+    (:data:`REFERENCE_DOMAINS`); here its least, on the committed points
+    (:data:`CI_COVER_AT_0`): the anchor's twin projects its 852 months, its CI cover ending
+    at policy month 0 and no life accelerating, every check True; and the anchor at 13,
+    whose cohorts were paid at month-ends up to 13, is refused by them, past CI cover, the
+    message whole, as a cohort paid past a CI cover's end is refused at any age.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("cover_at_0"))
+    try:
+        model.Projection.ci_cover_end_age = 0.0
+        p = _point(model, point)
+        if message is None:
+            assert (p.proj_len(), p.ci_cover_end()) == (852, 0)
+            assert not any(p.pols_ci(t) for t in range(p.proj_len()))
+            assert all(p.cells[check]() is True for check in CHECK_CELLS)
+        else:
+            _refused_exactly(p.result_cf, message)
+        del p
+    finally:
+        _release_all(model)
+        model.close()
+
+
 # The cohorts a companion may carry where CI_KR_S forms none, as (case, the companion's
 # edit, the References set, the point, the label in the message, its kind): a full cohort
 # in the first year of an all point, below a first_year_factor of 1, where every claim is a
@@ -5424,57 +5534,71 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
 
 
 # A table's rate at either edge of its range, as (case, the file, its edit, the Data cell
-# that reads it, the point that projects on it, its frame): each refused one float past the
-# edge (:data:`UNREADABLE`).  The male rate at 40 is read by point 1, issued at 40, where 0
-# takes no life; a male rate of 1 at 109 moves the male terminal age a year earlier, and
-# point 1's frame ends with it, 840 months; an incidence of 0 at 40 for every cause pays no
-# claim in point 1's first year, and one of 1, the cap at its edge, every life a claim the
-# first month the wait lets it; and a lapse rate of 0 at the level tail leaves no surrender
-# on the table points past their sixth year, and of 1 in year 2 lapses every survivor of
-# point 3 there.
+# that reads it, each point that projects on it with its frame, and the terminal ages by
+# sex, M then F, Data.omega_age() must hold, or None): each refused one float past the edge
+# (:data:`UNREADABLE`).  The male rate at 40 is read by point 1, issued at 40, where 0 takes
+# no life; a male rate of 1 at 109 moves the male terminal age a year earlier, and point
+# 1's frame ends with it, 840 months, while point 2, the same cell female, keeps her 852;
+# a female rate of 1 at 109 moves hers alone, point 2 to 840 and point 1 at 852 (M6's
+# review, finding 5: a scan that took one sex's terminal age for both would carry the
+# women past their own, or cut their frames short); an incidence of 0 at 40 for every
+# cause pays no claim in point 1's first year, and one of 1, the cap at its edge, every
+# life a claim the first month the wait lets it; and a lapse rate of 0 at the level tail
+# leaves no surrender on the table points past their sixth year, and of 1 in year 2 lapses
+# every survivor of point 3 there.
 TABLE_EDGES = [
     ("a mortality rate of 0", MORT, _written("mort_rate", 0.0, _mort("M", 40)),
-     "mort_age_first", 1, 852),
+     "mort_age_first", {1: 852}, None),
     ("a mortality rate of 1 a year before the terminal age", MORT,
-     _written("mort_rate", 1.0, _mort("M", 109)), "mort_age_first", 1, 840),
+     _written("mort_rate", 1.0, _mort("M", 109)), "mort_age_first", {1: 840, 2: 852},
+     [109, 110]),
     # The terminal age is the least age at which the rate is 1, whatever order the file
     # holds the sex's rows in, which Data accepts: read in the file's order, the first
     # such row of the reversed rows is 110, and the frame a year longer (M3's review,
     # finding 3).
     ("a mortality rate of 1 a year before the terminal age, the sex's rows reversed",
      MORT, _then(_written("mort_rate", 1.0, _mort("M", 109)),
-                 _reversed_rows(lambda t: t["sex"] == "M")), "mort_age_first", 1, 840),
+                 _reversed_rows(lambda t: t["sex"] == "M")), "mort_age_first",
+     {1: 840, 2: 852}, [109, 110]),
+    ("a female mortality rate of 1 a year before the terminal age", MORT,
+     _written("mort_rate", 1.0, _mort("F", 109)), "mort_age_first", {1: 852, 2: 840},
+     [110, 109]),
     ("an incidence of 0 for every cause", INCIDENCE,
-     _written("ci_rate", 0.0, _incidence("M", 40)), "ci_age_first", 1, 852),
+     _written("ci_rate", 0.0, _incidence("M", 40)), "ci_age_first", {1: 852}, None),
     ("an incidence of 1", INCIDENCE,
-     _written("ci_rate", 1.0, _incidence("M", 40, "ami")), "ci_age_first", 1, 852),
+     _written("ci_rate", 1.0, _incidence("M", 40, "ami")), "ci_age_first", {1: 852}, None),
     ("a lapse rate of 0", LAPSE, _written("lapse_rate", 0.0, _key_is("policy_year", 7)),
-     "lapse_last_year", 3, 852),
+     "lapse_last_year", {3: 852}, None),
     ("a lapse rate of 1", LAPSE, _written("lapse_rate", 1.0, _key_is("policy_year", 2)),
-     "lapse_last_year", 3, 852),
+     "lapse_last_year", {3: 852}, None),
 ]
 
 
-@pytest.mark.parametrize("case, file, edit, cell, point, frame", TABLE_EDGES,
+@pytest.mark.parametrize("case, file, edit, cell, frames, omega", TABLE_EDGES,
                          ids=[c[0] for c in TABLE_EDGES])
 def test_a_table_rate_at_the_edge_of_its_range_is_read(tmp_path, case, file, edit, cell,
-                                                       point, frame):
+                                                       frames, omega):
     """A rate at the edge of its range is read, and a point projects on it (§4, *Settled by
     Medical's E step*).
 
     Each range :data:`UNREADABLE` refuses one float past its edge is held at the edge too:
-    the cell that checks the table reads a copy of it holding the edge's rate, and the
+    the cell that checks the table reads a copy of it holding the edge's rate, and each
     point of :data:`TABLE_EDGES` that reads that row projects on it, over the frame the
-    table gives it, every number finite and every check closing.
+    table gives it, every number finite and every check closing.  Where a sex's terminal
+    age moves, ``Data.omega_age()`` holds each sex's own, and a man and a woman each
+    project the frame of their own sex's (M6's review, finding 5).
     """
     model = _read_edited(tmp_path, lambda t: t, edits={file: edit})
     try:
         model.Data.cells[cell]()
-        p = _point(model, point)
-        assert p.proj_len() == frame
-        assert np.isfinite(p.result_cf().to_numpy(dtype=float)).all()
-        assert all(p.cells[check]() is True for check in CHECK_CELLS)
-        del p
+        if omega is not None:
+            assert [int(age) for age in model.Data.omega_age()] == omega
+        for point, frame in frames.items():
+            p = _point(model, point)
+            assert p.proj_len() == frame, point
+            assert np.isfinite(p.result_cf().to_numpy(dtype=float)).all(), point
+            assert all(p.cells[check]() is True for check in CHECK_CELLS), point
+            del p
     finally:
         _release_all(model)
         model.close()
@@ -6936,13 +7060,14 @@ def _compensated(terms):
     return total
 
 
-def _payable_terms(p, t):
+def _payable_blocks(p, t):
     """The terms of ``resid_db_total_pp(t)``'s loop on ``p``, as ``CI_KR_S``'s ``sum``
-    takes them, in its order: each cohort's count at ``t`` times its payable residual at
-    the month-end closing ``t``, the 감액 cohorts carried and then formed since, then the
-    full ones carried and then formed since, each a cohort's count where it joined the
-    books times the post-CI survival's ratio, as ``CI_KR_S``'s ``pols_if_ci_at(t, s) *
-    resid_db_pp(t + 1, s)``, from the model's own cells, in the model's operations."""
+    takes them, in its four blocks, in its order: the 감액 cohorts carried, the 감액 cohorts
+    formed since, the full cohorts carried and the full cohorts formed since.  Each term is
+    a cohort's count at ``t`` times its payable residual at the month-end closing ``t``,
+    the count where it joined the books times the post-CI survival's ratio, as
+    ``CI_KR_S``'s ``pols_if_ci_at(t, s) * resid_db_pp(t + 1, s)``, from the model's own
+    cells, in the model's operations."""
     first, surv = p.t_entry(), p.ci_surv(t)
     floor = p.resid_floor_mult() * p.pol_val_pp(p.duration_mth(t) + 1)
     base, held, red = p.ci_surv(first), p.ci_cohorts_held(), p.ci_cohorts_reduced_held()
@@ -6953,18 +7078,18 @@ def _payable_terms(p, t):
              if p.ci_surv(u + 1) > 0.0 else 0.0)
         return w * max(p.resid_nominal_pp(p.duration_mth(u) + 1, flag), floor)
     return ([p.pols_if_ci_init(j) * surv / base * max(p.resid_nominal_pp_init(j), floor)
-             for j in range(1, red + 1)]
-            + [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12]
-            + [p.pols_if_ci_init(j) * surv / base * max(p.resid_nominal_pp_init(j), floor)
-               for j in range(red + 1, held + 1)]
-            + [formed(u, full) for u in range(first, t)])
+             for j in range(1, red + 1)],
+            [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12],
+            [p.pols_if_ci_init(j) * surv / base * max(p.resid_nominal_pp_init(j), floor)
+             for j in range(red + 1, held + 1)],
+            [formed(u, full) for u in range(first, t)])
 
 
-def _death_ci_terms(p, t):
+def _death_ci_blocks(p, t):
     """The terms of ``claims(t, DEATH_CI)``'s loop under the loan on ``p``, in
-    ``CI_KR_S``'s order, as :func:`_payable_terms` takes the payable residual's: each
-    cohort's count at ``t`` times the month's post-CI mortality times its payable residual
-    net of the loan, floored at 0."""
+    ``CI_KR_S``'s four blocks and order, as :func:`_payable_blocks` takes the payable
+    residual's: each cohort's count at ``t`` times the month's post-CI mortality times its
+    payable residual net of the loan, floored at 0."""
     first, surv, q = p.t_entry(), p.ci_surv(t), p.mort_rate_ci_mth(t)
     d = p.duration_mth(t)
     loan = p.loan_pp(d)
@@ -6981,10 +7106,29 @@ def _death_ci_terms(p, t):
              if p.ci_surv(u + 1) > 0.0 else 0.0)
         return w * q * max(max(p.resid_nominal_pp(p.duration_mth(u) + 1, flag), floor)
                            - loan, 0.0)
-    return ([carried(j) for j in range(1, red + 1)]
-            + [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12]
-            + [carried(j) for j in range(red + 1, held + 1)]
-            + [formed(u, full) for u in range(first, t)])
+    return ([carried(j) for j in range(1, red + 1)],
+            [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12],
+            [carried(j) for j in range(red + 1, held + 1)],
+            [formed(u, full) for u in range(first, t)])
+
+
+def _payable_terms(p, t):
+    """The terms of ``resid_db_total_pp(t)``'s loop on ``p``, in ``CI_KR_S``'s order, its
+    four blocks one after another (:func:`_payable_blocks`)."""
+    return [x for block in _payable_blocks(p, t) for x in block]
+
+
+def _death_ci_terms(p, t):
+    """The terms of ``claims(t, DEATH_CI)``'s loop under the loan on ``p``, in
+    ``CI_KR_S``'s order, its four blocks one after another (:func:`_death_ci_blocks`)."""
+    return [x for block in _death_ci_blocks(p, t) for x in block]
+
+
+def _in_order(blocks, order):
+    """The terms of ``blocks``, a loop's four, taken block by block in ``order``, a
+    permutation of ``(0, 1, 2, 3)``: ``(2, 3, 0, 1)`` the full cohorts first, ``(0, 1, 3,
+    2)`` the full cohorts formed since before those carried."""
+    return [x for i in order for x in blocks[i]]
 
 
 def _loop_cases(p, t):
@@ -7024,11 +7168,23 @@ def _prefixes(terms):
         yield (total + c if c and math.isfinite(c) else total), plain
 
 
+# The S points whose twins the bits tests compare with S's own sums by default: the
+# anchor's, whose payable loop runs over its 감액 and full cohorts, and the loan point's, the
+# one twin whose post-CI deaths are paid cohort by cohort under the loan.  S and this model
+# form the same terms with the same libm calls on any one platform, and CPython's sum is
+# the same loop everywhere, so a parting would come from a term formed otherwise, which
+# these two twins and the committed points meet first; the full grid compares S's nine and
+# the variants (KRLIB-SEC-PLAN.md §6.3, *Record — M6*, *Departures* 11, the cut taken at
+# its review).
+TWIN_POINTS = (1, 7)
+
+
 def _twin_points():
-    """The S points whose twins the bits tests read: S's nine by default, the loan point
-    among them, whose post-CI deaths are paid cohort by cohort under the loan, and on the
-    full grid the variants of :data:`VARIANTS` too, ten more lending."""
-    return S_POINTS + (tuple(VARIANTS) if SEC_FULL else ())
+    """The S points whose twins the bits tests compare with S's own sums: the anchor's and
+    the loan point's by default (:data:`TWIN_POINTS`), and on the full grid S's nine and
+    the variants of :data:`VARIANTS`, ten more lending.  What rests on no ``sum`` is held
+    on every committed point either way (:func:`_every_point`)."""
+    return S_POINTS + tuple(VARIANTS) if SEC_FULL else TWIN_POINTS
 
 
 class _Twins:
@@ -7158,8 +7314,10 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, twins):
     added in the reverse order part from it, so that a total added in another order fails
     here too (JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*; KRLIB-SEC-PLAN.md §6.2's
     C-step review, finding 1).  Then, where ``sum()`` compensates, the total on every twin
-    of :func:`_twin_points` is compared with S's ``claims(t)`` itself by ``float.hex`` in
-    every month of its frame.  T1 compares the totals to 1e-9; this compares their bits.
+    of :func:`_twin_points`, the anchor's and the loan point's by default and every S point
+    and variant on the full grid, is compared with S's ``claims(t)`` itself by
+    ``float.hex`` in every month of its frame.  T1 compares the totals to 1e-9; this
+    compares their bits.
 
     On Python 3.11 (:data:`SUM_COMPENSATES`) S's post-CI deaths, which ``CI_KR_S`` takes
     with ``sum`` over the cohorts, part from this model's compensated loops on the twins,
@@ -7202,23 +7360,82 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, twins):
     assert not bits, bits[:10]
 
 
-# The row on which each cohort loop's order shows, of the test's own making, since no
-# committed point, twin or variant is one: the anchor restated at 742, in the year after
-# CI cover in which its post-CI mortality is capped at 1, so that the month's rate is
-# exactly 1/2; a 보험계약대출 balance of 2**29 won carried from a draw at year 25 at a loan rate
-# of 0, so that the balance is the one carried; and four full cohorts carried, at labels
-# 600 to 603: a count of 2**-200 at a nominal of 1,000 won, below the floor of the account,
-# so that both loops run, and counts of 1 - 2**-53, 2**-53 - 3 * 2**-106 and 2**-53 +
-# 2 * 2**-105 at a nominal of 2**30 won, above the loan.  Each count and nominal is a
-# float both pandas' parsers read exactly as the harness writes it.  The payable residual's
-# terms at t = 0 are then those counts times 2**30, and the post-CI deaths' those counts
-# times 2**28, the 1,000-won cohort's 0.0 under the loan: the three-term order the WholeLife
-# C step's review found, scaled, where Neumaier's loop gives the correctly rounded sum in
-# the order the labels set, and one ulp less reversed (M6's order search).
+# The rows on which each cohort loop's order shows, of the test's own making, since no
+# committed point, twin or variant is one (M6's order search, and its review's, finding 2;
+# JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*: rows at extreme accepted inputs and
+# tables that let the order through).  Each count and nominal is a float that pandas'
+# parser reads exactly as the harness writes it, which each test asserts of what it read.
+#
+# ORDER_LABEL, the blocks of 감액 and full cohorts: the anchor restated at 742, in the year
+# after CI cover in which its post-CI mortality is capped at 1, so that the month's rate
+# is exactly 1/2; a 보험계약대출 balance of 2**29 won carried from a draw at year 25 at a loan
+# rate of 0, so that the balance is the one carried; and four cohorts carried: a full one
+# at label 600, of a count of 2**-200 at a nominal of 1,000 won, below the floor of the
+# account, so that both loops run, a 감액 one at label 3, as the anchor forms them, and full
+# ones at 602 and 603, of counts 1 - 2**-53, 2**-53 - 3 * 2**-106 and 2**-53 + 2 * 2**-105
+# at a nominal of 2**30 won, above the loan.  The payable residual's terms at t = 0 are
+# then those counts times 2**30, and the post-CI deaths' those counts times 2**28, the
+# 1,000-won cohort's 0.0 under the loan: the three-term order the WholeLife C step's review
+# found, scaled, where Neumaier's loop gives the correctly rounded sum in CI_KR_S's order,
+# the 감액 block first, and an ulp less with the full cohorts first, and reversed.
+#
+# FORMED_LABEL, the payable loop's blocks carried and formed since: the anchor restated at
+# 24 at a pre-CI count of 2**-52 and a ci_adj of 10**6, so that the projection's CI rate,
+# capped at 1, takes every pre-CI life in month 0, the pricing basis untouched, with no
+# death (mort_adj 0) and, under ORDER_REFS, no post-CI surrender, so that the post-CI
+# survival is exactly 1 and the month's entrants are the pre-CI count, 2**-52; and full
+# cohorts carried at labels 13 to 15, of 2**-200 at 1,000 won, below the floor, and of
+# 1 - 2**-53 and FORMED_B at 2**25 won, above it.  Read at t = 1, the loop's terms are
+# 2**-200 times the floor, (1 - 2**-53) 2**25, FORMED_B 2**25 and the entrants' 2**-52 r
+# B(25) = 2**-28 (1 + phi), FORMED_F, and FORMED_B is 2**-53 (1 - phi) + 2**-106: in
+# CI_KR_S's order their sum is 0x1.0000000000001p+25, and an ulp less with the cohorts
+# formed since first.  Every term is a product of exact floats, no libm call, but the
+# 2**-200 cohort's, which lies 200 binades below the others and moves nothing, so the row
+# shows the order on every platform.
+#
+# REDUCED_LABEL, the payable loop's 감액 blocks carried and formed since: S point 4's twin,
+# all, every first-year claim a 감액, at a 50% acceleration, restated at 6 as FORMED_LABEL is
+# at 24, its month-0 entrants every pre-CI life and all 감액, and 감액 cohorts carried at
+# labels 3 to 5, of 2**-200 at 1 won and of 1 - 2**-53 and REDUCED_B at 2**26 won: read at
+# t = 1, its terms 2**-200 times the floor, (1 - 2**-53) 2**26, REDUCED_B 2**26 and the
+# entrants' 2**-52 (1 - a f) B(7), REDUCED_F, the full cohorts formed since adding 0.0, sum
+# to 0x1.0000000000001p+26 in CI_KR_S's order, an ulp less with the 감액 cohorts formed since
+# first.
+#
+# DEATHS_LABEL, the post-CI deaths' blocks carried and formed since: those deaths carry the
+# month's post-CI mortality, 1 - (1 - q')^(1/12) by the platform's pow, wherever a cohort
+# formed since has a nominal above the floor, early in the policy where q' is below 1, so
+# its loan and its two carried counts are solved on the platform the test runs on
+# (_deaths_order_row): the anchor at DEATHS_MTH at the same CI rate and pre-CI count
+# 2**-50, a loan carried from a draw at year 2 at a loan rate of 0, two full cohorts at
+# labels 13 and 14 of a nominal of the loan plus 2**24, read at t = 1, where the loop's
+# terms are the two carried, A and B, and the entrants' F, solved so that A is 2**m (1 -
+# 2**-53) and B 2**(m - 53) (1 - phi) plus an odd multiple of 2**(m - 106), where F is
+# 2**(m - 53) (1 + phi), as FORMED_B is: in CI_KR_S's order the sum is an ulp above the sum
+# with F first.
 ORDER_LABEL = 9101
+ORDER_LABELS = (600, 3, 602, 603)
+ORDER_FLAGS = (0, 1, 0, 0)
 ORDER_COUNTS = (2.0 ** -200, 1 - 2 ** -53, 2 ** -53 - 3 * 2 ** -106,
                 2 ** -53 + 2 * 2 ** -105)
 ORDER_NOMINALS = (1000.0, 2.0 ** 30, 2.0 ** 30, 2.0 ** 30)
+FORMED_LABEL = 9102
+FORMED_MTH = 24
+FORMED_COUNT = 2.0 ** -52
+FORMED_F = float.fromhex("0x1.312cfffffffffp-28")
+FORMED_B = float.fromhex("0x1.9da6000000003p-54")
+FORMED_COUNTS = (2.0 ** -200, 1 - 2 ** -53, FORMED_B)
+FORMED_NOMINALS = (1000.0, 2.0 ** 25, 2.0 ** 25)
+DEATHS_LABEL = 9103
+DEATHS_MTH = 35
+DEATHS_COUNT = 2.0 ** -50
+REDUCED_LABEL = 9104
+REDUCED_MTH = 6
+REDUCED_F = float.fromhex("0x1.1e1a300000000p-27")
+REDUCED_B = float.fromhex("0x1.c3cba00000001p-54")
+REDUCED_COUNTS = (2.0 ** -200, 1 - 2 ** -53, REDUCED_B)
+REDUCED_NOMINALS = (1.0, 2.0 ** 26, 2.0 ** 26)
+ORDER_REFS = {"lapse_ci_factor": 0.0}
 
 
 def _order_row():
@@ -7229,10 +7446,135 @@ def _order_row():
         loan_pp_init=2.0 ** 29, i_loan=0.0, row_kind="derived", source_mth=742,
         policy_id="CI-KR-9101")
     row.index = pd.Index([ORDER_LABEL], name="point_id")
-    cohorts = pd.DataFrame({"point_id": [ORDER_LABEL] * 4, "s": [600, 601, 602, 603],
-                            "reduced": [0] * 4, "pols_if_ci_init": list(ORDER_COUNTS),
+    cohorts = pd.DataFrame({"point_id": [ORDER_LABEL] * 4, "s": list(ORDER_LABELS),
+                            "reduced": list(ORDER_FLAGS),
+                            "pols_if_ci_init": list(ORDER_COUNTS),
                             "resid_nominal_pp_init": list(ORDER_NOMINALS)})
     return row, cohorts
+
+
+def _formed_row(label, month, count, s_point=1, **columns):
+    """The twin of S point ``s_point``, the anchor's unless named, restated at policy month
+    ``month`` under ``label``, every pre-CI life accelerating in its first month, at a
+    pre-CI count of ``count``, with ``columns``."""
+    table = _committed()
+    row = table.loc[[_label(table, "twin", s_point, 0)]].assign(
+        duration_mth=month, policy_count=count, ci_adj=1e6, row_kind="derived",
+        source_mth=month, policy_id=f"CI-KR-{label}", **columns)
+    row.index = pd.Index([label], name="point_id")
+    return row
+
+
+def _full_cohorts(label, labels, counts, nominals, flag=0):
+    """Cohorts carried by ``label``, full unless ``flag`` is 1, at ``labels``, ``counts``
+    and ``nominals``."""
+    return pd.DataFrame({"point_id": [label] * len(labels), "s": list(labels),
+                         "reduced": [flag] * len(labels), "pols_if_ci_init": list(counts),
+                         "resid_nominal_pp_init": list(nominals)})
+
+
+def _read_back(value):
+    """``value`` as ``Data`` reads it back from a table ``kr_sec_support.temp_inputs``
+    writes: the house writer's text for it (``_float_texts``), read by pandas' default
+    parser, which the models read their tables with and which cannot produce every
+    double."""
+    text = _float_texts([value])[0]
+    return float(pd.read_csv(io.StringIO(f"x\n{text}\n"))["x"].iloc[0])
+
+
+def _carried_count(target, surv, q, nominal):
+    """A count read back exactly whose carried post-CI deaths' term, ``count * surv / 1.0 *
+    q * nominal``, as ``claims`` forms it from a base survival of 1, is ``target``, or
+    ``None``: the floats either side of ``target / nominal / (surv * q)``, nearest
+    first."""
+    up = down = target / nominal / (surv * q)
+    tried = [up]
+    for _ in range(400):
+        up, down = math.nextafter(up, math.inf), math.nextafter(down, 0.0)
+        tried += [up, down]
+    for x in tried:
+        if x * surv / 1.0 * q * nominal == target and _read_back(x) == x:
+            return x
+    return None
+
+
+def _deaths_order_row(tmp_path):
+    """The row of :data:`DEATHS_LABEL` and its two cohorts, ``(row, cohorts)``, its loan and
+    counts solved on this platform's rates.
+
+    A provisional read gives what the row's terms at ``t = 1`` rest on and the carried
+    cohorts do not move: the post-CI survival and mortality, the floor, the entrants of
+    month 0, every pre-CI life, and their nominal.  Then, for loans from the floor up to
+    that nominal, whole numbers of won, the entrants' term ``F = 2**(m - 53) (1 + phi)`` is
+    formed as ``claims`` forms it, and for the first loan at which ``phi`` lies inside
+    ``(1/16, 7/16)`` and two counts read back exactly give the carried terms ``A = 2**m (1
+    - 2**-53)`` and ``B = 2**(m - 53) (1 - phi)`` plus an odd multiple of ``2**(m - 106)``,
+    whose compensated sum in ``CI_KR_S``'s order parts from the sum with ``F`` first, the
+    row is that loan and those counts."""
+    def row_of(loan):
+        return _formed_row(DEATHS_LABEL, DEATHS_MTH, DEATHS_COUNT, pol_loan_util=0.5,
+                           pol_loan_year=2, loan_pp_init=loan, i_loan=0.0)
+
+    def cohorts_of(loan, counts):
+        return _full_cohorts(DEATHS_LABEL, (13, 14), counts, (loan + 2.0 ** 24,) * 2)
+    first = 2.0 ** 24
+    folder = _sec_inputs(tmp_path, row_of(first), cohorts_of(first, (1.0, 1.0)))
+    model = mx.read_model(folder, name=_name("deaths_order"))
+    try:
+        for ref, value in ORDER_REFS.items():
+            setattr(model.Projection, ref, value)
+        p = _point(model, DEATHS_LABEL)
+        surv, q = p.ci_surv(1), p.mort_rate_ci_mth(1)
+        floor = p.resid_floor_mult() * p.pol_val_pp(DEATHS_MTH + 2)
+        entrants = p.pols_ci_in(0, _code(p, "FULL")) * surv / p.ci_surv(1)
+        nominal = p.resid_nominal_pp(DEATHS_MTH + 1, _code(p, "FULL"))
+        del p
+    finally:
+        _release_all(model)
+        model.close()
+    unit = 2.0 ** -53
+    for loan in range(math.floor(floor) + 1, math.ceil(nominal), 9973):
+        loan = float(loan)
+        f = entrants * q * max(max(nominal, floor) - loan, 0.0)
+        exponent = math.frexp(f)[1] - 1
+        phi = f / 2.0 ** exponent - 1.0
+        if not 1 / 16 < phi < 7 / 16:
+            continue
+        m = exponent + 53
+        a = 2.0 ** m * (1 - unit)
+        count_a = _carried_count(a, surv, q, 2.0 ** 24)
+        for j in (0, 1, -1, 2, -2):
+            b = 2.0 ** m * (unit * (1 - phi) + (1 + 2 * j) * 2.0 ** -106)
+            if float(_compensated([a, b, f])) == float(_compensated([f, a, b])):
+                continue
+            count_b = _carried_count(b, surv, q, 2.0 ** 24)
+            if count_a is not None and count_b is not None:
+                return row_of(loan), cohorts_of(loan, (count_a, count_b))
+    raise AssertionError(f"no loan from {floor} to {nominal} shows the post-CI deaths' "
+                         f"order")
+
+
+def _held(p):
+    """``(label, flag, count, nominal)`` of each cohort ``p`` carries, in the order ``Data``
+    reads them into, ``CI_KR_S``'s."""
+    return [(p.ci_cohort_s_init(j), p.ci_cohort_reduced_init(j), p.pols_if_ci_init(j),
+             p.resid_nominal_pp_init(j)) for j in range(1, p.ci_cohorts_held() + 1)]
+
+
+def _order_rows(tmp_path):
+    """The four order rows, :data:`ORDER_LABEL`, :data:`FORMED_LABEL`,
+    :data:`DEATHS_LABEL` and :data:`REDUCED_LABEL`, and their cohorts: ``(rows,
+    cohorts)``, each read under :data:`ORDER_REFS`."""
+    rows, cohorts = zip(_order_row(),
+                        (_formed_row(FORMED_LABEL, FORMED_MTH, FORMED_COUNT, mort_adj=0.0),
+                         _full_cohorts(FORMED_LABEL, (13, 14, 15), FORMED_COUNTS,
+                                       FORMED_NOMINALS)),
+                        _deaths_order_row(tmp_path),
+                        (_formed_row(REDUCED_LABEL, REDUCED_MTH, FORMED_COUNT, 4,
+                                     mort_adj=0.0, accel_rate=0.5),
+                         _full_cohorts(REDUCED_LABEL, (3, 4, 5), REDUCED_COUNTS,
+                                       REDUCED_NOMINALS, flag=1)))
+    return pd.concat(rows), pd.concat(cohorts, ignore_index=True)
 
 
 def test_the_sums_are_s_sums_bit_for_bit(sec_model, twins, tmp_path):
@@ -7254,15 +7596,26 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, twins, tmp_path):
     months' exits) and added as ``sum`` adds them from 3.12, written out in this test
     (:func:`_compensated`, :func:`_prefixes`); each loop must run in some month, and a
     plain sum of each loop's terms and of the exits must part from its total in some month,
-    so that a sum written plain fails here.  On the row of :func:`_order_row` each loop's
-    order shows: its total is its terms in the labels' order added so, and the terms
-    reversed part from it, so that a loop in another order fails here too (JPLIB-SEC-PLAN.md
-    §4, *Decided at the review of M5*).  The exits' total runs a month at a time, in the
-    months' order, which no loop could reverse, and the CI claim's two terms show no order.
-    Then, where ``sum()`` compensates, on every twin of :func:`_twin_points` S's own
-    ``resid_db_total_pp(t)``, ``claims(t, "DEATH_CI")``, ``claims(t, "CI")`` and
-    ``check_decrement_sum_resid(t)``, whose ``sum`` over every exit from issue is this
-    model's total on a twin, are compared with this model's by ``float.hex`` in every month.
+    so that a sum written plain fails here.  On the rows of :func:`_order_rows` each loop's
+    order shows, its blocks' with it: on :data:`ORDER_LABEL`'s, at ``t = 0``, each loop's
+    total is its terms in ``CI_KR_S``'s order added so, and parts from its terms reversed
+    and from its full cohorts taken before its 감액 cohort; on :data:`FORMED_LABEL`'s, at
+    ``t = 1``, the payable residual's parts from its full cohorts formed since taken before
+    those carried, on :data:`DEATHS_LABEL`'s the post-CI deaths' likewise, and on
+    :data:`REDUCED_LABEL`'s the payable residual's from its 감액 cohorts formed since taken
+    before those carried, so that a loop in another order, or a block moved, fails here too
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*; M6's review, finding 2).  Unheld:
+    where the 감액 cohorts formed since stand against the full blocks, and the post-CI
+    deaths' two 감액 blocks against each other.  A month forms a 감액 cohort in a first policy
+    year alone, where only an all point's 감액 share is exact, 1, a breast point's being
+    libm's; an all point forms no full cohort there and carries none, and a loan lends from
+    month-end 12 on.  The exits' total runs a month at a time, in the months' order, which
+    no loop could reverse, and the CI claim's two terms show no order.  Then, where
+    ``sum()`` compensates, on every twin of :func:`_twin_points`, the anchor's and the loan
+    point's by default, S's own ``resid_db_total_pp(t)``, ``claims(t, "DEATH_CI")``,
+    ``claims(t, "CI")`` and ``check_decrement_sum_resid(t)``, whose ``sum`` over every exit
+    from issue is this model's total on a twin, are compared with this model's by
+    ``float.hex`` in every month.
 
     On Python 3.11 (:data:`SUM_COMPENSATES`) S's ``sum`` adds left to right and parts from
     these loops in their last bits: there the rest is held and the twins' bits skip,
@@ -7304,20 +7657,65 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, twins, tmp_path):
     assert not found, found[:10]
     assert all(ran.values()), ran
     assert all(plain.values()), plain
-    row, cohorts = _order_row()
-    model = mx.read_model(_sec_inputs(tmp_path / "order", row, cohorts),
+    rows, cohorts = _order_rows(tmp_path / "rows")
+    model = mx.read_model(_sec_inputs(tmp_path / "order", rows, cohorts),
                           name=_name("order"))
     try:
+        for ref, value in ORDER_REFS.items():
+            setattr(model.Projection, ref, value)
         p = _point(model, ORDER_LABEL)
         assert (p.proj_len(), p.t_entry()) == (852 - 742, 0)
-        assert [p.pols_if_ci_init(j) for j in range(1, 5)] == list(ORDER_COUNTS)
-        assert [p.resid_nominal_pp_init(j) for j in range(1, 5)] == list(ORDER_NOMINALS)
+        written = list(zip(ORDER_LABELS, ORDER_FLAGS, ORDER_COUNTS, ORDER_NOMINALS))
+        assert _held(p) == ([c for c in written if c[1] == reduced]
+                            + [c for c in written if c[1] == full]), _held(p)
         assert (p.mort_rate_ci_mth(0), p.loan_pp(742)) == (0.5, 2.0 ** 29)
         assert _loop_cases(p, 0) == (True, True)
-        for value, terms in ((p.resid_db_total_pp(0), _payable_terms(p, 0)),
-                             (p.claims(0, death_ci), _death_ci_terms(p, 0))):
-            assert value.hex() == float(_compensated(terms)).hex(), (value, terms)
-            assert value.hex() != float(_compensated(terms[::-1])).hex(), (value, terms)
+        for value, blocks, want in (
+                (p.resid_db_total_pp(0), _payable_blocks(p, 0), "0x1.0000000000001p+30"),
+                (p.claims(0, death_ci), _death_ci_blocks(p, 0), "0x1.0000000000001p+28")):
+            terms = _in_order(blocks, (0, 1, 2, 3))
+            full_first = _in_order(blocks, (2, 3, 0, 1))
+            assert value.hex() == float(_compensated(terms)).hex() == want, (value, blocks)
+            assert value.hex() != float(_compensated(terms[::-1])).hex(), (value, blocks)
+            assert value.hex() != float(_compensated(full_first)).hex(), (value, blocks)
+        assert all(p.cells[check]() is True for check in CHECK_CELLS)
+        del p
+        p = _point(model, FORMED_LABEL)
+        assert _held(p) == [(s, full, n, b) for s, n, b in zip(
+            (13, 14, 15), FORMED_COUNTS, FORMED_NOMINALS)], _held(p)
+        assert (p.ci_surv(1), p.pols_ci_in(0, full), p.pols_if_pre(1)) == (
+            1.0, FORMED_COUNT, 0.0)
+        blocks = _payable_blocks(p, 1)
+        assert _loop_cases(p, 1)[0] and blocks[3] == [FORMED_F], blocks
+        value, formed_first = p.resid_db_total_pp(1), _in_order(blocks, (0, 1, 3, 2))
+        assert value.hex() == float(_compensated(_payable_terms(p, 1))).hex() == (
+            "0x1.0000000000001p+25"), (value, blocks)
+        assert value.hex() != float(_compensated(formed_first)).hex(), (value, blocks)
+        assert all(p.cells[check]() is True for check in CHECK_CELLS)
+        del p
+        p = _point(model, DEATHS_LABEL)
+        mine = cohorts[cohorts["point_id"] == DEATHS_LABEL]
+        assert _held(p) == [(s, full, n, b) for s, n, b in zip(
+            mine["s"], mine["pols_if_ci_init"], mine["resid_nominal_pp_init"])], _held(p)
+        blocks = _death_ci_blocks(p, 1)
+        assert _loop_cases(p, 1)[1] and len(blocks[2]) == 2 and blocks[3][0] > 0.0, blocks
+        value, formed_first = p.claims(1, death_ci), _in_order(blocks, (0, 1, 3, 2))
+        assert value.hex() == float(_compensated(_death_ci_terms(p, 1))).hex(), (
+            value, blocks)
+        assert value.hex() != float(_compensated(formed_first)).hex(), (value, blocks)
+        assert all(p.cells[check]() is True for check in CHECK_CELLS)
+        del p
+        p = _point(model, REDUCED_LABEL)
+        assert _held(p) == [(s, reduced, n, b) for s, n, b in zip(
+            (3, 4, 5), REDUCED_COUNTS, REDUCED_NOMINALS)], _held(p)
+        assert (p.ci_surv(1), p.pols_ci_in(0, reduced), p.pols_ci_in(0, full)) == (
+            1.0, FORMED_COUNT, 0.0)
+        blocks = _payable_blocks(p, 1)
+        assert _loop_cases(p, 1)[0] and blocks[1] == [REDUCED_F], blocks
+        value, formed_first = p.resid_db_total_pp(1), _in_order(blocks, (1, 0, 2, 3))
+        assert value.hex() == float(_compensated(_payable_terms(p, 1))).hex() == (
+            "0x1.0000000000001p+26"), (value, blocks)
+        assert value.hex() != float(_compensated(formed_first)).hex(), (value, blocks)
         assert all(p.cells[check]() is True for check in CHECK_CELLS)
         del p
     finally:
@@ -7342,17 +7740,32 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, twins, tmp_path):
 # times the sum assured pass the largest float in most months, the payable residual's loop
 # in each of the months it runs, 133 and 128, and the post-CI deaths' loop on the loan
 # point in 240 of the 259 it runs (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*: a
-# sum's compensation is held at an infinite total; M6).
+# sum's compensation is held at an infinite total; M6).  And the decrement sum's, whose
+# exits each month a count can keep finite while their running total passes the largest
+# float: the anchor at 13, committed row 10, at 1e308 pre-CI policies with its 23 cohorts
+# scaled to 1e308 lives, every column finite, its count on the books infinite, so that the
+# exits' running sum overflows at month 578 and the error it carries is minus infinity in
+# the 261 months from there, which added back would make the total NaN (M6's review,
+# finding 1).
 INFINITE_COUNT = 1e305
 INFINITE_POINTS = (1, 7)
+INFINITE_EXITS_POINT = 10
+INFINITE_LIVES = 1e308
 
 
 def _infinite_total_rows():
     """The twins of :data:`INFINITE_POINTS` at :data:`INFINITE_COUNT`, as committed but for
-    their count, and no cohort: ``(table, cohorts)``."""
-    table = _committed()
-    return (table.loc[[_label(table, "twin", q, 0) for q in INFINITE_POINTS]].assign(
-        policy_count=INFINITE_COUNT), _committed_cohorts().iloc[0:0])
+    their count, and no cohort; and committed row :data:`INFINITE_EXITS_POINT` at
+    :data:`INFINITE_LIVES` pre-CI policies, its cohorts' lives scaled to as many in all:
+    ``(table, cohorts)``."""
+    table, cohorts = _committed(), _committed_cohorts()
+    twins = table.loc[[_label(table, "twin", q, 0) for q in INFINITE_POINTS]].assign(
+        policy_count=INFINITE_COUNT)
+    exits = table.loc[[INFINITE_EXITS_POINT]].assign(policy_count=INFINITE_LIVES)
+    mine = cohorts[cohorts["point_id"] == INFINITE_EXITS_POINT]
+    scaled = mine.assign(pols_if_ci_init=mine["pols_if_ci_init"]
+                         / mine["pols_if_ci_init"].sum() * INFINITE_LIVES)
+    return pd.concat([twins, exits]), scaled.reset_index(drop=True)
 
 
 def test_each_sum_is_s_sum_at_an_infinite_total(tmp_path):
@@ -7369,7 +7782,16 @@ def test_each_sum_is_s_sum_at_an_infinite_total(tmp_path):
     infinite value in some month (:func:`_loop_cases`), so that the case is the one it
     names.  On any Python: S's ``sum`` gives the infinity whether it adds left to right or
     compensates, and S's total is an expression; the finite months are the bits tests'.
-    The compiled section holds the compiled loops on the same rows.
+
+    And the decrement sum, whose exits stay finite on those twins: on committed row
+    :data:`INFINITE_EXITS_POINT` at :data:`INFINITE_LIVES` pre-CI policies and as many
+    post-CI lives, its count on the books infinite, ``pols_exit_cum`` in every month of the
+    frame is compared by ``float.hex`` and by ``repr`` with the months' exits from
+    ``t_entry()`` added as ``sum`` adds them from 3.12, written out (:func:`_prefixes`, its
+    finite guard among it), and the error it carries must be no finite number in some
+    month, so that the case is the one it names (M6's review, finding 1).  It rests on no
+    ``sum`` and runs on any Python.  The compiled section holds the compiled loops and the
+    decrement sum on the same rows.
     """
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
                                   model_points=_s_table().loc[list(INFINITE_POINTS)].assign(
@@ -7400,10 +7822,72 @@ def test_each_sum_is_s_sum_at_an_infinite_total(tmp_path):
                         apart.append(f"S point {q}, t = {t}: {name} {have!r}, S {want!r}")
             del sp, p
         assert all(infinite.values()) and not apart, (infinite, apart[:10])
+        p = _point(sec, INFINITE_EXITS_POINT)
+        entry, end = p.t_entry(), p.proj_len()
+        exits = [p.pols_death(u) + p.pols_death_ci(u) + p.pols_lapse(u) + p.pols_lapse_ci(u)
+                 for u in range(entry, end)]
+        apart, carried = [], 0
+        for t, (want, _) in zip(range(entry, end), _prefixes(exits)):
+            have = p.pols_exit_cum(t)
+            if (float(have).hex(), repr(have)) != (float(want).hex(), repr(want)):
+                apart.append(f"t = {t}: pols_exit_cum {have!r}, the exits {want!r}")
+            carried += not math.isfinite(p.pols_exit_err(t))
+        assert math.isinf(p.pols_if(entry)) and carried and not apart, (carried, apart[:10])
+        del p
     finally:
         for model in (sec, s):
             _release_all(model)
             model.close()
+
+
+# The totals of the model's own that show their order on committed rows (M6's review,
+# finding 3): the cohorts carried at the valuation date, summed from 0.0 in the companion's
+# order, CI_KR_S's, the 감액 cohorts first, into their count, pols_if_ci(t_entry()), and their
+# count times nominal, resid_nom_total_pp(t_entry()), where CI_KR_S rolls both forward from
+# issue and holds no such sum: reversed, the count parts on point 11, the 무해지 point at 98,
+# 0x1.fa4acab0169f3p-7 against 0x1.fa4acab0169ecp-7, and the nominal total on point 10, the
+# anchor at 13, 0x1.9b5d333432388p+15 against 0x1.9b5d33343238ap+15, as on 8 of the 9
+# committed rows carrying cohorts; and the five causes' total, CI_KR_S's own loop in
+# ci_rate_base, which parts reversed at the anchor's issue age, 40, 0x1.6cd697fcb6748p-9
+# against 0x1.6cd697fcb6747p-9, as at 50 of the incidence table's 172 ages by sex.
+CARRIED_TOTALS = {"pols_if_ci": 11, "resid_nom_total_pp": 10}
+
+
+def test_the_carried_totals_and_the_causes_total_add_in_s_order(sec_model):
+    """The totals the model forms of its own, plain sums, hold ``CI_KR_S``'s order, to the
+    last bit.
+ The cohorts carried at the valuation date are summed at ``t_entry()`` left to right from
+``0.0`` in the companion's order, ``CI_KR_S``'s, into ``pols_if_ci`` and
+``resid_nom_total_pp``, and the five causes of the annual incidence into ``ci_rate_base``,
+``CI_KR_S``'s own loop, cancer to ltc (:data:`CARRIED_TOTALS`).  On the committed rows
+where each total's order shows, each is compared by ``float.hex`` with its own terms added
+so, and must part from them added reversed, so that a total added in another order fails
+here; and the anchor's ``ci_rate_base(0)`` is ``CI_KR_S``'s to the bit.  It rests on no
+``sum`` and runs on any Python.  Every flow on a row carrying cohorts rests on the first
+two, through the count in force and the lives on the books, and the third moves ``ci_rate``
+by an ulp where it parts, the monthly rate absorbing it (M6's review, finding 3).
+    """
+    for cell, label in CARRIED_TOTALS.items():
+        p = _point(sec_model, label)
+        held = range(1, p.ci_cohorts_held() + 1)
+        terms = [p.pols_if_ci_init(j) if cell == "pols_if_ci"
+                 else p.pols_if_ci_init(j) * p.resid_nominal_pp_init(j) for j in held]
+        total = p.cells[cell](p.t_entry())
+        assert len(terms) > 1 and total.hex() == _plain(terms).hex(), (cell, label, total)
+        assert _plain(terms[::-1]).hex() != total.hex(), (cell, label, total)
+        del p
+    p = _point(sec_model, 1)
+    rates = [p.ci_rate_at_age(p.age_at_entry(), _code(p, cause)) for cause in CAUSE_CODES]
+    total = p.ci_rate_base(0)
+    assert 0.0 < total < 1.0 and total.hex() == _plain(rates).hex(), (total, rates)
+    assert _plain(rates[::-1]).hex() != total.hex(), (total, rates)
+    del p
+    s = mx.read_model(model_path(TWIN), name=_name("causes_s"))
+    try:
+        assert _point(s, 1).ci_rate_base(0).hex() == total.hex()
+    finally:
+        _release_all(s)
+        s.close()
 
 
 # Each value a decoded column can hold, and each int column written as a float, as (the S
@@ -8117,9 +8601,10 @@ def test_run_sec_rebuilds_in_place_exactly_when_a_source_is_newer(tmp_path):
 # which Data.point_id refuses when a refusal first names a point, here a point past its
 # cover, whose companion rows go with its label (_not_held_cohorts); and a code no cell
 # takes, each refused by the cell, ValueError and its message: a timing and a flag inside
-# the caches' width, 6, which the cells' own refusals hold, and a kind, a cause and a flag
-# of a label past the codes, which compiled meet their caches' end first (the compiled
-# refusal test's COMPILED_ONLY).  The point moved past its cover is the anchor cell valued
+# the caches' width, 6, which the cells' own refusals hold, and which the compiled refusal
+# test asks compiled too; and a kind, a cause and a flag of a label past the codes, and a
+# cause below them, which compiled meet their caches' ends first (the compiled refusal
+# test's COMPILED_ONLY).  The point moved past its cover is the anchor cell valued
 # at 13, the table's tenth row, moved to policy month 852, the end of its cover.
 NOT_HELD_POINT = 10
 NO_TIMING, NO_KIND, NO_CAUSE = 4, 6, 5
@@ -8169,9 +8654,10 @@ def test_what_the_c_step_cannot_hold_or_take_is_refused(tmp_path, case, edit, ce
     that names no point reads no label, and runs.  And a timing, a kind, a cause or a flag
     no cell takes is refused by the cell, before any guard, as ``CI_KR_S``'s timings and
     kinds are (:data:`NOT_HELD`), on point 1: the codes inside the caches' width that no
-    cell takes, a timing's 4 and 5 and a month's flags 2 to 5, are refused alike in both
-    engines; compiled, a code past a cache raises ``IndexError`` instead, which the
-    compiled refusal test holds.
+    cell takes, a timing's 4 and 5 and a month's flags 2 and 5, are refused alike in both
+    engines, which the compiled refusal test asks of each; compiled, a code outside a
+    cache, past it or below it, raises ``IndexError`` instead, which that test holds
+    (:data:`COMPILED_ONLY`).
     """
     model = _read_edited(tmp_path, edit or (lambda t: t),
                          _not_held_cohorts if edit is not None else None)
@@ -10048,14 +10534,16 @@ def test_the_compiled_model_computes_what_modelx_computes_counting_no_policy(sec
 def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
         sec_build, tmp_path):
     """C4 where the sums pass the largest float: compiled, each is modelx's infinity, its
-    carried error, NaN, not added back.
+    carried error, NaN or an infinity, not added back.
 
-    The twins of :func:`_infinite_total_rows`, S points 1 and 7 at a count of 1e305, go
-    beside the build.  modelx sweeps the rows fully, the claims' total, the payable
-    residual's loop and the post-CI deaths' under the loan in every month among them, and
-    the compiled model must agree everywhere, so that a compiled loop whose finite guard
-    compiled otherwise than modelx runs it parts here (JPLIB-SEC-PLAN.md §4, *Decided at
-    the review of M8*).
+    The rows of :func:`_infinite_total_rows`, the twins of S points 1 and 7 at a count of
+    1e305 and the anchor at 13 at 1e308 policies and as many post-CI lives, go beside the
+    build.  modelx sweeps the rows fully, the claims' total, the payable residual's loop
+    and the post-CI deaths' under the loan in every month among them, and the decrement
+    sum where its carried error is minus infinity, and the compiled model must agree
+    everywhere, so that a compiled loop or decrement sum whose finite guard compiled
+    otherwise than modelx runs it parts here (JPLIB-SEC-PLAN.md §4, *Decided at the review
+    of M8*; M6's review, finding 1).
     """
     build = sec_build(SEC)
     table, cohorts = _infinite_total_rows()
@@ -10066,18 +10554,19 @@ def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
 @pytest.mark.cython
 def test_the_compiled_model_computes_what_modelx_computes_where_a_sum_s_order_shows(
         sec_build, tmp_path):
-    """C4 on the row where each cohort loop's order shows: compiled, each loop adds in the
-    labels' order, as modelx does.
+    """C4 on the rows where each cohort loop's order shows: compiled, each loop adds its
+    cohorts in ``CI_KR_S``'s order, block by block, as modelx does.
 
-    The row of :func:`_order_row`, whose payable residual and post-CI deaths under the loan
-    sum to one float in the labels' order and to another reversed
-    (:func:`test_the_sums_are_s_sums_bit_for_bit`), goes beside the build.  modelx sweeps
-    the row fully, and the compiled model must agree everywhere, so that a compiled loop
-    that ran its cohorts in another order, or dropped the compensation, parts here.
+    The rows of :func:`_order_rows`, on which the payable residual and the post-CI deaths
+    under the loan sum to one float in ``CI_KR_S``'s order and to another with a block
+    moved or the terms reversed (:func:`test_the_sums_are_s_sums_bit_for_bit`), go beside
+    the build, read under :data:`ORDER_REFS`.  modelx sweeps the rows fully, and the
+    compiled model must agree everywhere, so that a compiled loop that ran its cohorts in
+    another order, moved a block or dropped the compensation, parts here.
     """
     build = sec_build(SEC)
-    row, cohorts = _order_row()
-    found = _chunked_mismatches(build, tmp_path / "order", row, cohorts)
+    rows, cohorts = _order_rows(tmp_path / "rows")
+    found = _chunked_mismatches(build, tmp_path / "order", rows, cohorts, refs=ORDER_REFS)
     assert not found, _mismatch_lines(found)
 
 
@@ -10286,13 +10775,18 @@ IDX_EDGES = [(20, "point_id", ()), (20, "result_cf", ()), (-1, "point_id", ()),
              (-1, "proj_len", ()), (-1, "net_cf", (13,)), (19, "point_id", ()),
              (19, "proj_len", ()), (19, "net_cf", (13,))]
 
-# Calls past the caches spec_sec.py sizes, which raise IndexError in the compiled model
+# Calls outside the caches spec_sec.py sizes, which raise IndexError in the compiled model
 # alone, as (call, arguments, what modelx does), on the extract's first row, the anchor
 # cell's twin, issued at 40 and covered 852 months: a month either side of the t cache; a
 # timing, a kind and a flag past the caches' width, 6; a policy month-end past the d
 # cache and a policy month past the u cache, in cells of each; a label past its cache and
 # a flag past its width, 2; an attained age past the y cache, in each of its two cells, and
-# a cause past its width, 5; a carried cohort past the j cache.  And each cell inside its
+# a cause past its width, 5; a carried cohort past the j cache.  Below them, as past them
+# (M6's review, finding 4): a key of -1 in every cache, the month in each of the three of
+# a month and a code, the month-end, the policy month, the label, the age in each of its
+# two caches and the carried cohort; and every cell of a code at the code -1, the timing,
+# the kind, the month's flag, the label's flag in its two cells and the cause.  And each
+# cell inside its
 # cache that reads past another's (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*),
 # every one a compiled call of each cell at its cache's last argument found, on this row
 # and on the longest cover's three (M6): at 1,273, the t cache's last month, the two
@@ -10309,6 +10803,9 @@ IDX_EDGES = [(20, "point_id", ()), (20, "result_cf", ()), (-1, "point_id", ()),
 # past the mortality table, the pricing's mortality and the account's roll-forward there
 # among them; computes 0.0 past cover at every month-end and month, and past CI cover at
 # every age; and the benefit and the lapse table's ultimate rate where the cover gives them.
+# Below the caches modelx answers a month before issue with zero, the lapse table's first
+# year at its first rate, a label with the cover's benefit, an age or a cohort it has not
+# with its refusal, and a code it does not take with its own.
 COMPILED_ONLY = [
     ("net_cf", (1274,), ("ok", 0.0)), ("net_cf", (-1,), ("ok", 0.0)),
     ("check_pols_roll_fwd_resid", (1273,), ("ok", 0.0)),
@@ -10339,7 +10836,71 @@ COMPILED_ONLY = [
     ("pols_if_ci_init", (1033,), ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: "
                                             f"{COHORTS} holds no cohort 1033 for this "
                                             f"point")),
+    ("pols_if_at", (-1, 0), ("ok", 0.0)), ("claims", (-1, 0), ("ok", 0.0)),
+    ("pols_ci_in", (-1, 0), ("ok", 0.0)),
+    ("pols_if_at", (0, -1), ("raised", "ValueError: invalid timing")),
+    ("claims", (0, -1), ("raised", "ValueError: invalid kind")),
+    ("pols_ci_in", (0, -1), ("raised", "ValueError: invalid flag")),
+    ("pol_val_pp", (-1,), ("ok", 0.0)), ("annuity_due", (-1,), ("ok", 0.0)),
+    ("lapse_rate_base", (-1,), ("ok", 0.09)),
+    ("accel_benefit_pp", (-1, 0), ("ok", 80000000.0)),
+    ("accel_benefit_pp", (1, -1), ("raised", "ValueError: invalid flag")),
+    ("resid_nominal_pp", (1, -1), ("raised", "ValueError: invalid flag")),
+    ("mort_rate_at_age", (-1,), ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: "
+                                           f"{MORT} has no rate at attained age -1")),
+    ("ci_rate_at_age", (-1, 0), ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: "
+                                           f"{INCIDENCE} has no rate at attained age -1")),
+    ("ci_rate_at_age", (40, -1), ("raised", "ValueError: invalid cause")),
+    ("pols_if_ci_init", (-1,), ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: "
+                                          f"{COHORTS} holds no cohort -1 for this point")),
 ]
+
+
+def _cache_of(cell):
+    """The key ``spec_sec.py`` sizes ``cell``'s cache by: its parameters', ``t`` for a cell
+    of a month alone (:data:`PARAM_CELLS`)."""
+    return next((key for key, cells in PARAM_CELLS.items() if cell in cells), "t")
+
+
+def _inside_cache(cell, args, sizes):
+    """Whether every argument of the call ``cell(*args)`` lies inside the cache ``sizes``,
+    the spec's ``cells_param_size``, gives the cell, from 0 to its size less 1."""
+    size = sizes[_cache_of(cell)]
+    return all(0 <= arg < bound for arg, bound in zip(
+        args, size if isinstance(size, tuple) else (size,)))
+
+
+def test_the_compiled_only_calls_meet_every_cache_below_and_every_code_outside():
+    """:data:`COMPILED_ONLY` asks each cache below its first key, and every cell of a code
+    below the codes, and every code :data:`NOT_HELD` asks is refused compiled as modelx
+    refuses it or listed there (M6's review, finding 4).
+
+    Compiled, a cache checks ``0 <= key < size`` and raises ``IndexError`` outside it,
+    below as past, where modelx answers a month before issue with zero or refuses an age,
+    a cohort or a code by name, so a list that stopped at the caches' far ends would leave
+    the near ones unasked.  So, read from ``spec_sec.py`` and :data:`PARAM_CELLS`: for every
+    cache the spec sizes, :data:`COMPILED_ONLY` holds a call of one of its cells whose
+    first argument is -1; for every cell of a month and a code, and of a label or an age
+    and a code, a call at the code -1; and each code :data:`NOT_HELD` asks of a cell is,
+    inside the cell's cache, among the compiled refusal test's cases
+    (:func:`_refusal_cases`), which compare its refusal with modelx's word for word, and
+    outside it in :data:`COMPILED_ONLY`, by call and arguments.  Needs no compiler.
+    """
+    source, _ = _comment("spec_sec.py")
+    sizes = ast.literal_eval(source)["spaces"]["Projection"]["cells_param_size"]
+    listed = {(cell, args) for cell, args, _ in COMPILED_ONLY}
+    below = {_cache_of(cell) for cell, args in listed if args[0] == -1}
+    assert below == set(sizes), sorted(map(str, set(sizes) - below))
+    coded = {cell for key, cells in PARAM_CELLS.items()
+             if isinstance(key, tuple) for cell in cells}
+    assert coded == {cell for cell, args in listed if len(args) == 2 and args[1] == -1}, (
+        coded)
+    refused = {(cell, args) for _, _, _, _, _, calls, _ in _refusal_cases()
+               for _, cell, args in calls}
+    for case, edit, cell, args, _ in NOT_HELD:
+        if edit is None:
+            held = refused if _inside_cache(cell, args, sizes) else listed
+            assert (cell, args) in held, (case, cell, args)
 
 
 def _refusal_cases():
@@ -10409,6 +10970,11 @@ def _refusal_cases():
     for case, cohort_edit, refs, point, *_ in EMPTY_COHORTS:
         cases.append((case, extract(), lines(cohort_edit), None, refs,
                       [(at(point), cell, ()) for cell in ("result_cf", "proj_len")], ()))
+    for case, point, message in CI_COVER_AT_0:
+        if message is not None:
+            calls = [(at(point), cell, ()) for cell in ("result_cf", "proj_len")]
+            cases.append((f"ci_cover_end_age at 0: {case}", extract(), lines(), None,
+                          {"ci_cover_end_age": 0.0}, calls, ()))
     cases.append(("past its cover", extract(_set("duration_mth", [NOT_HELD_POINT], 852)),
                   lines(), None, {},
                   [(at(NOT_HELD_POINT), "result_cf", ()),
@@ -10421,10 +10987,14 @@ def _refusal_cases():
                   [(at(point), cell, (j,)) for point, j in ((1, 1), (first, 0), (first, 24))
                    for cell in ("pols_if_ci_init", "resid_nominal_pp_init",
                                 "ci_cohort_s_init", "ci_cohort_reduced_init")], ()))
+    source, _ = _comment("spec_sec.py")
+    sizes = ast.literal_eval(source)["spaces"]["Projection"]["cells_param_size"]
     for case, edit, cell, args, _ in NOT_HELD:
         if edit is not None:
             cases.append((case, edit(committed), _not_held_cohorts(companion), None, {},
                           [(NOT_HELD_POINT - 1, cell, args)], ("point_id",)))
+        elif _inside_cache(cell, args, sizes):
+            cases.append((case, extract(), lines(), None, {}, [(at(1), cell, args)], ()))
     for case, refs, s_point, cell, args in OVERFLOWS:
         cases.append((case, extract(), lines(), None, refs,
                       [(at(s_point), cell, args), (at(s_point), "result_cf", ())], ()))
@@ -10554,26 +11124,28 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     :data:`MALFORMED_COHORTS`, by the anchor's row at 13, which carries cohorts, and by
     ``Data.ci_cohorts``; every value of :data:`NONFINITE_DOMAINS` but the bounds' not
     finite or not whole, held by :data:`UNHELD` instead, by the reports of two twins, the
-    loan's among them, the anchor carrying its 감액 cohorts, the loan point in force and
-    the point issued later, and under a tolerance by each check of the point in force;
-    every value of :data:`REFERENCE_DOMAINS` refused, each written as a float or an int, by
-    the frame on points that read it; every case of :data:`UNREADABLE`, by a projection and
-    by the ``Data`` cell that checks the table, so that a compiled ``Data`` cell refuses
-    each value its modelx cell refuses, the projection the anchor's twin's or, on the lapse
+    loan's among them, the anchor carrying its 감액 cohorts, the loan point in force and the
+    point issued later, and under a tolerance by each check of the point in force; every
+    value of :data:`REFERENCE_DOMAINS` refused, each written as a float or an int, by the
+    frame on points that read it; every case of :data:`UNREADABLE`, by a projection and by
+    the ``Data`` cell that checks the table, so that a compiled ``Data`` cell refuses each
+    value its modelx cell refuses, the projection the anchor's twin's or, on the lapse
     table, the 표준형 point's, which reads it; every case of :data:`NOT_ISSUED` and of
     :data:`EMPTY_COHORTS`, by ``result_cf`` and ``proj_len``, each bound written as a float
     or an int among them; every case of :data:`REFUSAL_ORDER` whose References the compiled
     model holds, by ``result_cf``, so that the compiled frame names the first of two faults
-    as modelx does; a point past its cover; an age outside the mortality and the incidence
-    tables, in their readers, below the first age, which would otherwise read an array held
-    from its first age at a negative index, the last ages read; a cohort the companion does
-    not hold, in each of its four accessors, 0 and past the last on a point carrying
-    cohorts, and 1 on a point carrying none; a label the vectors cannot hold, by
-    ``Data.point_id`` (:data:`NOT_HELD`); and ``Data``'s ``future_horizon_mth`` below the
-    future point, at 0 and below 0 (:data:`HORIZONS`), by a projection and by the ``Data``
-    cell that reads it, a ``Data`` Reference set as a ``Projection`` one is.  No divisor an
-    accepted input brings to 0 is left to the C division, which would raise Cython's words
-    (the note above :data:`OVERFLOWS`).
+    as modelx does; the anchor at 13 at a ``ci_cover_end_age`` of 0, by its cohorts past CI
+    cover (:data:`CI_COVER_AT_0`); a point past its cover; an age outside the mortality and
+    the incidence tables, in their readers, below the first age, which would otherwise read
+    an array held from its first age at a negative index, the last ages read; a cohort the
+    companion does not hold, in each of its four accessors, 0 and past the last on a point
+    carrying cohorts, and 1 on a point carrying none; a label the vectors cannot hold, by
+    ``Data.point_id``, and each code no cell takes inside the cell's cache, by the cell on
+    the extract's first row (:data:`NOT_HELD`); and ``Data``'s ``future_horizon_mth`` below
+    the future point, at 0 and below 0 (:data:`HORIZONS`), by a projection and by the
+    ``Data`` cell that reads it, a ``Data`` Reference set as a ``Projection`` one is.  No
+    divisor an accepted input brings to 0 is left to the C division, which would raise
+    Cython's words (the note above :data:`OVERFLOWS`).
 
     And each power of :data:`OVERFLOWS` past the largest float: compiled, the cell calls
     Python's own power where C's gives an infinity, so that it raises the platform's
@@ -10584,11 +11156,13 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     ``d`` cache and a month past the ``u`` cache, a label past its cache, an age past the
     ``y`` cache in each of its cells, a cohort past the ``j`` cache, and every cell inside
     a cache that reads past another's, the residuals, the nominals and the pricing's
-    mortality, each raising ``IndexError`` compiled, beside what modelx does.  And ``Projection``'s ``idx`` at the table's edges
-    (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
-    compared by its type, the words being each engine's own, and ``-1`` is the last row in
-    both, its every outcome the last row's and modelx's, which a build without bounds
-    checks, or without Python's negative indices, would part from.
+    mortality; and below them, a key of -1 in every cache and every cell of a code at the
+    code -1 (M6's review, finding 4); each raising ``IndexError`` compiled, beside what
+    modelx does.  And ``Projection``'s ``idx`` at the table's edges (:data:`IDX_EDGES`):
+    one past the last row raises ``IndexError`` in both engines, compared by its type, the
+    words being each engine's own, and ``-1`` is the last row in both, its every outcome
+    the last row's and modelx's, which a build without bounds checks, or without Python's
+    negative indices, would part from.
 
     And the int References of :data:`UNHELD`, set as the compiled model cannot hold them:
     NaN and the infinities, on which it raises as each is set, and a bound or the horizon

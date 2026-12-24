@@ -1449,8 +1449,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # post-CI residual's, the post-CI deaths' under the loan and the decrement sum's total,
 # written out as sum() adds from Python 3.12, beside the CI claim's two terms, whose
 # totals against their months' own terms, added as sum() adds them in the test itself, the
-# plain sums parting from them, and the row of the test's making where each loop's order
-# shows rest on no sum.  Each takes S's sums on the twins after the guard alone, the total
+# plain sums parting from them, and the rows of the test's making where each loop's order
+# shows rest on no sum, four since its review (finding 2), each loop's blocks held there,
+# its pin from 12 to 29.  Each takes S's sums on the twins after the guard alone, the total
 # among them, since S's post-CI deaths, a sum, are one of its kinds.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
@@ -1465,7 +1466,7 @@ HELD_BEFORE_THE_GUARD = {
     "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
               "test_the_sums_are_s_sums_bit_for_bit": 5},
     "ci_insurance": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 7,
-                     "test_the_sums_are_s_sums_bit_for_bit": 12},
+                     "test_the_sums_are_s_sums_bit_for_bit": 29},
 }
 
 

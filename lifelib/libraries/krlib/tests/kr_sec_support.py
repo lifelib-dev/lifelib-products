@@ -1816,10 +1816,15 @@ def _ci_labels(name, args):
 
 # CI_KR_SEC's cells of a code: the count's four timings, the claims' five kinds and their
 # total, and a month's entrants' two flags.  No formula reads the count at BEF_LAPSE or
-# AFT_DECR, nor BEF_NB but the roll-forward, nor any timing outside cover, nor the entrants
-# outside cover; the reports reach every kind, and net_cf the total, ALL, which S, and this
-# model at stage "E", spell claims(t), its kind None, and which the C step made a code of
-# its own (M6).
+# AFT_DECR, nor BEF_NB but the roll-forward, nor any timing outside cover; the reports
+# reach every kind, and net_cf the total, ALL, which S, and this model at stage "E", spell
+# claims(t), its kind None, and which the C step made a code of its own (M6).  The
+# entrants are read at both flags in every month of the frame, outside cover too, by
+# check_accel_complement_resid, which has no guard of its own (before issue on a point
+# issued later, each 0.0 by the entrants' guard), and C4's full sweep reads them in the
+# month after the frame: so asking them here at both flags in every month adds no key the
+# sweep did not compare (M6's review, finding 9), and the codes test holds the also to
+# every code each cell takes either way.
 _CI_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
              "claims": ("CI", "DEATH", "DEATH_CI", "LAPSE", "LAPSE_CI", "ALL"),
              "pols_ci_in": ("FULL", "REDUCED")}
