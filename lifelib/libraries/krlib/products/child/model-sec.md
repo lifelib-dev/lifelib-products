@@ -453,7 +453,8 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), and krlib's `Term_KR_SEC` after it:
   `pols_if_at(t, BEF_DECR)`, `inc_rate_mth(t, INC_CANCER)`. A string argument would give
   the cell a dictionary for a cache, where a code indexes a C array, so codes are numbered
   from 0 without a gap, and a code a cell does not take is refused by the cell. The sex
-  a cell takes is the table's row, 0 or 1, and so is `ref_sex`, the 기준연령's.
+  a cell takes is the table's row, 0 or 1, and `ref_sex`, the 기준연령's, holds one as a
+  float, 0.0 (below).
 - **The claims total, a code of its own.** `Child_KR_S` totals the eleven kinds as
   `claims(t)`, its `kind` defaulted to `None`, with Python's `sum`. A default compiles as
   a keyword parameter the typing guard refuses, and `None` is no C integer, so the total
@@ -464,11 +465,20 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), and krlib's `Term_KR_SEC` after it:
   four other sums `Child_KR_S` takes with `sum`, the benefit cost over the seven benefits,
   the risk premium over the first policy year, and the residuals of the exit identity and
   of the 태아가입 gate. A test holds each to `Child_KR_S`'s by its bits on the anchor's
-  twin, and the claims total's and the benefit cost's order each on a row of the test's
-  making where it shows, the terms set about a rounding tie: no month of the committed
-  points or of the splice grid shows any total's order. On Python 3.11, whose `sum` adds
-  left to right, `Child_KR_S`'s sums part from these in their last bits, and the bit tests
-  skip there, naming Python 3.11; the twin identity floors two residuals there (*Tests*).
+  twin. No month of the committed points or of the splice grid shows any total's order,
+  so the tests make the rows where an order shows, each sum's terms set about a rounding
+  tie, and hold the claims total's, the benefit cost's and the risk premium's order on
+  them, the last on a row of M8's review's making, a point whose first eleven months each
+  pay one small 입원일당 and whose twelfth pays a cancer diagnosis beside it. No row the
+  review could make shows the exit identity's order, whose terms, each month's exits, are
+  counts of one magnitude, and the gate's terms are each 0 before the birth. A sum
+  reaches an infinite total wherever an amount or a count it adds can be the largest
+  float: past it the carried error is NaN, which the loop, as `sum` does, never adds back,
+  and a test holds the claims total, the risk premium, the benefit cost and the exit
+  identity's residual each at its infinity, on rows of the review's making. On Python
+  3.11, whose `sum` adds left to right, `Child_KR_S`'s sums part from these in their last
+  bits, and the bit tests skip there, naming Python 3.11; the twin identity floors two
+  residuals there (*Tests*).
 - **Engine cells, for a reader.** `Child_KR_S`'s cells of a text or a float parameter,
   `basis_param(name)`, `mort_series(name)`, `lapse_param(name)`, `inc_pivots(name)`,
   `inc_rate_at(x, name)`, `refund_build(d)` and `refund_taper(r)`, are kept, each its own
@@ -478,16 +488,24 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), and krlib's `Term_KR_SEC` after it:
   policy month, the same expressions on the same floats (USLIB-SEC-PLAN.md R14).
   Compiled, each keeps a Python dictionary for its cache.
 - **The surrender charge's parameters, floats.** The 해약공제계수's cap `surr_chg_max_coef`,
-  the 해약공제기간's `surr_chg_max_years`, the 기준연령 `ref_age` and the liability block's
-  cycle `liability_cycle_mths` are parameters the projection computes with, where the
-  contract's bounds, `issue_age_min` and the rest, are read by `proj_len()`'s refusals
-  alone. So they ship as 20.0, 7.0, 40.0 and 36.0, C `double`s compiled, and a value that
-  is not whole is held as set and refused in both engines, where an int Reference would
-  hold it truncated compiled and project on it without a word. The years are compared with
-  counts and never converted: the cells count up to them.
-- **No Python call kept.** No formula outside the reporting cells and the engine cells
-  calls a Python builtin outside its refusals but `int`, `float`, `bool`, `abs`, `min`,
-  `max` and `range`, which Cython turns into C on C numbers.
+  the 해약공제기간's `surr_chg_max_years`, the 기준연령 `ref_age` and its sex `ref_sex`, and
+  the liability block's cycle `liability_cycle_mths` are parameters the projection
+  computes with, where the contract's bounds, `issue_age_min` and the rest, are read by
+  `proj_len()`'s refusals alone. So they ship as 20.0, 7.0, 40.0, 0.0 and 36.0, C
+  `double`s compiled, and a value that is not whole is held as set and refused in both
+  engines, where an int Reference would hold it truncated compiled and project on it
+  without a word: `ref_sex` at 0.5 would run every point on the male 기준연령 (M8's
+  review, finding 3). The years are compared with counts and never converted: the cells
+  count up to them. The sex is read as an int, below.
+- **No Python call kept but one.** No formula outside the reporting cells and the engine
+  cells calls a Python builtin outside its refusals but `int`, `float`, `bool`, `abs`,
+  `min`, `max` and `range`, which Cython turns into C on C numbers, and every `int` but one
+  is of a C integer, an element of an int64 vector. The one is `int(ref_sex)`, a double,
+  in `ref_mort_rate()`: compiled, a Python int converted back to a C `long long`, once a
+  point, the cell being cached. `ref_sex` is a float, a parameter the projection computes
+  with (above), and Cython will not pass a `double` where a cell of a sex takes its
+  `long long`, so the 기준연령's mortality reads its whole number there, the same number,
+  `proj_len()` refusing any but 0 and 1 first.
 - **Zero divisors, checked.** A compiled division by a C double raises Cython's
   `ZeroDivisionError: float division`, where Python's says `float division by zero`. One
   divisor an accepted input brings to 0 remains: the mortality at the 기준연령, the notional
@@ -521,7 +539,7 @@ them. Every other cell of `Projection`, 139 of its 155, returns a C `bint`, `lon
 | a C array of 110 by 만나이 | `waiver_rate_child_by_age(x)` |
 | a C array of 11 by cover, and of 2 by term | `sum_assured(cover)`, and `neonatal_cost_pp(timing)` |
 | one `bint`, `long long` or `double` | the 65 other cells without a parameter: the point's numbers, codes and flags, its opening state, the ends of its frame, the reference mortality, the surrender charge's cap and its terms, and the twelve checks |
-| a Python object, or `str` | the nine reporting cells, and the seven engine cells, each with a dictionary for its cache |
+| a Python object or `str`, or a C `double` cached in a dictionary | the nine reporting cells, a Python object or `str`; and the seven engine cells, five of them returning a C `double`, `basis_param`, `lapse_param`, `inc_rate_at`, `refund_build` and `refund_taper`, and `mort_series` and `inc_pivots` an object, each with a dictionary for its cache |
 
 The declarations the build generates, `_mx_classes.pxd` in the compiled package, are the
 record of it, and none of the compiled cells' caches there is a dictionary.
@@ -630,8 +648,13 @@ each Reference off its domain, an age read beyond the mortality table, either si
 the vectors cannot hold, in a cell typed `long long` or `double` as in a Python one, each
 naming its point's label on an extract whose labels are no row's position plus one.
 
-A message prints each Reference as the compiled model holds it: a rate, an amount and the
-surrender charge's parameters as a float, and an age bound as an int. Each bound,
+A message prints each Reference as the compiled model holds it: a rate, an amount, the
+surrender charge's parameters and the 기준연령's age and sex as a float, and an age bound
+as an int. `ref_sex`, the 기준연령's sex, ships as 0.0, the M row of the mortality table,
+and the frame refuses it unless it is 0 or 1, a fraction, NaN and the infinities among it,
+in both engines alike, its message printing the float: compiled, it is a C `double`, held
+as set, where an int would hold 0.5 as 0 and project every point on the male 기준연령
+without a word. Each bound,
 `issue_age_min`, `issue_age_max`, `term_age_max`, `birth_month_max`, `payer_age_min` and
 `payer_age_max`, and `Data`'s `future_horizon_mth`, is an int, a C `long long` compiled.
 modelx refuses one not finite by name on every point, and one not whole too, the horizon in
@@ -658,6 +681,13 @@ point both engines accept. So set each bound as a whole number.
   platform's message as modelx does (uslib's *Record — M22* form), rather than carry an
   infinity on; a test reaches it at an inflation of 1e20. From a base that is not finite,
   the power carries the NaN or the infinity on in both engines, as `Child_KR_S`'s does.
+- An expense inflation below −1, which the frame refuses in both engines alike, every
+  report and check reading `proj_len()` first. Asked on their own past that refusal, in a
+  month that is not a multiple of twelve, `inflation_factor(t)` and `expenses(t)` return a
+  complex number in modelx and raise `TypeError` compiled: C's `pow` gives NaN from the
+  negative base, which the guard above reads as an overflow from a finite base, and it
+  raises what Python's power returns there, a complex number, which is no exception. No
+  accepted setting reaches either.
 - A code no cell takes, by the cell, as `Child_KR_S`'s are: `invalid timing`, `invalid
   kind`, `invalid cause`, `invalid cover` and `invalid sex`. `inc_rate_mth` takes the
   nine causes that are probabilities, and refuses the two day counts, `INC_HOSP_ACC` and
@@ -665,13 +695,16 @@ point both engines accept. So set each bound as a whole number.
   asked, as a complex number past a day a year, and a compiled power as NaN; no formula
   reads it.
 
-An argument outside a cache raises `IndexError` in the compiled model alone: `net_cf(1443)`
-or `net_cf(-1)`, which modelx answers with 0, the month being outside the frame; a code at
-12, past the inner width, in each cell of a code, which modelx refuses; `sum_assured(11)`
-and `neonatal_cost_pp(2)`, which modelx refuses; `mort_rate_at_age(121, s)`,
-`inc_rate_by_age(111, cause)` and `waiver_rate_child_by_age(110)`, which modelx reads at
-its clamp; `refund_build_at(1321)` and `refund_taper_at(1321)`, which modelx reads at the
-progression's ends; and every cell inside a cache that reads past another's, a compiled
+An argument outside a cache, either side, raises `IndexError` in the compiled model alone:
+`net_cf(1443)` or `net_cf(-1)`, which modelx answers with 0, the month being outside the
+frame; a code at 12, past the inner width, or at −1, in each cell of a code, which modelx
+refuses; `sum_assured(11)` and `sum_assured(-1)`, `neonatal_cost_pp(2)` and
+`neonatal_cost_pp(-1)`, a sex of 2 or −1 in `mort_rate_at_age` and a cause of 11 or −1 in
+`inc_rate_by_age`, which modelx refuses; `mort_rate_at_age(121, s)`, `inc_rate_by_age(111,
+cause)` and `waiver_rate_child_by_age(110)`, which modelx reads at its clamp's top, and
+each at −1, which modelx reads at its clamp's foot, 0; `refund_build_at` and
+`refund_taper_at` at 1,321 and at −1, which modelx reads at the progression's ends; and
+every cell inside a cache that reads past another's, a compiled
 call of each cell at its cache's last argument found: the counts at `AFT_DECR` and the
 roll-forward's residual at 1,442, which read the count carried into 1,443, past the `t`
 cache, where modelx answers 0.0. No projection reads any of them. An `idx` past the last
@@ -694,7 +727,8 @@ malformed tables and the assumption tables, the rules' order held by a row in ea
 of `Data`'s list and of each table checker's and inside the rules that read several columns;
 the contract's points and menus; each Reference's domain, each edge accepted and the value
 past it refused, and `proj_len`'s refusals in their order; each rate bound read at its edge
-and refused one float past it, and the child's waiver at both ends of its window; every int
+and refused one float past it, the insured's at the last age of a cover a birth in policy
+month 1 moves, and the child's waiver at both ends of its window; every int
 column's `2**53` bound; each floor and cap a NaN can reach keeping it, each by a NaN of its
 own, the three that no NaN of their own reaches named, and each check failing one; each
 value no point refuses failing a check or changing no number on the points the test reads,
@@ -708,18 +742,20 @@ the lapse curve at every month of a 납입기간 among them; the padding NaN and
 an array; the mortality array held from its table's first age on a table moved by
 `2**40`; each vector's dtype and the `Data` and *Codes* docstring tables; every
 parameterless cell a Python number; the claims total and the four other sums `Child_KR_S`
-takes with `sum`, each by its bits, the total and the benefit cost in `Child_KR_S`'s order
-each on a row where the order shows, and the total at an infinite total; the spec's sizes
-and the sample's recursion limit,
+takes with `sum`, each by its bits, the total, the benefit cost and the risk premium in
+`Child_KR_S`'s order each on a row where its order shows, and the total, the risk premium,
+the benefit cost and the exit identity's residual each at an infinite total; every int
+Reference a bound only refusals read; the spec's sizes and the sample's recursion limit,
 each against its comment's derivation; what the vectors cannot hold and the codes no cell
 takes; the zero divisor and the power past the largest float; and the runner's rebuild.
 And compiled, in the `cython_kr` job's `child` shard: C4, cell by cell at every argument
 modelx caches, every code of every cell of a code in every month, on the core of the
 splice grid, at the contract's extremes, at the interface's edges and on points counting no
-paying policy, where the claims pass the largest float, where the totals' order shows and
-on keys written as floats; the residuals NaN; the mortality array; every refusal, message
-for message, on an extract labelled off its positions, those of the compiled model alone,
-the edges of `idx` and the int References it cannot hold; the deepest cold chains on a
+paying policy, where the claims, the risk premium, the benefit cost and the exits pass the
+largest float, where the totals' order shows and on keys written as floats; the residuals
+NaN; the mortality array; every refusal, message for message, on an extract labelled off
+its positions, those of the compiled model alone either side of every cache, the edges of
+`idx` and the int References it cannot hold; the deepest cold chains on a
 1 MiB stack and on the main thread; a Reference set late; and the runner's output. By
 default it runs a core of the splice grid, which a test holds to reach every branch the
 full grid reaches; with `KRLIB_SEC_FULL=1` it runs the rest. The C step's own compiled
