@@ -1,7 +1,7 @@
-From ae9ce57b105a72c6c4b2428b678687a6b7693a86 Mon Sep 17 00:00:00 2001
+From e75c7bf805e479257fbb506f0a05ccf755761dcf Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 07:14:45 +0000
-Subject: [PATCH 2/2] test_long_term_care_kr_sec.py: the refusals M14's review
+Subject: [PATCH 2/3] test_long_term_care_kr_sec.py: the refusals M14's review
  found untested, the incidence by sex, the bound's floor
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -24,16 +24,18 @@ without the women's row at 50, by float.hex; another the rider's-bound floor, fo
 of the count, to the parting it covers, measured on every row of the heavy pair, at most
 one ulp, against BOUND_PARTING, two, the comment's record. The refusals', unheld
 References' and late Reference's children write UTF-8, and a test holds every child the
-module runs to it. NEW_CELLS gains sub65_age_int.
+module runs to it. C_CELLS, and so NEW_CELLS, gains sub65_age_int. The splice grid's
+compiled comparison puts each chunk's copy and its run in a folder of its own, removed
+once compared, so that the full grid's 70 chunks do not hold 1.7 GB of disk at once.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
 ---
- .../krlib/tests/test_long_term_care_kr_sec.py | 485 +++++++++++++-----
- 1 file changed, 361 insertions(+), 124 deletions(-)
+ .../krlib/tests/test_long_term_care_kr_sec.py | 522 +++++++++++++-----
+ 1 file changed, 383 insertions(+), 139 deletions(-)
 
 diff --git a/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py b/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
-index 943d07d..df1af76 100644
+index 943d07d..330c96e 100644
 --- a/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
 +++ b/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
 @@ -56,26 +56,30 @@ tests (its §5) and the product's own facts:
@@ -184,7 +186,21 @@ index 943d07d..df1af76 100644
      table, companions = build_sec_table(_spec(derived, futures), s)
      assert set(companions) == {COHORTS}
      sec_folder = _sec_inputs(root / f"sec_{tag}", table, edits, companions[COHORTS])
-@@ -2087,6 +2104,51 @@ class TestTheSplice:
+@@ -2080,13 +2097,64 @@ class TestTheSplice:
+             for start in range(0, len(table), C4_CHUNK):
+                 chunk = table.iloc[start:start + C4_CHUNK]
+                 rows = cohorts[cohorts["point_id"].isin(chunk.index)]
+-                case = compiled_case(build, tmp_path / f"{tag}{start}", model_points=chunk,
++                # Each chunk in a folder of its own: the copy of the package and the inputs,
++                # 16 MB, and the comparison's run beside the copy, up to 21 MB, since
++                # run_compiled makes it in the copy's parent.  The folder is removed once
++                # compared, so that the full grid's 70 chunks do not hold 1.7 GB of disk.
++                chunk_dir = tmp_path / f"{tag}{start}"
++                case = compiled_case(build, chunk_dir / "case", model_points=chunk,
+                                      edits={COHORTS: rows, LAPSE: lapse})
+                 found += [f"{tag} rows {start} on: {line}" for line in compiled_mismatches(
+                     build, case, refs=refs, also=_ltc_c4_also)]
++                shutil.rmtree(chunk_dir)
          assert not found, _mismatch_lines(found)
  
  
@@ -236,7 +252,7 @@ index 943d07d..df1af76 100644
  def _cohorts_for(table):
      """The committed cohorts of the points ``table`` holds, those of every other point
      dropped, so that a table of the test's own making reads with the cohorts its rows
-@@ -2134,14 +2196,30 @@ def _chain_start(p, args, back):
+@@ -2134,14 +2202,31 @@ def _chain_start(p, args, back):
  COLD_CORE = ("longest later",)
  
  
@@ -246,10 +262,11 @@ index 943d07d..df1af76 100644
 +# The heads the compiled stack test runs cold at the 만기 instant, the frame's last row, as
 +# (cell, the timing it takes, or None), beside CHAIN_HEADS in the last month of cover: the
 +# count before lapses there, whose chain reads the light grade's count after the month's
-+# certifications at that instant, and that count.  The light grade's count at the 만기
-+# instant, pols_light_mid(T - 1), is the deepest call compiled the contract allows, on 182
-+# KiB and not 180 on the build M14's review measured, where the last month of cover's
-+# deepest runs on 180 (KRLIB-SEC-PLAN.md §6.6, M14's review, finding 3); no head of
++# certifications at that instant, and that count.  On the C step's build the light grade's
++# count at the 만기 instant, pols_light_mid(T - 1), was the deepest call compiled the
++# contract allows, on 182 KiB and not 180, where the last month of cover's deepest ran on
++# 180 (KRLIB-SEC-PLAN.md §6.6, M14's review, finding 3); on its rework's, which reads
++# sub65_age's whole age through one cell, each runs on 180 and not 178.  No head of
 +# CHAIN_HEADS reads it at the 만기 instant, where each answers outside cover first.
 +MATURITY_HEADS = (("pols_if_at", "BEF_LAPSE"), ("pols_light_mid", None))
 +
@@ -273,7 +290,7 @@ index 943d07d..df1af76 100644
  
  
  def _cold_depth(proj, cell, args):
-@@ -3214,6 +3292,8 @@ NOT_ISSUED = [
+@@ -3214,6 +3299,8 @@ NOT_ISSUED = [
      # refusal printing a bound as set would print 31.0 here, and 31 above.
      ("an issue age below a bound raised to 31, written as a float", None,
       {"issue_age_min": 31.0}, 5, _age_bounds(5, 30, 31, 70), 841),
@@ -282,7 +299,7 @@ index 943d07d..df1af76 100644
      ("a term past a bound lowered to 99, written as a float", None,
       {"term_age_max": 99.0}, 5, _term(5, 100, 99), 841),
      ("a cap past a bound lowered to 108, written as a float", None,
-@@ -3350,6 +3430,42 @@ def test_cohorts_that_do_not_hold_their_point_s_window_are_refused_by_proj_len(t
+@@ -3350,6 +3437,42 @@ def test_cohorts_that_do_not_hold_their_point_s_window_are_refused_by_proj_len(t
              model.close()
  
  
@@ -325,7 +342,7 @@ index 943d07d..df1af76 100644
  def test_the_rider_s_ledger_past_its_bounds_is_refused_by_proj_len(tmp_path):
      """The rider's ledger is 0 until a diagnosis can reach it, and never above the count it
      nests in by more than half ``check_nesting``'s tolerance (§6.6; JPLIB-SEC-PLAN.md §4,
-@@ -3358,16 +3474,18 @@ def test_the_rider_s_ledger_past_its_bounds_is_refused_by_proj_len(tmp_path):
+@@ -3358,16 +3481,18 @@ def test_the_rider_s_ledger_past_its_bounds_is_refused_by_proj_len(tmp_path):
      ``LTC_KR_S``'s first diagnoses are the rider's first month past ``dementia_wait_mths``,
      15, in the ledger from the month after: the rider's g6 point at 16 restated at 15, its
      cohort certified first, z 13, moved back to the healthy share so that its cohorts hold
@@ -354,7 +371,7 @@ index 943d07d..df1af76 100644
      """
      at_16 = _label(_committed(), "derived", 5, 16)
      edit, cohorts = _without(at_16, (13,))
-@@ -3383,32 +3501,18 @@ def test_the_rider_s_ledger_past_its_bounds_is_refused_by_proj_len(tmp_path):
+@@ -3383,32 +3508,18 @@ def test_the_rider_s_ledger_past_its_bounds_is_refused_by_proj_len(tmp_path):
      finally:
          _release_all(model)
          model.close()
@@ -394,7 +411,7 @@ index 943d07d..df1af76 100644
              else:
                  assert p.check_nesting() is True
              del p
-@@ -3451,7 +3555,8 @@ def _zero_to_one(ref):
+@@ -3451,7 +3562,8 @@ def _zero_to_one(ref):
              for case, value, outcome in (
                  ("0", 0.0, "accepted"), ("the int 1", 1, "accepted"),
                  ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
@@ -404,7 +421,7 @@ index 943d07d..df1af76 100644
  
  
  DOMAINS = [
-@@ -3476,7 +3581,8 @@ DOMAINS = [
+@@ -3476,7 +3588,8 @@ DOMAINS = [
         None if outcome == "accepted"
         else f"term_age_max must be at most 120, the age mort_rate_at_age clamps to, not "
              f"{int(value)}")
@@ -414,7 +431,7 @@ index 943d07d..df1af76 100644
  ]
  
  # The twin of S's point every case compares with S at an accepted value: the oldest point,
-@@ -6754,6 +6860,50 @@ def _moved_mortality(table):
+@@ -6754,6 +6867,50 @@ def _moved_mortality(table):
      return table.assign(age=table["age"] + MOVED_AGES)
  
  
@@ -465,7 +482,7 @@ index 943d07d..df1af76 100644
  def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_path):
      """``Data.mort_table_array()`` holds the table's ages alone, from its first, and pads
      nothing below it (KRLIB-SEC-PLAN.md §4, *Decided at M2*).
-@@ -7108,6 +7258,67 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
+@@ -7108,6 +7265,67 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
      assert limit == -(-4 * need // 1000) * 1000, (limit, need)
  
  
@@ -533,7 +550,7 @@ index 943d07d..df1af76 100644
  def test_run_sec_rebuilds_in_place_exactly_when_a_source_is_newer(tmp_path):
      """``run_sec.py --cython`` rebuilds its package where, and only where, it is stale.
  
-@@ -10369,7 +10580,8 @@ def _contract_extremes(tmp_path):
+@@ -10369,7 +10587,8 @@ def _contract_extremes(tmp_path):
  # read to z 119 by their amount and paid lives, which the instalments of the year under way
  # read, their live lives to 108 by the tests alone; and the policy month to 840 by the
  # account's run-off, its accumulation only over the 납입기간.
@@ -543,7 +560,7 @@ index 943d07d..df1af76 100644
                   ("t of (t, z)", "ann_carried", 0, 118), ("z of (t, z)", "ann_carried", 1, 119),
                   ("z", "ann_amount_init", 0, 119), ("x", "prev_rate_at", 0, 100),
                   ("m", "av_ratio_m", 0, 840))
-@@ -10381,19 +10593,20 @@ def test_the_compiled_model_computes_what_modelx_computes_at_the_contract_extrem
+@@ -10381,19 +10600,20 @@ def test_the_compiled_model_computes_what_modelx_computes_at_the_contract_extrem
      """C4 where the caches end: the contract's longest cover, every cell compiled.
  
      The rows of :func:`_contract_extremes`, the 100세만기 cover from 30, every module on,
@@ -577,7 +594,7 @@ index 943d07d..df1af76 100644
      """
      build = sec_build(SEC)
      rows, cohorts = _contract_extremes(tmp_path / "rows")
-@@ -10722,11 +10935,15 @@ def _named(outcome, files):
+@@ -10722,11 +10942,15 @@ def _named(outcome, files):
  
  # The int References the compiled model holds as C long longs, and so the values of them
  # the refusal test cannot set compiled: a bound is truncated as it is set, 30.5 to 30, and a
@@ -597,7 +614,7 @@ index 943d07d..df1af76 100644
  
  
  def _set_reference(model, ref, value):
-@@ -10876,6 +11093,11 @@ def _refusal_cases():
+@@ -10876,6 +11100,11 @@ def _refusal_cases():
          if _held_compiled(refs):
              cases.append((f"{first[0]} before {second[0]}", extract(), held(), None, refs,
                            [(at(point), "result_cf", ())], ()))
@@ -609,7 +626,7 @@ index 943d07d..df1af76 100644
      for case, file, edit, cell, point, _ in UNREADABLE:
          cases.append((case, extract(), held(), {file: edit}, {},
                        [(at(point), "result_cf", ())], (cell,)))
-@@ -11002,7 +11224,7 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path):
+@@ -11002,7 +11231,7 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path):
  # the compiled model does as it is set): each bound of NONFINITE_DOMAINS and Data's horizon
  # at NaN and at either infinity, from HORIZONS, which modelx refuses by name on every point
  # and a C long long cannot hold, so that each raises as it is set, before anything computes;
@@ -618,7 +635,7 @@ index 943d07d..df1af76 100644
  # horizon at 12.5 and -0.5, which modelx refuses by name and the compiled model truncates
  # toward 0 as it is set, 30.5 to 30 and -0.5 to 0.  The refusal test holds it to every value
  # of an int Reference its cases leave out, and to no other.
-@@ -11013,7 +11235,7 @@ UNHELD = [
+@@ -11013,7 +11242,7 @@ UNHELD = [
        for ref in INT_REFERENCES for value in (math.nan, math.inf, -math.inf)],
      *[(ref, half, ("ok", int(half))) for ref, half in (
          ("issue_age_min", 30.5), ("issue_age_max", 69.5), ("term_age_max", 99.5),
@@ -627,7 +644,7 @@ index 943d07d..df1af76 100644
      ("Data.future_horizon_mth", 12.5, ("ok", 12)),
      ("Data.future_horizon_mth", -0.5, ("ok", 0)),
  ]
-@@ -11048,19 +11270,21 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+@@ -11048,19 +11277,21 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
      point issued later, and under a tolerance by each check of the point in force; every
      refused value of :data:`DOMAINS` the compiled model holds as set, by the same four
      reports, each written as an int among them; every refusal of :data:`ORDER`, alone and
@@ -662,7 +679,7 @@ index 943d07d..df1af76 100644
  
      And every zero divisor of :data:`ZERO_DIVISORS`, which the model checks before it
      divides, so that compiled it raises Python's ``float division by zero`` as modelx does,
-@@ -11130,7 +11354,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+@@ -11130,7 +11361,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
      child.write_text(REFUSALS_CHILD, encoding="utf-8")
      done = subprocess.run([sys.executable, "-P", str(child), str(root / "base"),
                             build.package.name, str(job), str(result)],
@@ -672,7 +689,7 @@ index 943d07d..df1af76 100644
      assert done.returncode == 0, done.stderr[-4000:]
      got = pickle.loads(result.read_bytes())
      found, refused, edges = [], 0, {}
-@@ -11198,7 +11423,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+@@ -11198,7 +11430,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
      done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
                             build.package.name,
                             pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],
@@ -682,7 +699,7 @@ index 943d07d..df1af76 100644
      assert done.returncode == 0, done.stderr[-4000:]
      held = pickle.loads(bytes.fromhex(done.stdout.split()[-1]))
      assert held == [does for *_, does in UNHELD], held
-@@ -11222,22 +11448,26 @@ def _every_shape_rows():
+@@ -11222,22 +11455,26 @@ def _every_shape_rows():
  
      The rows of :func:`_longest_rows`, the female 1~2등급 point from 30 to the 100세만기,
      every module on, each issued now and 120 months on, each copied once for each of
@@ -716,20 +733,50 @@ index 943d07d..df1af76 100644
      return pd.concat(copies), heads
  
  
-@@ -11251,7 +11481,11 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
-     instant, on a row of its own, runs its chain one cell a month from there back to
-     ``t_entry()``, 839 months on the row issued now, as many cells deep and at most
-     :data:`CHAIN_OVERHEAD` more in modelx on a model just read
+@@ -11245,23 +11482,27 @@ def _every_shape_rows():
+ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path):
+     """The deepest calls the contract allows run compiled on a 1 MiB stack (F7).
+ 
+-    On the rows of :func:`_every_shape_rows`: the longest cover, the female 1~2등급 point
+-    from 30 to the 100세만기, every module on, issued now and 120 months on.  Each chain
+-    head of :data:`CHAIN_HEADS`, cold in the last month of cover, the month before the 만기
+-    instant, on a row of its own, runs its chain one cell a month from there back to
+-    ``t_entry()``, 839 months on the row issued now, as many cells deep and at most
+-    :data:`CHAIN_OVERHEAD` more in modelx on a model just read
 -    (:func:`test_every_chain_runs_one_cell_a_month_from_a_cold_start`).  Compiled each runs
+-    on the C stack, which the interpreter's recursion limit does not count.  1 MiB is the
+-    stack MSVC gives an executable's main thread unless the executable asks for more: a host
+-    that embeds Python, where python.exe itself asks for 2,000,000 bytes.  A thread whose
+-    stack is reserved at 1 MiB stands in for it on every platform
++    On the rows of :func:`_every_shape_rows`: the longest cover, the female 1~2등급 point from
++    30 to the 100세만기, every module on, issued now and 120 months on.  Each chain head of
++    :data:`CHAIN_HEADS`, cold in the last month of cover, the month before the 만기 instant,
++    on a row of its own, runs its chain one cell a month from there back to ``t_entry()``,
++    839 months on the row issued now, as many cells deep and at most :data:`CHAIN_OVERHEAD`
++    more in modelx on a model just read
 +    (:func:`test_every_chain_runs_one_cell_a_month_from_a_cold_start`); and each head of
-+    :data:`MATURITY_HEADS` cold at the 만기 instant, the count before lapses there reading
-+    the light grade's count after the month's certifications, the deepest call compiled
-+    (:data:`DEEPEST_COMPILED`, 182 KiB measured, KRLIB-SEC-PLAN.md §6.6, M14's review,
-+    finding 3), which the test asserts it runs.  Compiled each runs
-     on the C stack, which the interpreter's recursion limit does not count.  1 MiB is the
-     stack MSVC gives an executable's main thread unless the executable asks for more: a host
-     that embeds Python, where python.exe itself asks for 2,000,000 bytes.  A thread whose
-@@ -11279,11 +11513,11 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
++    :data:`MATURITY_HEADS` cold at the 만기 instant, the count before lapses there reading the
++    light grade's count after the month's certifications, the deepest call compiled
++    (:data:`DEEPEST_COMPILED`: 182 KiB on the C step's build, 180 on its rework's,
++    KRLIB-SEC-PLAN.md §6.6, M14's review, finding 3), which the test asserts it runs.
++    Compiled each runs on the C stack, which the interpreter's recursion limit does not
++    count.  1 MiB is the stack MSVC gives an executable's main thread unless the executable
++    asks for more: a host that embeds Python, where python.exe itself asks for 2,000,000
++    bytes.  A thread whose stack is reserved at 1 MiB stands in for it on every platform
+     (``kr_sec_support.run_compiled``), and in one each call runs cold and returns modelx's
+-    number, identically on x86-64 (``kr_sec_support.exact_here``) and to 1e-12 elsewhere.
+-    A stack too small kills the child, and the test fails naming the stack.  The thread's
++    number, identically on x86-64 (``kr_sec_support.exact_here``) and to 1e-12 elsewhere. A
++    stack too small kills the child, and the test fails naming the stack.  The thread's
+     stack is read back too, from Windows or from glibc, and must be at most 1 MiB and a
+-    page: a stand-in larger than asked for would stand for nothing.  And the calls run
+-    again on the child's main thread, which is what ``run_sec.py --cython`` runs on.
++    page: a stand-in larger than asked for would stand for nothing.  And the calls run again
++    on the child's main thread, which is what ``run_sec.py --cython`` runs on.
+ 
+     The calls run first at each size of :data:`STACK_KIB`, before anything is asserted,
+     and every size's outcome goes into a warning, which the job's summary shows, and into
+@@ -11279,11 +11520,11 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
      model = mx.read_model(folder, name=_name("longest"))
      try:
          calls, want = {}, {}
@@ -743,7 +790,7 @@ index 943d07d..df1af76 100644
              calls[key] = [(cell, args)]
              want[key] = proj.cells[cell](*args)
              del proj
-@@ -11291,7 +11525,10 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
+@@ -11291,7 +11532,10 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
      finally:
          _release_all(model)
          model.close()
@@ -755,7 +802,7 @@ index 943d07d..df1af76 100644
      job = {"refs": {}, "calls": calls}
  
      def child(timeout, **where):
-@@ -11370,7 +11607,7 @@ def test_a_compiled_model_clears_no_cache_when_a_reference_is_set(sec_build, tmp
+@@ -11370,7 +11614,7 @@ def test_a_compiled_model_clears_no_cache_when_a_reference_is_set(sec_build, tmp
      child.write_text(STALE_CHILD, encoding="utf-8")
      done = subprocess.run([sys.executable, "-P", str(child), str(folder.parent),
                             build.package.name], capture_output=True, text=True,
