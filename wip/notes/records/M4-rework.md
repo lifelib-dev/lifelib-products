@@ -29,7 +29,7 @@
     finding 2 decided as CI's rework takes it: form A alone, form B, a bound by the most
     the draw could have lent, not made, the loan rate not being fixed at issue and no
     ceiling sourced (CI's rework, *Decisions asked* 1, option (a)).
-- *How each was closed*, in three commits on `e07ed25`, the branch's tip, in the form of
+- *How each was closed*, in three commits on `bbc7d0d`, the branch's tip, in the form of
   §6.1's *Review and rework* after *Record — M2*: the model and the sample, the tests, the
   prose. The C step having landed by fast-forward, the clean worktree was brought to
   `39d3dc3` (`git merge --ff-only`), which since the C step holds Cancer's, LTC's and
@@ -46,21 +46,25 @@
   floor out of the branch where `sum()` compensates, as CI's step moved it to Python 3.11
   alone, with the rework's comment naming WholeLife's scope test after WholeLife's entry,
   and CI's scope test, then WholeLife's, after Child's; the compiled conventions' pins
-  merging alone (CI's beside WholeLife's 9). On the final tree the conventions' six floor
-  scope tests pass on 3.13 and on 3.11, the pins' tests (2) and `check_sec_harness.py`
-  pass, the scaffolding's dry run writes nothing, and `gen_sec_points.py --check` and
-  `gen_sec_fingerprint.py --check` are clean. Every child of the rework's scripts ran
-  isolated (`python -I`), one at a time, none named after a standard-library module, and
-  no test file was edited while a run of its module was under way.
+  merging alone (CI's beside WholeLife's 9); and onto `bbc7d0d`, VA's C-step rework and
+  its record, keeping both pins of `test_compiled_conventions_kr.py`, the tip's VA 5 first
+  and WholeLife's 9 after, the pins' comment merging with VA's sentence before
+  WholeLife's. On the final tree the conventions' six floor scope tests pass on 3.13 and on
+  3.11, the pins' tests (2), the rework's own light tests (18) and `check_sec_harness.py`
+  pass, the scaffolding's dry run writes nothing, `gen_sec_points.py --check` and
+  `gen_sec_fingerprint.py --check` are clean, and `doccheck.py` builds 625 pages with no
+  warning (290.2 s, peak 1,803 MiB). Every child of the rework's scripts ran isolated
+  (`python -I`), one at a time, none named after a standard-library module, and no test
+  file was edited, and no rebase made, while a run of its module was under way.
 
   | Finding | Commit |
   |---|---|
-  | 2 and 5: `proj_len()`'s refusal of a balance from a draw that lent nothing, its docstrings, `Data`'s rule 18's; the sample's need (3 files, +62 −22) | `26a48ab` |
-  | 1, 2, 3, 4 and 6: the tests, the guard's pin, the conventions' scope test (3 files, +320 −56) | `6f6418f` |
-  | 1, 2, 5 and 7: the page, the fingerprint's docstring (2 files, +67 −26) | `2471d1e` |
+  | 2 and 5: `proj_len()`'s refusal of a balance from a draw that lent nothing, its docstrings, `Data`'s rule 18's; the sample's need (3 files, +62 −22) | `9d8bacb` |
+  | 1, 2, 3, 4 and 6: the tests, the guard's pin, the conventions' scope test (3 files, +323 −59) | `0e7fddf` |
+  | 1, 2, 5 and 7: the page, the fingerprint's docstring (2 files, +67 −26) | `6c407f5` |
   | 1, 2 and 5: the record | this record, *The record corrected* below |
 
-  - *Finding 1* (`6f6418f`, `2471d1e`). The all-total test reads the order row,
+  - *Finding 1* (`0e7fddf`, `6c407f5`). The all-total test reads the order row,
     `ORDER_ROW` (the review's row): S point 10's committed twin, issued at the valuation
     date, at a 부활 rate of `1 − 2**-52`, which pandas' default parser reads exactly, and a
     감액 share of `1.3235352765795051e-19`, on a lapse table whose flat basis is 0.12% in
@@ -82,7 +86,7 @@
     holds it, in modelx and compiled. The plan's *Departures*, *Term's review* item 4,
     *Faults*, *Decided* 1 and *Carried* are corrected below, and the C brief's "(a total of
     three kinds shows no order, M4)" is the coordinator's to withdraw.
-  - *Finding 2* (`26a48ab`, `6f6418f`, `2471d1e`). `proj_len()` refuses, in a stretch of its
+  - *Finding 2* (`9d8bacb`, `0e7fddf`, `6c407f5`). `proj_len()` refuses, in a stretch of its
     own after the loan's limit and before the bonus-date spike, on a 금리확정형 loan point
     valued past its draw (`duration_mth > 12 (loan_year − 1)`), a balance above a won where
     the draw lent nothing: "point_id 11: loan_pp_init, 1000000.00, is carried from the draw
@@ -132,12 +136,12 @@
       11 at ₩1,000,000 and at the float above a won refused, at a won projecting, 897;
       row 12 at year 3 with ₩1,000,000, 828; row 20 at 1.3 times its balance, 612, every
       check True (the most not held); row 26 drawing at year 5 with ₩1,000,000,000, 612.
-  - *Finding 3* (`6f6418f`). The floors' test holds each floor ten times inside its
+  - *Finding 3* (`0e7fddf`). The floors' test holds each floor ten times inside its
     check's tolerance, `floor * 10.0 <= tol * (1.0 + 1e-12)`, as Cancer's, Child's, CI's and
     LTC's floors tests bound theirs, beside its floor's equality with `FLOOR_SHARE` of the
     tolerance; `FLOOR_SHARE`'s comment names the test. F1 fails it: on twin 1,
     `check_pols_roll_fwd_resid`, the floor `1.0e-07` and the tolerance `1.0e-07`.
-  - *Finding 4* (`6f6418f`). `test_whole_life_s_floor_holds_exactly_where_sum_compensates`
+  - *Finding 4* (`0e7fddf`). `test_whole_life_s_floor_holds_exactly_where_sum_compensates`
     in `test_model_conventions_kr.py`, beside Term's, Immediate's, Cancer's, Child's and
     CI's:
     `SUM_COMPENSATES` is `sum()`'s own answer; `WHOLE_LIFE_FLOORS`,
@@ -148,7 +152,7 @@
     twins at atol 0. F2 fails it. A comment beside `TWIN_FLOORS` names the test. (CI's
     entry beside it, which the review found unheld the same way, CI's C step, `9eae588`,
     moved to Python 3.11 alone, with a scope test of its own.)
-  - *Finding 5* (`26a48ab`, `2471d1e`). Re-measured on the rework's model, each call cold
+  - *Finding 5* (`9d8bacb`, `6c407f5`). Re-measured on the rework's model, each call cold
     in a child of its own, `python -I`, one at a time (`m4r/recursion/need_bisect.py`, the
     review's, on `need_setup.py`'s export): all 276 calls of the two longest rows, every
     cell of `t` at the last month and the closing time, of a code at every code, of `d` at
@@ -164,20 +168,20 @@
     rounded up to the thousand, 10,000, stands. `sample_sec.py`'s comment lists the
     measured needs at the closing time and the last month, the in-force row's and the
     sample's, and the page's *What a compiled run needs* says 2,474.
-  - *Finding 6* (`6f6418f`). `TABLE_EDGES` carries each case's points with their frames
+  - *Finding 6* (`0e7fddf`). `TABLE_EDGES` carries each case's points with their frames
     and, where a terminal age moves, `Data.omega_age()`, M then F: the male rate of 1 at
     114, in order and reversed, reads point 4, a woman issued at 30, at 1,032 months beside
     point 1 at 900 and asserts `[114, 115]`; and a case of its own writes the female rate
     of 1 at 114 and reads point 4 at 1,020 and point 1 at 912, `[115, 114]`. D5 fails all
     three: `[114, 114]` where `[114, 115]` is due, and the women carried past their own
     terminal age.
-  - *Finding 7* (`2471d1e`). The page's first paragraph of *The compiled model* and
+  - *Finding 7* (`6c407f5`). The page's first paragraph of *The compiled model* and
     `test_the_phase_1_fingerprint_is_reproduced`'s docstring give C2's tolerance as
     1e-10, as `39d3dc3` made the other modules say.
   - *No number moved.* `gen_sec_points.py WholeLife_KR_SEC --check` ("the generated files
     are current", 6.4 s) and `gen_sec_fingerprint.py WholeLife_KR_SEC --check` ("reproduces
     its fingerprint", 20.5 s, peak 1,480 MiB) are clean on the rework's first commits and
-    again on the final tree, `2471d1e`; the formula that changed, `proj_len()`, refuses more
+    again on the final tree, `6c407f5`; the formula that changed, `proj_len()`, refuses more
     and computes nothing else, and every committed point projects.
 - *Departures and precisions.*
   - *The payable value at the draw read at the top of the prospective check's tolerance,*
@@ -280,9 +284,9 @@
     pytest -m cython lifelib/libraries/krlib/tests`), its session's build included, on
     `89512b6`, before the rebase onto CI's C step: 16 passed, 11,646 deselected, in
     401.1 s, CPU 411.5 s, peak 3,277 MiB, load 4.07 to 2.27. The compiled refusal test,
-    every `NOT_ISSUED` and `REFUSAL_ORDER` case
-    compiled, the balance's two and the three new rows among them, message for message,
-    53.1 s; C4 on the plain-total point and the order row, 4.1 s; C3's typing 101.7 s,
+    every `NOT_ISSUED` and `REFUSAL_ORDER` case compiled, the balance's two and the three
+    new rows among them, message for message, 53.1 s; C4 on the plain-total point and the
+    order row, 4.1 s; C3's typing 101.7 s,
     the build compiling the new stretch, whose locals Cython infers each one type, as the
     C step's lesson asks (`tol` a double as the account rule's below it). The stack's
     warning as at the C step: the cold chains ran on a thread of 256 KiB and not of 192.
@@ -290,37 +294,44 @@
     `89512b6`, before the rebase onto CI's C step, which changes no file the module reads
     but CI's block of the harness: 877 passed, 13 deselected, in 1,163.7 s, CPU 1,166.1 s,
     peak 4,020 MiB, load 1.93 to 2.96; the C step's 870 and the rework's seven. The rules
-    test, its
-    `BEFORE_THE_BOOKS` reading `LOAN_DRAW` off each row, passes on every splice row of the
-    grid, the loan rows valued past their draws among them; the all-total test 34.8 s.
+    test, its `BEFORE_THE_BOOKS` reading `LOAN_DRAW` off each row, passes on every splice
+    row of the grid, the loan rows valued past their draws among them; the all-total test
+    34.8 s.
   - *Python 3.11* (`m2/venv311`, 3.11.18), the 3.11 step's two node ids, on `89512b6`:
     the guard's test passed and the all-total test skipped at its guard, naming 3.11
     ("Python 3.11's sum() adds floats left to right ... the rest was held"), after its
     nine assertions, the order row's four among them; 1 passed, 1 skipped, 59.6 s, peak
     3,320 MiB.
   - *The module by default under pandas 3.1.2* (`ci/venv_pd31`: Python 3.13.18, pandas
-    3.1.2, numpy 2.5.5, modelx 0.33.0), on `2471d1e`, the final tree: 409 passed, 468
-    skipped, 13 deselected, in 325.2 s, CPU 326.2 s, peak 3,713 MiB, load 3.48 to 3.66.
+    3.1.2, numpy 2.5.5, modelx 0.33.0), on `2471d1e`, before the rebase onto VA's
+    rework: 409 passed, 468 skipped, 13 deselected, in 325.2 s, CPU 326.2 s, peak 3,713
+    MiB, load 3.48 to 3.66.
     The one skip more than under 3.0.5 is the docstrings' parse, docutils being absent
     from that venv, as the review found; every other test passes as under 3.0.5: the
     order row's lapses are paid in its 감액 month, so its 부활 rate, `1 − 2**-52`, read back
     below 1, and the balance at the float above a won is refused, so it read back above
     1, under either parser.
   - *The shard on the full grid* (`KRLIB_SEC_FULL=1`), its build included, on `2471d1e`,
-    the final tree: 16 passed, 11,695 deselected, in 1,031.0 s, CPU 929.7 s, peak 3,291
-    MiB, load 3.77 to 6.52; C4 over the splice grid's 434 rows in chunks of ten 550.4 s,
-    the compiled refusal test 84.2 s; the stack's warning the default run's.
+    before the rebase onto VA's rework: 16 passed, 11,695 deselected, in 1,031.0 s, CPU
+    929.7 s, peak 3,291 MiB, load 3.77 to 6.52; C4 over the splice grid's 434 rows in
+    chunks of ten 550.4 s, the compiled refusal test 84.2 s; the stack's warning the
+    default run's.
   - *Python 3.11*, the conventions' WholeLife cases (`-k "WholeLife or whole_life"`), on
     `2471d1e`: 67 passed, 2 skipped (no notes-orientation companion cells), 619
     deselected, in 295.7 s, CPU 181.6 s, peak 4,373 MiB, load 8.47 to 6.21:
     `WholeLife_KR_SEC`'s and `WholeLife_KR_S`'s cases, T1 at atol 0 on every twin, the
     review's 66 and the new scope test, which on 3.11 holds WholeLife's floor absent.
-  ⟪the rest⟫
+  - *krlib's suite without the SEC modules*, `--big`, once, on `2471d1e`, before the
+    rebase onto VA's rework, which changes VA's files and one pin of the compiled
+    conventions (`pytest -m "not cython" lifelib/libraries/krlib/tests
+    --ignore-glob='*test_*_kr_sec.py'`): 2,493 passed, 21 skipped, 31 deselected, in
+    2,747.0 s, CPU 2,476.4 s, peak 7,563 MiB, load 4.33 to 3.15, the conventions' new
+    WholeLife scope test and the pins' tests among them.
   - *The checks*: `gen_sec_points.py WholeLife_KR_SEC --check` current, 6.4 s, and
     `gen_sec_fingerprint.py WholeLife_KR_SEC --check` reproduced, 20.5 s, peak 1,480 MiB,
-    each on the rework's tree; `check_sec_harness.py` exit 0; the scaffolding's dry run 0
-    files; `doccheck.py` 625 pages, 0 warnings, on `89512b6`, 251.3 s, peak 1,807 MiB (and
-    on the first commits, 303.1 s).
+    on each tree; `check_sec_harness.py` exit 0; the scaffolding's dry run 0 files;
+    `doccheck.py` 625 pages, 0 warnings, on the final tree, `6c407f5`, 290.2 s, peak 1,803
+    MiB (and on `89512b6`, 251.3 s, and on the first commits, 303.1 s).
   - *Light runs*, outside the slots: the rework's own tests by `-k` (18 passed, 4 skipped
     on the full grid, 25.3 s, peak 283 MiB), and again on Python 3.11 (26.2 s); the
     conventions' floor scope tests on 3.13 and on 3.11, four on the first commits and six
@@ -342,6 +353,11 @@
    the shard by default and the 3.11 node ids ran on the rework before the rebase onto
    `e07ed25`, whose changes reach no file they read but CI's block of the harness and the
    conventions' other entries; the module under pandas 3.1.2, the shard on the full grid,
-   the 3.11 conventions and krlib's suite ran on the final tree. Recommended: take them as
-   the gate, the heavy queue having run four to ten deep for the rework's whole run.
+   the 3.11 conventions and krlib's suite on `2471d1e`, before the rebase onto `bbc7d0d`,
+   VA's rework, which changes VA's files and VA's pin alone; and on the final tree,
+   `6c407f5`, the checks that rebase can reach: the pins' tests, the floor scope tests on
+   both Pythons, the rework's own light tests, the harness, the scaffolding, the number
+   checks and the docs. Recommended: take them as the gate, the heavy queue having run
+   four to ten deep for the rework's whole run, each heavy run a slot's wait of up to an
+   hour and a half.
 
