@@ -194,43 +194,44 @@ or more; a `duration_mth` that is not a whole number of months below `2**53` in 
 that issues a contract more than `future_horizon_mth` months after the valuation date, a
 horizon itself refused unless it is a whole number of months, 0 or more; a flag,
 `min_fund_on`, `loan_on` or `par`, that is not 0 or 1; a sex, a payout form, a vintage or a
-lapse basis it does not know; an issue age, a 납입기간 (*napip gigan*, premium term), a
-deferral after it, a 연금개시나이 (*yeongeum gaesi nai*), a certain period, a guarantee or a
-납입유예 that is not a whole number, 0 or more, below `2**53` in size, which `Pension_KR_S`
-reads with `int`, cutting 40.5 to 40 (KRLIB-SEC-PLAN.md §4, *Decided at the review of M1*),
-a blank, a text or an infinity refused there too, as not whole; a 연금개시나이 that is not
-the issue age plus the 납입기간 plus the deferral; a 납입기간, a certain period or a
-guarantee the contract does not write, 5, 10, 15 or 20 years or the whole deferral of 5 or
-more, 10, 15 or 20 years and 10 or 20 years (`product-spec.md`), each held to its menu as a
-code is to its set; a 기본보험료 (*gibon boheomnyo*, basic premium) that is not a number
-above 0, a 추가납입 that is not a number, 0 or more, or above twice the 기본보험료, and the two
-above the annual contribution ceiling; a 해약공제액 or a dividend rate that is not a number, 0
-or more, and a dividend on a 무배당 (*mubaedang*) point; a 납입유예 longer than three years,
-or starting past its 납입기간; each opening-state column outside its range on the points
-that hold it, or present on a point that does not, as the table above says, the states
-`Pension_KR_S` brings no point to among them (premiums paid outside what the schedule can
-have paid, dividends where none is declared or a month after issue, an annuity struck from a
-nil 평가액 or above what its 평가액 strikes, a 평가액 below its 100.1% floor, a survival of 0
-in the deferral on the 종신연금형 or with contracts counted, a vintage struck the ratchet does
-not strike between); a lapse basis, a path, a ladder or an annuitant table the tables do not
-hold; and the zero divisors the tables and a point decide, on which `Pension_KR_S` raises an
-unnamed `ZeroDivisionError` (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*): on a
-종신연금형 point on the issue or commencement vintage valued at or before its 연금개시일,
-`mort_be_factor` times a rate its deferral reads at 1 or more, which takes the survival to
-the 연금개시일, the payout count's divisor, to 0; and on a point valued at or before its
-연금개시일, a credited rate there at which the certain factor's `d^(12)` or a power
-`(1 + i) ** j` of the life factor rounds to 0; and the 평균공시이율 at which a power
-`(1 + avg_decl_rate) ** s` of the 표준해약공제액's 주6 deduction, at a year of the
-계약체결비용 within the premium term, rounds to 0, which the C step's reading of every power
-found (M20). Each assumption table is checked before a
-value of it is read: every table but the expense table as the model
-point table is read, and the expense table at the first expense; a key that is not whole,
-gapped or repeated, a code it does not know, a ladder without its year 0, a frequency other
-than 12 (§6.8, *Decided* 8), a terminal age the rates fall short of or a law outside its
-domain, charges that take more than the 기본보험료, and a value that is blank, text,
-infinite or outside its range, a mortality or lapse rate past 1 and a 공시이율 or a floor of
-−100% or below among them, each named with its lines; and a read below the mortality
-table's first age or before a path's first month is refused naming the point.
+lapse basis it does not know; an issue age, a 납입기간 (*napip gigan*, premium term), a deferral
+after it, a 연금개시나이 (*yeongeum gaesi nai*), a certain period, a guarantee or a 납입유예 that is
+not a whole number, 0 or more, below `2**53` in size, which `Pension_KR_S` reads with `int`,
+cutting 40.5 to 40 (KRLIB-SEC-PLAN.md §4, *Decided at the review of M1*), a blank, a text or
+an infinity refused there too, as not whole; a 연금개시나이 that is not the issue age plus the
+납입기간 plus the deferral; a 납입기간, a certain period or a guarantee the contract does not write,
+5, 10, 15 or 20 years or the whole deferral of 5 or more, 10, 15 or 20 years and 10 or 20
+years (`product-spec.md`), each held to its menu as a code is to its set; a 기본보험료 (*gibon
+boheomnyo*, basic premium) that is not a number above 0, a 추가납입 that is not a number, 0 or
+more, or above twice the 기본보험료, and the two above the annual contribution ceiling; a 해약공제액
+or a dividend rate that is not a number, 0 or more, and a dividend on a 무배당 (*mubaedang*)
+point; a 납입유예 longer than the pricing table's `holiday_max_years`, three years, or starting
+past its 납입기간, and the pricing table's `holiday_max_years` itself past
+`Data.holiday_max_years_max`, 3, the longest 납입유예 the compiled caches are sized for
+(*Caches*, below); each opening-state column outside its range on the points that hold it,
+or present on a point that does not, as the table above says, the states `Pension_KR_S`
+brings no point to among them (premiums paid outside what the schedule can have paid,
+dividends where none is declared or a month after issue, an annuity struck from a nil 평가액 or
+above what its 평가액 strikes, a 평가액 below its 100.1% floor, a survival of 0 in the deferral on
+the 종신연금형 or with contracts counted, a vintage struck the ratchet does not strike between);
+a lapse basis, a path, a ladder or an annuitant table the tables do not hold; and the zero
+divisors the tables and a point decide, on which `Pension_KR_S` raises an unnamed
+`ZeroDivisionError` (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*): on a 종신연금형 point
+on the issue or commencement vintage valued at or before its 연금개시일, `mort_be_factor` times a
+rate its deferral reads at 1 or more, which takes the survival to the 연금개시일, the payout
+count's divisor, to 0; and on a point valued at or before its 연금개시일, a credited rate there
+at which the certain factor's `d^(12)` or a power `(1 + i) ** j` of the life factor rounds
+to 0; and the 평균공시이율 at which a power `(1 + avg_decl_rate) ** s` of the 표준해약공제액's 주6
+deduction, at a year of the 계약체결비용 within the premium term, rounds to 0, which the C step's
+reading of every power found (M20). Each assumption table is checked before a value of it is
+read: every table but the expense table as the model point table is read, and the expense
+table at the first expense; a key that is not whole, gapped or repeated, a code it does not
+know, a ladder without its year 0, a frequency other than 12 (§6.8, *Decided* 8), a terminal
+age the rates fall short of or a law outside its domain, charges that take more than the
+기본보험료, and a value that is blank, text, infinite or outside its range, a mortality or lapse
+rate past 1 and a 공시이율 or a floor of −100% or below among them, each named with its lines;
+and a read below the mortality table's first age or before a path's first month is refused
+naming the point.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
@@ -586,16 +587,32 @@ phases, and krlib's `Term_KR_SEC`, `Immediate_KR_SEC` and `VA_KR_SEC` after it:
   in a loop compensated as `sum` compensates floats from Python 3.12, Neumaier's
   improvement of Kahan's summation, and returns `Pension_KR_S`'s number to the last bit,
   which a test holds by `float.hex` on S's twins and a row of its own, where a plain total
-  parts from it: the deduction on S's points 3 and 6, the instalments at 9 of the 379
-  anniversaries in payment of S's nine twins, and the loading at a 기본보험료 of ₩6,000,001.
-  On Python 3.11, whose `sum` adds left to right, the sums part from `Pension_KR_S`'s in
-  their last bits there, by at most 3.2e-16 relative, which the twin identity's 1e-9
-  compares as equal, and the bit tests skip, naming Python 3.11. The claims total is a
-  chain of `+` in `Pension_KR_S`'s order, and at most two kinds pay in a month, the death
-  and the surrender claims before the 연금개시일 and the instalment from it, so that `sum`,
-  compensating or not, adds them to the same float, and no order of them can show. The
-  guaranteed instalments' total stays `Pension_KR_S`'s `sum`, in `check_annuity_total`, a
-  check, which stays Python.
+  parts from it: the deduction on S's points 3 and 6, the instalments at 249 of the 379
+  anniversaries in payment of S's nine twins, the residual the cell returns, the limit less
+  them, at 9 of them, the subtraction rounding the drawn total's last bit away at the
+  others, and the loading at a 기본보험료 of ₩6,000,001. And the order of the deduction's
+  terms shows on an accepted row, which a test holds: S point 1's twin at a 기본보험료 of
+  ₩2,808,280 on a pricing table whose 평균공시이율 is 3,859,670,642,563,481.5 and whose 별표
+  14 coefficient is 0.0025, where the second and third of its seven terms add to an odd
+  multiple of half an ulp of the first, beside a rounding tie, so that the terms reversed
+  give another deduction and another cap; random draws of the rate, up to 2, met neither
+  that rate nor that structure (M20's review, finding 2). The loading's order, over two
+  runs of equal terms, showed on none of 200,000 draws, and a payment year's instalments
+  are equal. Each sum's compensation is held at an infinite total too: the deduction at a
+  평균공시이율 one float above −1, the loading at a 기본보험료 of 1e308, and a payment year's
+  instalments at an annuity of the largest float, where the loop with its carried error
+  put back whatever it is gives NaN and `Pension_KR_S`'s `sum` an infinity. On Python
+  3.11, whose `sum` adds left to right, the sums part from `Pension_KR_S`'s in their last
+  bits there, by at most 3.2e-16 relative, which the twin identity's 1e-9 compares as
+  equal, and the bit tests skip, naming Python 3.11. The claims total is a chain of `+` in
+  `Pension_KR_S`'s order, and at most two kinds pay in a month, the death and the surrender
+  claims before the 연금개시일 and the instalment from it, so that `sum`, compensating or
+  not, adds them to the same float, and no order of them can show; nor can its start, the
+  death claim, the second term, a floor at 0.0 times the deaths, never being −0.0, which
+  turns any −0.0 before it to 0.0, the instalment being −0.0 where an annuity in payment is
+  written −0.0, which `Data` accepts (M20's review, finding 10). The guaranteed
+  instalments' total stays `Pension_KR_S`'s `sum`, in `check_annuity_total`, a check,
+  which stays Python.
 - **Counts of years, ints.** The pricing table's counts of years, `acq_charge_years`,
   `surr_chg_years`, `surr_chg_cap_term_cap`, `surr_chg_cap_level_years`, `loan_draw_year`
   and `holiday_start_year`, and the tax table's 연금수령 limbs, `min_annuity_age`,
@@ -710,14 +727,21 @@ tests' full sweep evaluates every monthly cell at; plus one because the index st
 `proj_len()` refuses an issue age below `issue_age_min`, a 연금개시나이 outside
 `annuity_start_age_min` to `annuity_start_age_max`, a table whose terminal age is above
 `omega_age_max` and a frame that reads a path past `read_last_mth` where it moves, in
-modelx as compiled, and `Data` a point issued more than `future_horizon_mth` months ahead,
-so no report on a point the model projects runs past these caches. Those References and
+modelx as compiled, and `Data` a point issued more than `future_horizon_mth` months ahead
+and a pricing table whose `holiday_max_years`, the longest 납입유예, is past
+`Data.holiday_max_years_max`, 3, the product's three spells of a year, so no report on a
+point the model projects runs past these caches. A 납입유예 lengthens a 확정기간연금형 frame
+from issue, `12 (Y − x + h + k)`, which runs to its last instalment at most
+`annuity_start_age_max + holiday_max_years_max − issue_age_min + 20` years from issue, the
+longest certain period 20, 80 + 3 − 0 + 20 = 103 years, inside the 종신연금형's 121; the
+E step bounded the pricing item by nothing, and a 납입유예 of 22 years or more ran past the
+caches (M20's review, finding 1), so §6.8's "`h` ≤ 3" is now held. Those References and
 the horizon are the contract the sizes are derived from. Lower `issue_age_min`, raise
-`omega_age_max`, or lengthen the horizon, and a report runs past the caches in the compiled
-model alone: an argument past its size raises `IndexError`, naming nothing, where modelx
-projects. Each needs the sizes derived again, as `spec_sec.py` derives them, and
-`read_last_mth` with them, and a rebuild; a longer horizon, `t` raised to 12 × 121 + the
-horizon + 2.
+`omega_age_max`, lengthen the horizon or raise `holiday_max_years_max` past 21, and a
+report runs past the caches in the compiled model alone: an argument past its size raises
+`IndexError`, naming nothing, where modelx projects. Each needs the sizes derived again,
+as `spec_sec.py` derives them, and `read_last_mth` with them, and a rebuild; a longer
+horizon, `t` raised to 12 × 121 + the horizon + 2.
 
 ### Two compiler directives
 
@@ -756,21 +780,27 @@ time of the longest frame, from issue age 0 to the terminal age, 1,452 months, n
 months on, its 연금개시일 at 80 after the three-year 납입유예: the dividends' chain, called cold
 there, runs back to `t_entry()`, one cell a month, and so do the survival's and the premiums
 paid's; and in the last month the count's chain over the deferral, 996 months, before the
-payout's closed form, and the claims' total, `net_cf` and the residuals over it. Compiled
-with gcc, each bisected cold on a thread in a child of its own, the dividends at the closing
-time ran on 270 KiB and not on 268; the count's head in the last month on 260; the claims'
-total, `net_cf` and the cash flow residual there, and `net_cf` at the 연금개시일, on 254; the
-survival on 252 and the premiums paid on 234; the fund and the dividends at the 연금개시일 on 192
-and the loan on 178. The deepest is under §8's K22 rule of 320 KiB by 16%, where §6.8
-estimated the survival's at 314 to 342, so no chain is blocked by year. A test runs every
-chain head at the longest cover in a thread of 1 MiB, the stack Windows gives a program's
+payout's closed form, and the claims' total, `net_cf` and the residuals over it. On a
+`ratchet` point valued at or before its 연금개시일 each chain's first month reads
+`mort_table_name()`, which compares the two vintages' annuity factors at the chain's foot,
+so that the deepest call the contract allows is a ratchet point's. Compiled with gcc, each
+bisected cold on a thread in a child of its own, the dividends at the closing time ran on
+276 KiB on the ratchet and not on 272, the deepest (M20's review, finding 9), and on 270 on
+the issue vintage; the count's head in the last month on 260; the claims' total, `net_cf`
+and the cash flow residual there, and `net_cf` at the 연금개시일, on 254; the survival on 252
+and the premiums paid on 234; the fund and the dividends at the 연금개시일 on 192 and the loan
+on 178. The deepest is under §8's K22 rule of 320 KiB by 14%, where §6.8 estimated the
+survival's at 314 to 342, so no chain is blocked by year. A test runs every
+chain head at the longest cover, on the issue vintage and the ratchet, in a thread of 1 MiB,
+the stack Windows gives a program's
 main thread unless the program is linked for more, and again on the main thread, which is
 where `run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the
 `cython_kr` CI job, which runs the test on Windows too, is the check on them. The export
-recurses in Python instead: the deepest cold call there, the survival at the frame's closing
-time, needs a recursion limit of 2,934, the dividends 2,930 and the premiums paid 2,910, and
-the reports and checks, which run in ascending `t`, need 862, so `sample_sec.py` sets
-12,000.
+recurses in Python instead: the deepest cold calls there, the survival and the dividends at
+the frame's closing time on the ratchet, need a recursion limit of 2,940, on the issue
+vintage the survival 2,934, the dividends 2,930 and the premiums paid 2,910, and the reports
+and checks, which run in ascending `t`, need 862, so `sample_sec.py` sets 12,000, four times
+the deepest rounded up to the thousand.
 
 ### What it refuses
 
@@ -783,17 +813,19 @@ each Reference refused, a key read beyond a table, and what the vectors cannot h
 cell typed `long long` or `double` as in a Python one, each naming its point's label on an
 extract whose labels are no row's position plus one.
 
-A message prints each Reference as the compiled model holds it: a tolerance as a float,
-and a bound as an int. Each bound, `issue_age_min`, `annuity_start_age_min`,
-`annuity_start_age_max`, `omega_age_max`, and `Data`'s `future_horizon_mth` and
-`read_last_mth`, is an int, a C `long long` compiled. modelx refuses one not finite by
-name on every point, and one not whole too, the horizon and the paths' month in `Data`;
-the compiled model raises as NaN or an infinity is set, naming nothing, before anything
-computes, and truncates a float as it is set: `annuity_start_age_min` 54.5 runs compiled
-as 54, which modelx refuses by name, and the horizon 24.5 as 24 and −0.5 as 0, which
-`Data` refuses as not a whole number of months. A test holds what the compiled model does
-as each is set. No formula but the refusals reads a bound, so it changes no number of a
-point both engines accept. So set each bound as a whole number.
+A message prints each Reference as the compiled model holds it: a tolerance as a float, and
+a bound as an int. Each bound, `issue_age_min`, `annuity_start_age_min`,
+`annuity_start_age_max`, `omega_age_max`, and `Data`'s `future_horizon_mth`, `read_last_mth`
+and `holiday_max_years_max`, is an int, a C `long long` compiled. modelx refuses one not
+finite by name on every point, and one not whole too, the horizon and the paths' month in
+`Data`; the compiled model raises as NaN or an infinity is set, naming nothing, before
+anything computes, and truncates a float as it is set: `annuity_start_age_min` 54.5 runs
+compiled as 54, which modelx refuses by name, and the horizon 24.5 as 24 and −0.5 as 0,
+which `Data` refuses as not a whole number of months, as it refuses `holiday_max_years_max`
+at 2.5 as not a whole number of years. A test holds what the compiled model does as each is
+set, and the holiday bound's refusal printing it in both of its forms, 2 and 2.0. No formula
+but the refusals reads a bound, so it changes no number of a point both engines accept. So
+set each bound as a whole number.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; and, as
@@ -907,26 +939,34 @@ before issue.
 - **The C step's representation**, in modelx: the sums written out as `sum` adds them,
   against `Pension_KR_S`'s by `float.hex` where `sum` compensates, after what rests on no
   sum, on S's twins and a row of the test's own on which the loading parts, each shown to
-  part from S's terms added plainly, and at an infinite 주6 deduction; the claims total
-  against its own kinds and S's `claims(t)` by `float.hex` on the committed points and six
-  twins, two kinds at most paying in a month, and at an infinite total; every decode on
-  every value a column can hold, the table readers at every age and the month readers in
-  every month against S's; each reader at both ends on an extract labelled otherwise; the
+  part from S's terms added plainly, the deduction's order on a row of its own, the terms
+  reversed giving another cap, and each sum at an infinite total, the 주6 deduction, the
+  loading and a payment year's instalments; the claims total against its own kinds and S's
+  `claims(t)` by `float.hex` on the committed points and six twins, two kinds at most
+  paying in a month and the death claim never −0.0, and at an infinite total, and on
+  annuities in payment written −0.0; every decode on every value a column can hold, a
+  `savings` point first, the table readers at every age and the month readers in every
+  month against S's; each reader at both ends on an extract labelled otherwise; the
   mortality array from each row's first age on a table moved by `2**40`; the vectors'
   dtypes and the docstring tables' shapes, sources and codes; every parameterless cell a
-  Python number; the spec's sizes, `read_last_mth` and the sample's limit against their
-  comments; the runner's rebuild; what the vectors cannot hold and a code no cell takes;
-  each power past the largest float against S's own `OverflowError`, and from a base that
-  is not finite; each vector on tables whose values differ wherever a reader could take
-  one for another, five twins against S's there; and a frame reading a path past
-  `read_last_mth`.
+  Python number; the spec's sizes, the certain form's bound, `read_last_mth` and the
+  sample's limit against their comments; the residual floors against their checks'
+  tolerances and the partings measured, and Pension's absence from the conventions'
+  3.11 floors on every Python; the runner's rebuild; what the vectors cannot hold and a
+  code no cell takes; each power past the largest float against S's own `OverflowError`,
+  and from a base that is not finite; the law at its domain's edge and one float past it;
+  each vector on tables whose values differ wherever a reader could take one for another,
+  five twins against S's there; the longest 납입유예 a Reference, `holiday_max_years_max`;
+  and a frame reading a path past `read_last_mth`.
 - **Compiled**, where modelx-cython and a compiler are at hand: C4, every cell compiled
   against modelx bit for bit, on the splice grid, the capped pair, the contract's extremes,
-  points counting no policy, keys written as floats, past the largest float, where the
-  compensation shows and on the tables that move every vector; the mortality array; every
-  refusal message for message, and the compiled model's own `IndexError`s past its
-  caches; the deepest cold chains on a 1 MiB stack; a Reference set late; and the runner
-  compiled.
+  points counting no policy, keys written as floats, past the largest float, the loading
+  and the instalments among them, where the compensation shows, the deduction's order row
+  among them, and on the tables that move every vector; the mortality array; every
+  refusal message for message, the holiday bound's among them, the law at its edge and the
+  bound written as a whole float accepted alike, and the compiled model's own `IndexError`s
+  past its caches; the deepest cold chains on a 1 MiB stack, on the issue vintage and the
+  ratchet; a Reference set late; and the runner compiled.
 
 The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
