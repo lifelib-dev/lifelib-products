@@ -22,11 +22,12 @@ git apply --index wip/patches/<step>/uncommitted.diff
 | Step | Its state |
 |---|---|
 | `M6-ci-C-rework` | `CI_KR_SEC`'s C-step rework on M6's review: `notes/records/M6-rework.md`, once written; its brief is `notes/prompts/M6-ci-C-rework-msg.md` |
+| `M12-cancer-C-rework` | `Cancer_KR_SEC`'s C-step rework on M12's review: `notes/records/M12-rework.md`, once written; its brief is `notes/prompts/M12-cancer-C-rework-msg.md` |
 
-The reviews under way write to `notes/reviews/M12.md` (Cancer's C step), `notes/reviews/M20.md`
-(Pension's C step) and `notes/reviews/M8.md` (Child's C step). LTC's and CI's C-step reviews
-are done (`notes/reviews/M14.md`, `notes/reviews/M6.md`), and VA's, WholeLife's and LTC's
-C-step reworks have landed.
+The reviews under way write to `notes/reviews/M20.md` (Pension's C step) and
+`notes/reviews/M8.md` (Child's C step). LTC's, CI's and Cancer's C-step reviews are done
+(`notes/reviews/M14.md`, `notes/reviews/M6.md`, `notes/reviews/M12.md`), and VA's,
+WholeLife's and LTC's C-step reworks have landed.
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.
