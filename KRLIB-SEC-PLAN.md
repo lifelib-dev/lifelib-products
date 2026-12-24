@@ -6517,6 +6517,468 @@ ran on this tree. Its full grid takes about 99 minutes of CPU, where the E step'
 inside the `sec_kr` job's 150: finding 1's refusal reads the value at the loan's draw on
 each of the 2,839 loan rows the every-state test restates past it.
 
+#### Record — M6, the C step done 2026-12-24, its C6 to come
+
+Built in one commit in a worktree of its own, after the Phase 1 fingerprint, which M5
+froze, as KR2 and §7 ask: the C step, `9eae588`, on `2439522`, the branch's tip; and its
+docs with C6, not made, since the machine's 1-minute load stayed above 2 throughout, five
+other agents' suites running (§7; §6.1's *Record — M2*, *Decided* 5; *Remains*). The work began on `4a886d8`, the tip M5's rework recorded, and
+was rebased once, onto `2439522`, Child's C step and its record, keeping both sides of the
+workflow's 3.11 node ids, its two comments and `cython_kr`'s matrix (`child`, then
+`ci_insurance`), `kr_registry.py`'s comment (CI at EC at M6, Child at EC at M8),
+`test_compiled_conventions_kr.py`'s pins and their comment (Child's, then CI's) and
+`test_model_conventions_kr.py`'s 3.11 floors and their scope tests (Child's, then CI's);
+`kr_sec_support.py` and `index.md` merging alone. The runs before the rebase read no file
+the rebase changed but those shared files' Child lines (*Measured* names each run's tree).
+
+One agent built it, its context compacted once midway, injecting 31 faults, every
+one caught but one that is no fault, a swap of the claims' total's first two kinds, whose
+sum is one rounded addition in either order (*Faults*). Nothing is pushed.
+
+| Step | Commits |
+|---|---|
+| The C step | `9eae588` |
+| Its docs, with C6 | not yet made (*Remains*) |
+
+The C step's commit carries `model-sec.md`'s *The compiled model* but its *Speed*, as
+Term's, Immediate's and WholeLife's did. It is green (*Measured*).
+
+**What exists now.**
+- *`CI_KR_SEC` at stage EC*, compiled under modelx-cython and checked against modelx.
+  - `Projection` has 153 cells, keyed by `idx`: stage E's 145, and `point_id`; the decoded
+    `sex_code`, `is_scope_all` and `is_log_linear`; a carried cohort's label and flag,
+    `ci_cohort_s_init(j)` and `ci_cohort_reduced_init(j)`, read from the companion's
+    arrays; and the decrement sum's running sum and carried error, `pols_exit_run(t)` and
+    `pols_exit_err(t)` (*Departures*, 1). Its References: `idx` where `point_id` was, and
+    17 codes.
+  - 146 compile typed: 12 `bint`, 24 `long long`, 110 `double`, each caching in a C scalar
+    or array. The seven that stay Python are `model_point` and the three reports,
+    `object`, and the three validating labels, `sex`, `first_year_scope` and
+    `lapse_basis`, each `str`. The nine checks compile, `bint`.
+  - Codes: timings `BEF_NB` 0 to `AFT_DECR` 3; kinds `CI` 0, `DEATH` 1, `DEATH_CI` 2,
+    `LAPSE` 3, `LAPSE_CI` 4 and the total `ALL` 5; causes `CANCER` 0, `AMI` 1, `STROKE` 2,
+    `OTHER` 3, `LTC` 4; flags `FULL` 0, `REDUCED` 1. One inner width, 6, the kinds' with
+    their total, for the three 2-D caches of `t`, `pols_if_at(t, timing)`, `claims(t,
+    kind)` and `pols_ci_in(t, reduced)`: the count refuses the codes 4 and 5 (`invalid
+    timing`) and a month's entrants 2 to 5 (`invalid flag`) in both engines; the code 6,
+    past the width, is refused in modelx and raises `IndexError` compiled. A cohort's
+    label and flag, `(s, reduced)`, 1,153 by 2, and an age and a cause, `(y, cause)`, 111
+    by 5, are caches of their own outer sizes, their widths their own.
+  - The References the projection computes with that were ints at stage E are floats:
+    `surr_chg_coef_cap` 20.0, `surr_chg_years_cap` 7.0, `ci_cover_end_age` 100.0 and
+    `ci_wait_days` 90.0, `double` compiled, each loop counting its years or days up to
+    them; the three age bounds and `Data`'s horizon are ints, the cover's bounds, the
+    rates and the tolerances floats.
+  - `Data` has 45 cells: six that stay Python, `input_dir` and the readers and checks of
+    E (`model_point_table`, `ci_cohorts`, `mort_table`, `ci_incidence_table`,
+    `lapse_table`); and 39 int64 or float64 vectors, arrays and extents, which its
+    docstring tables:
+    - each model point attribute a projection cell reads, 23 vectors by point: eight
+      int64, the label, the three decodes, the issue age, the premium term, the loan's year
+      and the duration; and 15 float64, the cover, the premium, the acceleration rate,
+      the 저해지 ratio, the floor multiple, the waiver rate, the loan's share, the three
+      best-estimate factors, the basis fixed at issue, the count and the two columns of
+      opening state;
+    - the companion, four arrays `[point, j]`, `j` a point's cohorts counted from 1 in
+      `CI_KR_S`'s order, as wide as the most cohorts a point holds and one more, 1,031 as
+      committed: the labels (padding 0), the flags (padding −1), the counts and the
+      nominals (padding NaN), beside each point's count of cohorts, of 감액 cohorts and its
+      last label (int64);
+    - the mortality table `[sex, age]`, 2 × 96, held from the table's first age, 15, with
+      its first and last ages, two ints, and each sex's terminal age, `omega_age`, an
+      int64 `[sex]`, the least age whose rate is 1, whatever the rows' order;
+    - the incidence table `[sex, age, cause]`, 2 × 86 × 5, held from its first age, 15,
+      the causes in `CI_KR_S`'s order of summing them, with its first and last ages;
+    - the lapse table `[year]`, by policy year less 1, 7 long, with its last year.
+  - One reader a table, each refusing a key outside its array, at both ends, before it
+    reads: `mort_rate_at_age(y)`, `ci_rate_at_age(y, cause)` (the cause first, from
+    `CANCER` to `LTC`, then the cover's end, then the table's ages), `lapse_rate_base(u)`
+    (the year clamped to the table, as `CI_KR_S` reads the level tail), and the
+    companion's four, `pols_if_ci_init(j)`, `resid_nominal_pp_init(j)`,
+    `ci_cohort_s_init(j)` and `ci_cohort_reduced_init(j)`, each from 1 to the point's
+    count.
+  - The sums. The claims' total is `CI_KR_S`'s expression, its five kinds left to right;
+    the payable post-CI residual's loop over the cohorts, `resid_db_total_pp`, and the
+    post-CI deaths' under the loan, `claims(t, DEATH_CI)`, are `sum`'s loop written out,
+    Neumaier's, over `CI_KR_S`'s terms in its order, the 감액 cohorts carried and formed
+    since and then the full ones, its add-back guarded by the error's being finite; the CI
+    claim's two terms likewise, though no order of two shows; and the decrement sum's
+    total is carried a month at a time as `sum` carries it, `pols_exit_run` and
+    `pols_exit_err`, `pols_exit_cum` their sum where the error is finite and not 0.
+  - `lapse_rate` calls Python's `math.log` and `math.exp`, each the one argument of a
+    `float(...)` (the registry's `"python_calls"`), as `CI_KR_S`'s curve takes them.
+  - `spec_sec.py`: `t` 1,274, the three 2-D caches of `t` 1,274 by 6, `d` and `u` 1,153,
+    `(s, reduced)` 1,153 by 2, `y` 111, `(y, cause)` 111 by 5, `j` 1,033, each derived in its
+    comment from `issue_age_min`, `omega_age_max`, `ci_cover_end_age` and `Data`'s
+    `future_horizon_mth`, and held to the derivation by a test.
+  - `sample_sec.py` runs the reports and checks on every committed point, and the cells
+    no report reaches (`model_point`, the labels, `point_id`, `ci_wait_factor`,
+    `disc_factor`, `prem_net_level_pp`, `ci_rate(t)`, the count at `BEF_LAPSE` and
+    `AFT_DECR` in every month of the frame and the month after it, and `loan_avail_ci_pp(d)`
+    at every month-end of the frame), under a recursion limit of 11,000, four times the
+    export's deepest need, 2,505, rounded up to the thousand (*Measured*).
+  - The registry: `"stage": "EC"`, `"param": "idx"`, `"reporting"` the three labels, and
+    `"python_calls"` `lapse_rate`'s `math.log` and `math.exp`.
+  - `kr_sec_support.py`, CI's block alone: the spec's `twin_arg_map` maps S's total,
+    `claims(t, None)`, to `ALL` and S's causes, spelt in lower case, to their codes' names;
+    and `_CI_CODED`, the spec's `c4_also`, asks `pols_ci_in` at both flags in every month
+    beside the count's four timings and the claims' six kinds.
+- *`run_sec.py --cython`* builds the model with the library's `build_sec_cy.py` and runs it,
+  printing modelx's lines; the runner changed in its docstring alone, and in printing
+  `ci_cover_end_age`, a float since this step, whole (`{:g}`), as it printed the int.
+- *The module*, `test_ci_insurance_kr_sec.py`, from 8,140 lines to 10,923: the E step's
+  tests, read at EC (`idx` for `point_id`, the codes, `point_id()`, the companion's arrays,
+  the full uklib form of the text faults, the decrement sum's compensated totals, the
+  chains' two new heads); then the representation section before the fingerprint and the
+  compiled section after it, each ported from WholeLife's and Term's, with CI's own (the
+  three sums, the infinite totals on two rows, the companion's padding); and in
+  `TestTheSplice` the also's codes test, which reads each splice row's codes from its
+  scan, and C4 on the core of the splice grid.
+- *The shared files*: `test_compiled_conventions_kr.py` pins CI's three guarded tests, 1, 7
+  and 12 assertions before the guard; the workflow's 3.11 step runs their node ids, and
+  `cython_kr`'s matrix gains `ci_insurance`; `test_model_conventions_kr.py`'s
+  `TWIN_FLOORS["CI_KR_SEC"]` moved from Python 3.12 and later to 3.11, where `sum` adds left
+  to right, the decrement sum's residual at 1e-11 and the cash flow statement's at
+  `ci_money_floor`, 1e-9 of the cover on the lives, each a tenth of its check's tolerance,
+  held by `test_ci_s_floors_hold_exactly_where_sum_adds_left_to_right`.
+- *Docs*: `model-sec.md`'s status, *Run it*, departures, tests and *The compiled model* but
+  its *Speed*; krlib's `index.md`, "and it compiles"; the scaffolding regenerated, `Data.rst`
+  and `Projection.rst`.
+
+**Departures and precisions.**
+1. *The decrement sum is compensated.* §6.3's *C* lists three compensated sums, each held
+   to S by `float.hex`, the decrement sum's cumulative among them. At stage E it ran left
+   to right, as `sum` does on 3.11, and the twins were floored where `sum` compensates.
+   Carried a month at a time as `sum` carries it, it is S's to the bit where `sum`
+   compensates, and parts from E's in its last bits: the one number the C step moved
+   (*No number moved*, below). The floors moved to 3.11 with it.
+2. *The claims' total is S's expression, not a `sum`.* `CI_KR_S` writes `claims(t)` as five
+   kinds added left to right, and so does this model; its order shows on the 17 committed
+   points that pay all five kinds in some month, reversed, in 108 to 422 months each, a
+   committed row holding it
+   (`ALL_ORDER_ROW`, the anchor's twin in month 18, 0x1.a21428bfae470p+14 against
+   0x1.a21428bfae46fp+14 reversed). Nothing of WholeLife's finding 1 applies: no total
+   here is a `sum` of three kinds.
+3. *The two cohort loops' order, held on a row of the test's own making.* No committed
+   point, S's nine twins among them, shows either loop's order: over the 1,894 months the
+   payable residual's loop runs and the 1,371 the post-CI deaths' does, the terms reversed
+   sum to the same float in every one. The row (`_order_row`) carries four full cohorts
+   whose payable terms are 2⁻²⁰⁰·floor and (1 − 2⁻⁵³, 2⁻⁵³ − 3·2⁻¹⁰⁶, 2⁻⁵³ + 2·2⁻¹⁰⁵)·2³⁰,
+   and whose post-CI deaths are those times 2²⁸ under a loan of 2²⁹ at a monthly post-CI
+   rate of exactly ½, the anchor restated at 742 where the post-CI cap binds: each loop
+   gives 0x1.0000000000001p+30 and +28 in the labels' order and one ulp less reversed. Each
+   count and nominal is a float both pandas' parsers read exactly as the harness writes it.
+4. *A two-term sum shows no order.* The CI claim's `sum` over the full cohort and the
+   감액 one is one rounded addition, and Neumaier's add-back moves it nowhere; written out
+   all the same, as S takes it with `sum`.
+5. *The int References the projection computes with became floats*: `surr_chg_coef_cap`,
+   `surr_chg_years_cap`, `ci_cover_end_age` and `ci_wait_days`, so that 7.5 is held as set
+   and refused in both engines; their loops count up to them. A test written at E as an
+   int case for each Reference a refusal names already prints `float(value)`.
+6. *Each local typed once*: the first build's C3 found `proj_len`'s `first_year` and
+   `full` kept as Python objects (bools a `bint` inference does not reach) and
+   `lapse_rate`'s `lam` (a `math.log` outside `float()`); `first_year` became an int flag,
+   `full` an inline comparison, and the two math calls `float(math.log(...))` and
+   `float(math.exp(...))`, which the registry's `"python_calls"` admits. No number moved.
+7. *Every array element read with `int()` or `float()`, in a message too*: `proj_len`'s
+   refusal of a cohort past CI cover prints the companion's last label as `int(last)`,
+   where a numpy element would print as `np.int64(...)`; the local `last` stays the
+   element, a C `long long`, which `int()` would have made a Python object (the shard's
+   first run found it, its C3 a fault).
+8. *The contract's extremes at the CI cover's end too*: in its last covered month a point
+   holds no post-CI cohort, the post-CI mortality capped at 1 from attained age 101 having
+   taken every post-CI life, so the rows restated there read no cohort; the extremes'
+   rows restated at the CI cover's end as well carry 1,032 and 492 cohorts and take `j` to
+   its cache's last (the shard's first run found the reach empty).
+9. *A record kept by label, read by label*: the module's `_same_labels` reads the
+   companion's DataFrame by `point_id()`, the label, not `idx`.
+10. *C4 on the core of the splice grid alone*, in both runs, as Cancer's (§6.5, *Record —
+   M12*, *Decided* 1). Measured before the full grid could take it: the core's 18 rows,
+   their 9 S points' rows generated from S one point at a time, compared compiled in
+   141 s here (peak 1,304 MiB, load 4 to 4.4), about 4.5 s a row once generated; the full
+   grid's 453 rows, generated in 210 s, would add about 2,000 s, 34 minutes, to the shard,
+   which with its own tests would pass the `cython_kr` job's hour on ubuntu (*Measured*).
+   The core reaches every branch the full grid does, which the reach test holds.
+11. *The default run's time*, past KR6's five minutes since M5 (§6.3, *Decided* 1): the C
+    step adds about 150 s to it, the twins' sums against S's, `CI_KR_S` holding each point's
+    square, 90 s of them, the infinite totals 20 s, the refusals' labels on an extract 30 s;
+    the default run stood at 948 s on the first run, 913 s under pandas 3.1.2 and 889 s on
+    the final tree (*Measured*). The next cut, costed: S's sums compared on the anchor's and
+    the loan point's twins alone by default, the other seven on the full grid, about 70 s of
+    the 90; then the refusals' labels and the infinite totals to the full grid, 30 and 20 s;
+    each keeps what rests on no `sum` in the default run, the guard's order unchanged.
+
+**No number moved.** E (`4a886d8`'s model and harness) and EC each swept by C4's
+expectation, a full modelx sweep and each stage's also, and compared value by value:
+- the committed points: 1,213,795 values compared, 1,192,979 identical bit for bit, every
+  raise the same raise; 20,816 apart, all in the decrement sum: `pols_exit_cum`, 11,197,
+  and `check_decrement_sum_resid`, 9,619, each by the last bits of a compensated sum
+  against a left-to-right one (*Departures*, 1), e.g. `pols_exit_cum(166)` on point 1,
+  0.37624000578512135 at E and 0.3762400057851213 here. The cells only EC has,
+  `pols_exit_run`, `pols_exit_err`, the decodes, `point_id` and the companion's label and
+  flag, are new; `Data`'s `ci_cohort_count`, `ci_cohort_reduced_count` and
+  `ci_cohort_last` are a Series by label at E and an int64 array by position here, the
+  same numbers; and `input_dir` is the folder each was read from.
+- the full splice grid, 479 rows, S's 26 points' twins and 453 restated or issued later,
+  each S point's built from S one at a time by the generator, under the splice's
+  References (`scratchpad/m6/nomove/gen_grid_ci.py`, 210 s, peak 1,315 MiB): 26,122,519
+  values compared, 25,697,004 identical, 425,515 apart, again the decrement sum alone,
+  `pols_exit_cum` 231,420 and `check_decrement_sum_resid` 194,095; E's sweep 1,809 s and
+  EC's 1,313 s, each one point at a time, peak 679 and 701 MiB.
+- In all, 27,336,314 values, 446,331 of them the decrement sum's, apart by at most
+  1.4e-15 of a life, the largest on twin 6 at t = 386, `pols_exit_cum` 0.8548328928893832
+  at E and 0.8548328928893847 here.
+
+
+**WholeLife's C-step review, read against this step** (`reviews/M4.md`).
+- Finding 1, a three-kind total's order on an accepted row: CI's total is no `sum`; its
+  left-to-right order is held on a committed row, and each loop's on a row of the test's
+  making (*Departures*, 2 and 3).
+- Findings 3 and 4, floors held by no test: CI's `TWIN_FLOORS` entry, which the review
+  named, is held by `test_ci_s_floors_hold_exactly_where_sum_adds_left_to_right`, its
+  scope and its two values, and a fault moving it to where `sum` compensates is caught.
+
+**Carried into later products.** Every later krlib C step does as Term, Immediate,
+Medical, VA, WholeLife and Cancer did, and:
+- *An order fault changes an association.* Two terms add to one rounded value in either
+  order, so a total's first two kinds swapped is no fault, and no test can catch it (the
+  one fault here not caught); a fault of the order reverses the terms or moves a later one
+  first, as `ALL_ORDER_ROW` catches.
+- *A loop over a companion's cohorts holds its order on a row of its own making* where no
+  committed row shows it: counts near 2⁻⁵³ beside 1 − 2⁻⁵³ at one nominal, behind a first
+  cohort of 2⁻²⁰⁰ below the floor so that the loop runs, each count and nominal a float
+  both pandas parsers read exactly as the harness writes it (`_order_row`).
+- *A flag in a compiled cell is an int, not a bool.* `infer_types` leaves a local assigned
+  `True` or `False` a Python object, which C3 finds; keep a flag as 0 and 1, or compare
+  inline. A module's function called in a cell is the one argument of `float(...)`, both
+  for the registry's `"python_calls"` and for its local's C type.
+- *The deepest export recursion can be the loan's, not the count's*: on the early draw the
+  loan's chain stands on the pricing's at the draw, 2,505 against the decrement sum's 2,356.
+  Measure every cell the closing month and month-end read, on the early-draw row too.
+- *A per-point splice hands C4 no grid model*: build the grid's rows from S one point at a
+  time with the generator, as the splice does (`_grid_groups`), and let the also's codes
+  test read each row's codes from the splice's scan (`_scan`), so that no splice group is
+  built twice in a run.
+- *The flags' cache shares the codes' width.* `pols_ci_in(t, reduced)` is a 2-D cache of
+  `t`, so it takes the kinds' width, 6, and refuses the codes 2 to 5 as no flag; C4's also
+  asks it at both flags in every month, which the E step's also did not.
+
+**Remains.**
+- C6 and the docs commit: run `scratchpad/m6/bench_driver.sh`
+  on the C step's tip when the machine's load falls below 2 and no other bench runs; it
+  builds once and runs `tools/bench_sec_cy.py krlib/ci_insurance --build` until three runs
+  start below a load of 2; fill `scratchpad/m6/speed_template.md`
+  (the *Speed* subsection after *What it refuses*, and the `index.md` row) from the three
+  valid runs' medians and ranges, and commit `model-sec.md` and `index.md` alone.
+
+**Decisions asked, with recommendations.**
+1. *The default run's time.* It stands past KR6's five minutes, as M5's did (§6.3,
+   *Decided* 1), the C step adding about 150 s. Recommended: take the costed cut of
+   *Departures*, 11, at the review, S's sums on two twins by default, if the module's
+   default run is to come back toward the half-hour leg it runs in; nothing of the
+   representation moves out of the default run but S's bits on seven twins.
+2. *C4 on the splice grid's core alone, in both runs* (*Departures*, 10), as Cancer's, the
+   full grid's 34 minutes being more than the `cython_kr` job's hour leaves. Recommended:
+   keep it so; the core reaches every branch the full grid does, which the reach test
+   holds, and the no-number-moved sweep held E's full grid to this model's, value by
+   value.
+
+**Measured** (each in a `heavy.sh` slot where it can pass 2 GB, through
+`scratchpad/bin/timed_cpu.py`: elapsed, the children's CPU, their peak RSS, the 1-minute
+load at start and end; Python 3.13 with modelx 0.33.0 and pandas 3.0.5 unless said).
+- *The first build*, `build_sec_cy.py ci_insurance --out`: 145.2 s, CPU 144.3 s, peak 877
+  MiB, load 3.26 to 3.90. Its C3 found three locals kept as Python objects and C5 two
+  module calls outside `float()` (*Departures*, 6); fixed, the shard's build holds C3 and
+  C5 at none (below).
+- *The stack, on the first build*, each head called cold compiled in a child of its own on
+  an 8 MiB thread, the KiB of the thread's stack it touched read from `/proc/self/smaps`
+  (`scratchpad/m6/stack/measure.py`): every cell of `t` at the last month and the month
+  after it, of `t` and a code at every code there, of `d` and `u` at the last two
+  month-ends and months and the pricing's three at issue, of a label at the closing
+  month-end with each flag, of an age at the terminal age and of the age and cause at the
+  CI cover's last, and every cell of no argument, on the three rows of `_longest_rows`,
+  747 calls, 249 a row, 12 of them raising the compiled-only `IndexError` at the caches'
+  last arguments (*What it refuses*). The deepest: `check_decrement_sum_resid`,
+  `pols_exit_cum` and `pols_exit_err` in the last month and the month after it, 228 KiB
+  beyond the thread's start, 240 in all, on each row; the loan and its roll-forward
+  residual on the early draw 224, the pricing's chain standing on the loan's at the draw
+  (the loan drawn at year 30, 204); the pricing at issue 28. Under K22's 320 KiB: no chain
+  restructured. The compiled stack test, every head cold one after another, on the first
+  build: ran on 256 KiB and not on 192, and on the main thread.
+- *The export's recursion*, on the export of the model read on `_longest_rows`
+  (`scratchpad/m6/reclimit`): every cell of `t` at the last month and the month after it,
+  of a code at every code there, of `d` and `u` at the last two, the pricing's at issue,
+  and on the early draw the loan's, 367 calls, each called cold in a fresh process under a
+  profile hook counting its Python frames, 186 s; the deepest nine bisected, one child at a
+  time: `check_loan_roll_fwd_resid(1151)` on the early draw 2,505, `loan_pp(1151)` there
+  2,501, `pols_exit_cum(1152)` 2,356 (and at 1,272 on the row issued 120 months on),
+  `pols_exit_run(1152)` and `ci_surv(1152)` 2,354, `check_decrement_sum_resid(1152)` 2,350,
+  `net_cf(1151)` 2,348; each bisected need the profile's depth plus 1. The sample's own
+  calls from a script's top level, bisected: 210. So 4 × 2,505 = 10,020, the limit 11,000.
+- *The cache edges*, every cell at each cache's last argument and one past it, compiled
+  against modelx, on the extract's first row and the three longest rows
+  (`scratchpad/m6/scripts/edges.py`): the compiled-only `IndexError`s past each cache,
+  and inside the caches the roll-forwards' and the decrement sum's residuals and the
+  nominals' total and bounds at `t` 1,273, the loan's roll-forward residual at `d` 1,152,
+  and the pricing's mortality, its monthly rate and the account's roll-forward residual at
+  `u` 1,152, each listed in `COMPILED_ONLY` and *What it refuses*.
+- *The compiled tests on the first build*, before the shard, through a runner that hands
+  each its build (`scratchpad/m6/dbg/run_tests.py`): the order row's C4 1.7 s, the infinite
+  totals' 10.9 s, the moved tables' arrays 1.6 s, a Reference set late 1.2 s, the caps'
+  18.9 s, counting no policy 18.3 s, the stack 28.6 s, the runner 8.2 s, the refusals 120 s
+  (after one fix: the lapse table's cases had projected the anchor's twin, which reads no
+  lapse table), the splice grid's core 140.9 s, peak 1,304 MiB.
+- *Docs and checks*, on the final tree, rebased: `doccheck.py`, 625 pages, 0 warnings or
+  errors, 248.5 s, CPU 247.6 s, peak 1,802 MiB, load 1.98 to 3.10 (and before the
+  rebase, 311.2 s); `md_lint.py lifelib/libraries/krlib` 0; `gen_scaffolding.py
+  lifelib/libraries/krlib --dry-run` 0 files after the regeneration, which wrote
+  `Data.rst` and `Projection.rst`; `check_sec_harness.py` exit 0, krlib's 149 statements
+  compared and 96 set aside as its own; `gen_sec_points.py CI_KR_SEC --check` current,
+  31.4 s, peak 2,210 MiB; `gen_sec_fingerprint.py CI_KR_SEC --check` reproduces, 39.3 s,
+  peak 2,537 MiB (each in a slot, without `-I`, which keeps a tool from its sibling
+  modules).
+- *The toolchain shard*: 1 passed by default, 63.1 s, peak 382 MiB, and on the full grid,
+  56.5 s.
+- *The module by default*, `-m "not cython"`, first on the tree before the rebase and
+  before the last fixes (`snap/s1`): 4 failed, 478 passed, 514 skipped and 12 deselected
+  in 948.4 s, CPU 942.0 s, peak 4,360 MiB, load 3.65 to 2.01, in both slots. The four,
+  each fixed since and rerun alone, under pandas 3.0.5 and 3.1.2: the event test passing
+  S a kind's int code, which S's `claims` refuses; the scaling test, which did not count
+  `pols_exit_run` and `pols_exit_err` among the counted cells, the second a rounding about
+  0 held at the decrement residual's floor; and the extract's and the runner's tests,
+  whose description printed `ci_cover_end_age`, a float since this step, as `100.0`, now
+  `{:g}`. The slowest: the claims' total's bits test 90.1 s, S's sums on the nine twins
+  computed once for it and the sums test; the committed inputs against the generator
+  40.6 s; the every-state test 39.5 s; the generator's counts 30.0 s.
+- *The 3.11 step's node ids*, CI's three, in the Python 3.11.18 venv (modelx 0.33.0, pandas
+  3.1.2), on the tree before the rebase: 1 passed (the guard's test) and 2 skipped at the
+  guard, every assertion before it held, in 57.3 s, peak 2,961 MiB.
+- *The `ci_insurance` shard by default*, before the rebase: 2 failed and 13 passed in
+  581.5 s, CPU 591.8 s, peak 3,545 MiB, load 1.93 to 3.22, its build among it. The two:
+  C3 on `proj_len`'s `last` (*Departures*, 7) and the extremes' empty reach (*Departures*,
+  8); the extremes' test, fixed, passed alone on the first build in 86.6 s, peak 1,777
+  MiB, its reach `t` 1,273, `d`, `u` and `s` 1,152, `y` 110 and `j` 1,032.
+- *The `ci_insurance` shard on the full grid*, before the rebase: the same 2 failed and 13
+  passed in 680.6 s, CPU 655.2 s, peak 3,545 MiB, load 3.34 to 3.57: about eleven minutes,
+  the extremes' test failing before its C4, which adds about a minute and a half, inside
+  the `cython_kr` job's hour on ubuntu with fifty minutes to spare.
+- *The module on the full grid*, `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, on the tree
+  before the rebase and the last fixes (`snap/s2`): 988 passed, 6 failed and 2 errors in
+  4,066.7 s (68 minutes), CPU 4,026.3 s, peak 11,098 MiB, load 2.01 to 3.24, in both slots.
+  The six: the four of the default run's, the scaling and the runner's tests on the full
+  grid's cases too. The two errors, and the peak: the bits tests' fixture built the 26
+  twins with the generator out of one S read on every point, which the generator projects
+  and S holds square, and then indexed the rows it made by label where they carry
+  `point_id` as a column. Fixed: the fixture builds each variant's twin out of an S read on
+  that point alone, closed before the next, and releases each twin once read; its setup on
+  the full grid alone, 108 s, peak 1,297 MiB. On the final tree (`snap/s4`),
+  the tests that failed or erred, on the full grid's cases with their core's, `-k`, `--big`:
+  11 passed in 851.7 s, CPU 852.9 s, peak 4,814 MiB, load 2.09 to 2.04; the claims'
+  total's bits test 382.2 s, S's sums on the 26 twins among it, the sums test 106.4 s, the
+  fixture's setup 102.7 s. The full grid's run thus stands at about 78 minutes here, inside
+  the `sec_kr` job's 150.
+- *The module by default under CI's pandas*, 3.1.2, in its venv, on the tree before the
+  rebase and the last fixes (`snap/s2`): the same four failed, 477 passed, 515 skipped
+  (the docstrings' RST test among them, the venv holding no docutils) and 12 deselected in
+  912.9 s, CPU 911.0 s, peak 4,355 MiB, load 3.24 to 3.20, in both slots; the four, fixed,
+  passed alone there too. No test rests on how pandas' parser reads a float.
+- *The conventions' CI cases on Python 3.11*, `-k CI_KR` in the 3.11.18 venv, `--big`,
+  before the rebase: 66 passed and 2 skipped (no notes-orientation companion cells) in
+  213.6 s, CPU 220.5 s, peak 7,277 MiB, load 3.20 to 2.91: T1 on the nine twins with the
+  3.11 floors, the decrement sum's and the cash flow statement's.
+- *The `ci_insurance` shard by default*, `KRLIB_REQUIRE_CYTHON=1
+  KRLIB_CYTHON_SHARD=ci_insurance python -m pytest -m cython lifelib/libraries/krlib/tests`,
+  on the final tree, rebased (`snap/s4`): 15 passed in 630.5 s, CPU 645.5 s, peak 3,565
+  MiB, load 2.01 to 2.22, its session's build among it: the splice grid's core 233.7 s,
+  the build's 145 s within it; the refusals 130.3 s; the extremes 85.7 s; the conventions'
+  C4 on the committed points 53.0 s; the float keys 43.3 s; the stack 22.3 s, its chains
+  running on 256 KiB and not on 192, and on the main thread; the typing guard, C3, and the
+  block's release, none.
+- *The `ci_insurance` shard on the full grid*, `KRLIB_SEC_FULL=1`, on the final tree: 15
+  passed in 674.3 s (11 minutes), CPU 686.6 s, peak 3,544 MiB, load 2.22 to 2.46: inside
+  the `cython_kr` job's hour on ubuntu, the compiled C4 on the grid's core; the full
+  grid's 453 rows would add about 34 minutes (*Departures*, 10).
+- *krlib's suite without the SEC modules*, `--big`, on the final tree but one line
+  (`pytest -m "not cython" lifelib/libraries/krlib/tests --ignore-glob='*test_*_kr_sec.py'`,
+  `snap/s3`): 2,491 passed, 1 failed, 21 skipped and 31 deselected in 2,044.1 s, CPU
+  2,047.6 s, peak 7,326 MiB, load 2.76 to 2.09. The one: the compiled conventions' static
+  check that every C4 call passes the model's also, which refuses a call it cannot read,
+  the order row's `_chunked_mismatches(..., *_order_row())`; written out, the check passed
+  alone, 7.0 s, the line's only change since.
+- *The module by default on the final tree*, rebased (`snap/s4`): 482 passed, 514 skipped
+  and 12 deselected in 888.9 s, CPU 890.0 s, peak 4,371 MiB, load 2.04 to 2.23, in both
+  slots. Its three runs: 948.4 s, 912.9 s and 888.9 s, 15 minutes; the slowest, the claims'
+  total's bits test, 87.1 s, S's sums on the nine twins among it.
+- *Before the rebase, and so on `4a886d8` with this step's files* (the runs that read no
+  file the rebase changed but those shared files' Child lines): the toolchain shard, the
+  first shard runs, the module's full grid, its run under pandas 3.1.2, the 3.11 runs.
+  On the final tree: the module's default run, the full grid's failing tests rerun, both
+  shards, the suite, the docs and the checks.
+
+**Faults.** Each injected into a scratch copy of the tree, one at a time, never the
+worktree, and the tests that must catch it run there (`scratchpad/m6/fault/faults.py`,
+`results.json`), each caught by the assertion meant for it, read from the failure's line.
+- *The sizes*: `t` one short (1,273), `j` one short (1,032), the flags' cache given a width
+  of its own, 2: each by `test_the_spec_sizes_each_cache_as_its_comment_derives`.
+- *The sums*: the payable residual's loop and the post-CI deaths' loop each added plain,
+  by `test_the_sums_are_s_sums_bit_for_bit`'s comparison of each loop with its own terms
+  (point 1 at t = 78 and point 7 at t = 425 the first); each loop's full cohorts run in
+  reverse, by the same test on the order row alone, 0x1.0000000000000p+30 and +28 where
+  the labels' order gives …01p, no committed row showing the order; the decrement sum
+  plain, by the compensated totals' test in `TestBesideS` and the sums test; the claims'
+  total reversed, by `ALL_ORDER_ROW`; the total compensated over its five kinds, by the
+  total's test, its months against the kinds left to right; the finite guard dropped from
+  the payable loop, by the infinite totals' test (NaN where S has an infinity). The
+  claims' total with its first two kinds swapped is no fault (*Carried*): the test passed
+  it, and it computes the same float.
+- *The arrays and their readers*: the counts padded with 0 for NaN; a cohort's reader one
+  past its end; the mortality reader one past its end; no cause refused, which three
+  tests catch; the mortality array padded from age 0, by the moved tables' test and the
+  padding's: each by `test_every_padded_array_holds_its_padding_and_no_reader_reads_it`
+  and the tests named.
+- *The decodes and the vectors*: the sexes swapped and the lapse basis inverted, by the
+  decodes' test; an int column held as a float64, by the dtype test; a numpy scalar
+  returned from `mort_be_factor`, by the parameterless test; a code's value in the
+  *Codes* table off the model's, by the docstring tables' test; the label's `2**53`
+  refusal dropped, by the cannot-hold test's case.
+- *The sample*: its limit left at 10,000 under a comment deriving 11,000, by the sample's
+  test.
+- *The shared files*: a guarded test's pin one short and a guarded test's node id dropped
+  from the 3.11 step, each by
+  `test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right`; CI's floors set
+  where `sum` compensates, by `test_ci_s_floors_hold_exactly_where_sum_adds_left_to_right`;
+  the entrants' flags dropped from C4's also, by the codes check of the also's codes test
+  on the committed rows (the cells of a code take `pols_ci_in` at 0 and 1, `CODED` names
+  none).
+- *The compiled model*, each fault built in a scratch copy of krlib in a slot of its own
+  and its test run there (`scratchpad/m6/cfault`): expense inflation's overflow guard
+  dropped, by the compiled refusal test (`inflation_factor(192)` compiled `inf` where
+  modelx raises `OverflowError`, and its report on); `ci_wait_days` shipped as the int 90,
+  by the same test, whose child cannot set the int Reference to NaN, `cannot convert float
+  NaN to integer`, where modelx refuses the value by name; and `spec_sec.py`'s `t` one
+  short, 1,273, by C4 at the contract's extremes (the longest cover issued 120 months on,
+  `duration_mth(1273)` and the counts there raising `IndexError` compiled where modelx
+  reads on), which the sample, on the committed points, does not reach.
+
+*Decided,* on the builder's two questions, each as it recommended:
+1. The default run's 889 to 948 s stand past KR6's five minutes as a recorded departure, as
+   M5's do (§6.3, *Decided* 1), its peak 4,371 MiB under 4.5 GiB. The costed cut, S's sums
+   compared on the anchor's and the loan point's twins by default and on the other seven on
+   the full grid, about 70 s, goes to the review, which weighs it with the rest and the
+   rework takes unless the review finds a reason not to.
+2. The splice grid's compiled comparison covers the core grid, by default and on the full
+   grid, the full 453 rows adding about 34 minutes to a shard the `cython_kr` job's hour
+   holds, as Cancer's and Child's (§6.5, *Record — M12*, *Decided* 1; §6.7, *Record — M8*,
+   *Decided* 2); the no-move sweep compared E and EC on every row.
+3. The decrement sum's last bits, the one number the step moved, stand: §6.3's *C* names
+   it among the three compensated sums held to S by `float.hex`, so EC is S's to the bit
+   where `sum` compensates and E's floors move to Python 3.11, where it adds left to right.
+4. C6 runs with the other C steps' at a quiet hour (§7).
+
+*Landed* (`9eae588`) by fast-forward, the tree landed the tree gated: the coordinator's
+checks on the tip, `check_sec_harness.py` exit 0 and `gen_sec_points.py --check CI_KR_SEC`
+current; the builder's `gen_sec_fingerprint.py --check` reproduced on the final tree.
+
 ### 6.4 Indemnity medical (실손의료보험) — `Medical_KR_SEC` (E: M, C: M)
 
 *Today:* `t` is the policy month from issue, 0-based; `policy_year(t) = t // 12 + 1` and
