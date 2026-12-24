@@ -1,0 +1,319 @@
+diff --git a/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py b/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py
+index dbdcbcd..5515750 100644
+--- a/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py
+@@ -6936,13 +6936,14 @@ def _compensated(terms):
+     return total
+ 
+ 
+-def _payable_terms(p, t):
++def _payable_blocks(p, t):
+     """The terms of ``resid_db_total_pp(t)``'s loop on ``p``, as ``CI_KR_S``'s ``sum``
+-    takes them, in its order: each cohort's count at ``t`` times its payable residual at
+-    the month-end closing ``t``, the 감액 cohorts carried and then formed since, then the
+-    full ones carried and then formed since, each a cohort's count where it joined the
+-    books times the post-CI survival's ratio, as ``CI_KR_S``'s ``pols_if_ci_at(t, s) *
+-    resid_db_pp(t + 1, s)``, from the model's own cells, in the model's operations."""
++    takes them, in its four blocks, in its order: the 감액 cohorts carried, the 감액 cohorts
++    formed since, the full cohorts carried and the full cohorts formed since.  Each term is
++    a cohort's count at ``t`` times its payable residual at the month-end closing ``t``,
++    the count where it joined the books times the post-CI survival's ratio, as
++    ``CI_KR_S``'s ``pols_if_ci_at(t, s) * resid_db_pp(t + 1, s)``, from the model's own
++    cells, in the model's operations."""
+     first, surv = p.t_entry(), p.ci_surv(t)
+     floor = p.resid_floor_mult() * p.pol_val_pp(p.duration_mth(t) + 1)
+     base, held, red = p.ci_surv(first), p.ci_cohorts_held(), p.ci_cohorts_reduced_held()
+@@ -6953,18 +6954,18 @@ def _payable_terms(p, t):
+              if p.ci_surv(u + 1) > 0.0 else 0.0)
+         return w * max(p.resid_nominal_pp(p.duration_mth(u) + 1, flag), floor)
+     return ([p.pols_if_ci_init(j) * surv / base * max(p.resid_nominal_pp_init(j), floor)
+-             for j in range(1, red + 1)]
+-            + [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12]
+-            + [p.pols_if_ci_init(j) * surv / base * max(p.resid_nominal_pp_init(j), floor)
+-               for j in range(red + 1, held + 1)]
+-            + [formed(u, full) for u in range(first, t)])
++             for j in range(1, red + 1)],
++            [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12],
++            [p.pols_if_ci_init(j) * surv / base * max(p.resid_nominal_pp_init(j), floor)
++             for j in range(red + 1, held + 1)],
++            [formed(u, full) for u in range(first, t)])
+ 
+ 
+-def _death_ci_terms(p, t):
++def _death_ci_blocks(p, t):
+     """The terms of ``claims(t, DEATH_CI)``'s loop under the loan on ``p``, in
+-    ``CI_KR_S``'s order, as :func:`_payable_terms` takes the payable residual's: each
+-    cohort's count at ``t`` times the month's post-CI mortality times its payable residual
+-    net of the loan, floored at 0."""
++    ``CI_KR_S``'s four blocks and order, as :func:`_payable_blocks` takes the payable
++    residual's: each cohort's count at ``t`` times the month's post-CI mortality times its
++    payable residual net of the loan, floored at 0."""
+     first, surv, q = p.t_entry(), p.ci_surv(t), p.mort_rate_ci_mth(t)
+     d = p.duration_mth(t)
+     loan = p.loan_pp(d)
+@@ -6981,10 +6982,29 @@ def _death_ci_terms(p, t):
+              if p.ci_surv(u + 1) > 0.0 else 0.0)
+         return w * q * max(max(p.resid_nominal_pp(p.duration_mth(u) + 1, flag), floor)
+                            - loan, 0.0)
+-    return ([carried(j) for j in range(1, red + 1)]
+-            + [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12]
+-            + [carried(j) for j in range(red + 1, held + 1)]
+-            + [formed(u, full) for u in range(first, t)])
++    return ([carried(j) for j in range(1, red + 1)],
++            [formed(u, reduced) for u in range(first, t) if p.duration_mth(u) < 12],
++            [carried(j) for j in range(red + 1, held + 1)],
++            [formed(u, full) for u in range(first, t)])
++
++
++def _payable_terms(p, t):
++    """The terms of ``resid_db_total_pp(t)``'s loop on ``p``, in ``CI_KR_S``'s order, its
++    four blocks one after another (:func:`_payable_blocks`)."""
++    return [x for block in _payable_blocks(p, t) for x in block]
++
++
++def _death_ci_terms(p, t):
++    """The terms of ``claims(t, DEATH_CI)``'s loop under the loan on ``p``, in
++    ``CI_KR_S``'s order, its four blocks one after another (:func:`_death_ci_blocks`)."""
++    return [x for block in _death_ci_blocks(p, t) for x in block]
++
++
++def _in_order(blocks, order):
++    """The terms of ``blocks``, a loop's four, taken block by block in ``order``, a
++    permutation of ``(0, 1, 2, 3)``: ``(2, 3, 0, 1)`` the full cohorts first, ``(0, 1, 3,
++    2)`` the full cohorts formed since before those carried."""
++    return [x for i in order for x in blocks[i]]
+ 
+ 
+ def _loop_cases(p, t):
+@@ -7024,11 +7044,23 @@ def _prefixes(terms):
+         yield (total + c if c and math.isfinite(c) else total), plain
+ 
+ 
++# The S points whose twins the bits tests compare with S's own sums by default: the
++# anchor's, whose payable loop runs over its 감액 and full cohorts, and the loan point's, the
++# one twin whose post-CI deaths are paid cohort by cohort under the loan.  S and this model
++# form the same terms with the same libm calls on any one platform, and CPython's sum is
++# the same loop everywhere, so a parting would come from a term formed otherwise, which
++# these two twins and the committed points meet first; the full grid compares S's nine and
++# the variants (KRLIB-SEC-PLAN.md §6.3, *Record — M6*, *Departures* 11, the cut taken at
++# its review).
++TWIN_POINTS = (1, 7)
++
++
+ def _twin_points():
+-    """The S points whose twins the bits tests read: S's nine by default, the loan point
+-    among them, whose post-CI deaths are paid cohort by cohort under the loan, and on the
+-    full grid the variants of :data:`VARIANTS` too, ten more lending."""
+-    return S_POINTS + (tuple(VARIANTS) if SEC_FULL else ())
++    """The S points whose twins the bits tests compare with S's own sums: the anchor's and
++    the loan point's by default (:data:`TWIN_POINTS`), and on the full grid S's nine and
++    the variants of :data:`VARIANTS`, ten more lending.  What rests on no ``sum`` is held
++    on every committed point either way (:func:`_every_point`)."""
++    return S_POINTS + tuple(VARIANTS) if SEC_FULL else TWIN_POINTS
+ 
+ 
+ class _Twins:
+@@ -7202,23 +7234,67 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, twins):
+     assert not bits, bits[:10]
+ 
+ 
+-# The row on which each cohort loop's order shows, of the test's own making, since no
+-# committed point, twin or variant is one: the anchor restated at 742, in the year after
+-# CI cover in which its post-CI mortality is capped at 1, so that the month's rate is
+-# exactly 1/2; a 보험계약대출 balance of 2**29 won carried from a draw at year 25 at a loan rate
+-# of 0, so that the balance is the one carried; and four full cohorts carried, at labels
+-# 600 to 603: a count of 2**-200 at a nominal of 1,000 won, below the floor of the account,
+-# so that both loops run, and counts of 1 - 2**-53, 2**-53 - 3 * 2**-106 and 2**-53 +
+-# 2 * 2**-105 at a nominal of 2**30 won, above the loan.  Each count and nominal is a
+-# float both pandas' parsers read exactly as the harness writes it.  The payable residual's
+-# terms at t = 0 are then those counts times 2**30, and the post-CI deaths' those counts
+-# times 2**28, the 1,000-won cohort's 0.0 under the loan: the three-term order the WholeLife
+-# C step's review found, scaled, where Neumaier's loop gives the correctly rounded sum in
+-# the order the labels set, and one ulp less reversed (M6's order search).
++# The rows on which each cohort loop's order shows, of the test's own making, since no
++# committed point, twin or variant is one (M6's order search, and its review's, finding 2;
++# JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*: rows at extreme accepted inputs and
++# tables that let the order through).  Each count and nominal is a float that pandas'
++# parser reads exactly as the harness writes it, which each test asserts of what it read.
++#
++# ORDER_LABEL, the blocks of 감액 and full cohorts: the anchor restated at 742, in the year
++# after CI cover in which its post-CI mortality is capped at 1, so that the month's rate
++# is exactly 1/2; a 보험계약대출 balance of 2**29 won carried from a draw at year 25 at a loan
++# rate of 0, so that the balance is the one carried; and four cohorts carried: a full one
++# at label 600, of a count of 2**-200 at a nominal of 1,000 won, below the floor of the
++# account, so that both loops run, a 감액 one at label 3, as the anchor forms them, and full
++# ones at 602 and 603, of counts 1 - 2**-53, 2**-53 - 3 * 2**-106 and 2**-53 + 2 * 2**-105
++# at a nominal of 2**30 won, above the loan.  The payable residual's terms at t = 0 are
++# then those counts times 2**30, and the post-CI deaths' those counts times 2**28, the
++# 1,000-won cohort's 0.0 under the loan: the three-term order the WholeLife C step's review
++# found, scaled, where Neumaier's loop gives the correctly rounded sum in CI_KR_S's order,
++# the 감액 block first, and an ulp less with the full cohorts first, and reversed.
++#
++# FORMED_LABEL, the payable loop's blocks carried and formed since: the anchor restated at
++# 24 at a pre-CI count of 2**-52 and a ci_adj of 10**6, so that the projection's CI rate,
++# capped at 1, takes every pre-CI life in month 0, the pricing basis untouched, with no
++# death (mort_adj 0) and, under ORDER_REFS, no post-CI surrender, so that the post-CI
++# survival is exactly 1 and the month's entrants are the pre-CI count, 2**-52; and full
++# cohorts carried at labels 13 to 15, of 2**-200 at 1,000 won, below the floor, and of
++# 1 - 2**-53 and FORMED_B at 2**25 won, above it.  Read at t = 1, the loop's terms are
++# 2**-200 times the floor, (1 - 2**-53) 2**25, FORMED_B 2**25 and the entrants' 2**-52 r
++# B(25) = 2**-28 (1 + phi), FORMED_F, and FORMED_B is 2**-53 (1 - phi) + 2**-106: in
++# CI_KR_S's order their sum is 0x1.0000000000001p+25, and an ulp less with the cohorts
++# formed since first.  Every term is a product of exact floats, no libm call, but the
++# 2**-200 cohort's, which lies 200 binades below the others and moves nothing, so the row
++# shows the order on every platform.
++#
++# DEATHS_LABEL, the post-CI deaths' blocks carried and formed since: those deaths carry the
++# month's post-CI mortality, 1 - (1 - q')^(1/12) by the platform's pow, wherever a cohort
++# formed since has a nominal above the floor, early in the policy where q' is below 1, so
++# its loan and its two carried counts are solved on the platform the test runs on
++# (_deaths_order_row): the anchor at DEATHS_MTH at the same CI rate and pre-CI count
++# 2**-50, a loan carried from a draw at year 2 at a loan rate of 0, two full cohorts at
++# labels 13 and 14 of a nominal of the loan plus 2**24, read at t = 1, where the loop's
++# terms are the two carried, A and B, and the entrants' F, solved so that A is 2**m (1 -
++# 2**-53) and B 2**(m - 53) (1 - phi) plus an odd multiple of 2**(m - 106), where F is
++# 2**(m - 53) (1 + phi), as FORMED_B is: in CI_KR_S's order the sum is an ulp above the sum
++# with F first.
+ ORDER_LABEL = 9101
++ORDER_LABELS = (600, 3, 602, 603)
++ORDER_FLAGS = (0, 1, 0, 0)
+ ORDER_COUNTS = (2.0 ** -200, 1 - 2 ** -53, 2 ** -53 - 3 * 2 ** -106,
+                 2 ** -53 + 2 * 2 ** -105)
+ ORDER_NOMINALS = (1000.0, 2.0 ** 30, 2.0 ** 30, 2.0 ** 30)
++FORMED_LABEL = 9102
++FORMED_MTH = 24
++FORMED_COUNT = 2.0 ** -52
++FORMED_F = float.fromhex("0x1.312cfffffffffp-28")
++FORMED_B = float.fromhex("0x1.9da6000000003p-54")
++FORMED_COUNTS = (2.0 ** -200, 1 - 2 ** -53, FORMED_B)
++FORMED_NOMINALS = (1000.0, 2.0 ** 25, 2.0 ** 25)
++DEATHS_LABEL = 9103
++DEATHS_MTH = 35
++DEATHS_COUNT = 2.0 ** -50
++ORDER_REFS = {"lapse_ci_factor": 0.0}
+ 
+ 
+ def _order_row():
+@@ -7229,12 +7305,120 @@ def _order_row():
+         loan_pp_init=2.0 ** 29, i_loan=0.0, row_kind="derived", source_mth=742,
+         policy_id="CI-KR-9101")
+     row.index = pd.Index([ORDER_LABEL], name="point_id")
+-    cohorts = pd.DataFrame({"point_id": [ORDER_LABEL] * 4, "s": [600, 601, 602, 603],
+-                            "reduced": [0] * 4, "pols_if_ci_init": list(ORDER_COUNTS),
++    cohorts = pd.DataFrame({"point_id": [ORDER_LABEL] * 4, "s": list(ORDER_LABELS),
++                            "reduced": list(ORDER_FLAGS),
++                            "pols_if_ci_init": list(ORDER_COUNTS),
+                             "resid_nominal_pp_init": list(ORDER_NOMINALS)})
+     return row, cohorts
+ 
+ 
++def _formed_row(label, month, count, **columns):
++    """The anchor's twin restated at policy month ``month`` under ``label``, every pre-CI
++    life accelerating in its first month, at a pre-CI count of ``count``, with
++    ``columns``."""
++    table = _committed()
++    row = table.loc[[_label(table, "twin", 1, 0)]].assign(
++        duration_mth=month, policy_count=count, ci_adj=1e6, row_kind="derived",
++        source_mth=month, policy_id=f"CI-KR-{label}", **columns)
++    row.index = pd.Index([label], name="point_id")
++    return row
++
++
++def _full_cohorts(label, labels, counts, nominals):
++    """Full cohorts carried by ``label``, at ``labels``, ``counts`` and ``nominals``."""
++    return pd.DataFrame({"point_id": [label] * len(labels), "s": list(labels),
++                         "reduced": [0] * len(labels), "pols_if_ci_init": list(counts),
++                         "resid_nominal_pp_init": list(nominals)})
++
++
++def _read_back(value):
++    """Whether pandas' parser, as the harness writes ``value``, reads it back exactly."""
++    return _default_reads(_float_texts([value]))[0] == value
++
++
++def _carried_count(target, surv, q, nominal):
++    """A count read back exactly whose carried post-CI deaths' term, ``count * surv / 1.0 *
++    q * nominal``, as ``claims`` forms it from a base survival of 1, is ``target``, or
++    ``None``: the floats either side of ``target / nominal / (surv * q)``, nearest
++    first."""
++    up = down = target / nominal / (surv * q)
++    tried = [up]
++    for _ in range(400):
++        up, down = math.nextafter(up, math.inf), math.nextafter(down, 0.0)
++        tried += [up, down]
++    for x in tried:
++        if x * surv / 1.0 * q * nominal == target and _read_back(x):
++            return x
++    return None
++
++
++def _deaths_order_row(tmp_path):
++    """The row of :data:`DEATHS_LABEL` and its two cohorts, ``(row, cohorts)``, its loan and
++    counts solved on this platform's rates.
++
++    A provisional read gives what the row's terms at ``t = 1`` rest on and the carried
++    cohorts do not move: the post-CI survival and mortality, the floor, the entrants of
++    month 0, every pre-CI life, and their nominal.  Then, for loans from the floor up to
++    that nominal, whole numbers of won, the entrants' term ``F = 2**(m - 53) (1 + phi)`` is
++    formed as ``claims`` forms it, and for the first loan at which ``phi`` lies inside
++    ``(1/16, 7/16)`` and two counts read back exactly give the carried terms ``A = 2**m (1
++    - 2**-53)`` and ``B = 2**(m - 53) (1 - phi)`` plus an odd multiple of ``2**(m - 106)``,
++    whose compensated sum in ``CI_KR_S``'s order parts from the sum with ``F`` first, the
++    row is that loan and those counts."""
++    def row_of(loan):
++        return _formed_row(DEATHS_LABEL, DEATHS_MTH, DEATHS_COUNT, pol_loan_util=0.5,
++                           pol_loan_year=2, loan_pp_init=loan, i_loan=0.0)
++
++    def cohorts_of(loan, counts):
++        return _full_cohorts(DEATHS_LABEL, (13, 14), counts, (loan + 2.0 ** 24,) * 2)
++    first = 2.0 ** 24
++    model = mx.read_model(_sec_inputs(tmp_path, row_of(first), cohorts_of(first, (1.0, 1.0))),
++                          name=_name("deaths_order"))
++    try:
++        for ref, value in ORDER_REFS.items():
++            setattr(model.Projection, ref, value)
++        p = _point(model, DEATHS_LABEL)
++        surv, q = p.ci_surv(1), p.mort_rate_ci_mth(1)
++        floor = p.resid_floor_mult() * p.pol_val_pp(DEATHS_MTH + 2)
++        entrants = p.pols_ci_in(0, _code(p, "FULL")) * surv / p.ci_surv(1)
++        nominal = p.resid_nominal_pp(DEATHS_MTH + 1, _code(p, "FULL"))
++        del p
++    finally:
++        _release_all(model)
++        model.close()
++    unit = 2.0 ** -53
++    for loan in range(math.floor(floor) + 1, math.ceil(nominal), 9973):
++        loan = float(loan)
++        f = entrants * q * max(max(nominal, floor) - loan, 0.0)
++        exponent = math.frexp(f)[1] - 1
++        phi = f / 2.0 ** exponent - 1.0
++        if not 1 / 16 < phi < 7 / 16:
++            continue
++        m = exponent + 53
++        a = 2.0 ** m * (1 - unit)
++        count_a = _carried_count(a, surv, q, 2.0 ** 24)
++        for j in (0, 1, -1, 2, -2):
++            b = 2.0 ** m * (unit * (1 - phi) + (1 + 2 * j) * 2.0 ** -106)
++            if float(_compensated([a, b, f])) == float(_compensated([f, a, b])):
++                continue
++            count_b = _carried_count(b, surv, q, 2.0 ** 24)
++            if count_a is not None and count_b is not None:
++                return row_of(loan), cohorts_of(loan, (count_a, count_b))
++    raise AssertionError(f"no loan from {floor} to {nominal} shows the post-CI deaths' order")
++
++
++def _order_rows(tmp_path):
++    """The three order rows, :data:`ORDER_LABEL`, :data:`FORMED_LABEL` and
++    :data:`DEATHS_LABEL`, and their cohorts: ``(rows, cohorts)``, read under
++    :data:`ORDER_REFS`."""
++    rows, cohorts = zip(_order_row(),
++                        (_formed_row(FORMED_LABEL, FORMED_MTH, FORMED_COUNT, mort_adj=0.0),
++                         _full_cohorts(FORMED_LABEL, (13, 14, 15), FORMED_COUNTS,
++                                       FORMED_NOMINALS)),
++                        _deaths_order_row(tmp_path))
++    return pd.concat(rows), pd.concat(cohorts, ignore_index=True)
++
++
+ def test_the_sums_are_s_sums_bit_for_bit(sec_model, twins, tmp_path):
+     """Each sum ``CI_KR_S`` takes with Python's ``sum`` is that ``sum``, to the last bit.
+ 

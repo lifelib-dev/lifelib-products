@@ -1,0 +1,60 @@
+diff --git a/lifelib/libraries/krlib/tests/test_cancer_kr_sec.py b/lifelib/libraries/krlib/tests/test_cancer_kr_sec.py
+index ad7f857..ddf44b7 100644
+--- a/lifelib/libraries/krlib/tests/test_cancer_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_cancer_kr_sec.py
+@@ -3650,19 +3650,34 @@ LAPSE_TABLES = [
+ ]
+ 
+ 
++def _at_age(data, name, age):
++    """The column of ``Data``'s array ``name`` that a reader takes at ``age``: the age held to
++    its own table's first and last, less the first, as ``Projection.inc_rate``,
++    ``Projection.tier_share`` and ``proj_len()``'s bound read it."""
++    first, last = ((data.inc_age_first(), data.inc_age_last()) if name == "inc_rate_by_age"
++                   else (data.share_age_first(), data.share_age_last()))
++    return min(max(age, first), last) - first
++
++
+ def _by_age(model):
+     """The incidence rate and the 유사암 share ``model`` reads at each sex and age of its
+     two grids, a frame by (sex, age), from ``Data``'s arrays: ``inc_rate_by_age`` and
+     ``tier_share_by_age``'s ``SIMILAR_SHARE`` row, each by sex code, ``M`` 0 and ``F`` 1,
+-    and age less ``grid_age_first()``, from the first age of either table to the last
+-    (the C step's arrays; ``Data.incidence_by_age``'s rows at stage ``"E"``)."""
+-    first, last = model.Data.grid_age_first(), model.Data.grid_age_last()
+-    rate = model.Data.inc_rate_by_age()
+-    share = model.Data.tier_share_by_age()[_code(model.Projection, "SIMILAR_SHARE")]
++    and each array at its own table's clamp (:func:`_at_age`), at every age from the first
++    of either table to the last, as ``proj_len()``'s bound reads them (``Data``'s
++    ``incidence_by_age`` rows at stage ``"E"``)."""
++    data = model.Data
++    first = min(data.inc_age_first(), data.share_age_first())
++    last = max(data.inc_age_last(), data.share_age_last())
++    rate = data.inc_rate_by_age()
++    share = data.tier_share_by_age()[_code(model.Projection, "SIMILAR_SHARE")]
+     keys = [(sex, age) for sex in ("M", "F") for age in range(first, last + 1)]
+     return pd.DataFrame(
+-        {"inc_rate": [float(rate[("M", "F").index(s), a - first]) for s, a in keys],
+-         "similar_share": [float(share[("M", "F").index(s), a - first]) for s, a in keys]},
++        {"inc_rate": [float(rate[("M", "F").index(s), _at_age(data, "inc_rate_by_age", a)])
++                      for s, a in keys],
++         "similar_share": [float(share[("M", "F").index(s),
++                                       _at_age(data, "tier_share_by_age", a)])
++                           for s, a in keys]},
+         index=pd.MultiIndex.from_tuples(keys, names=["sex", "age"]))
+ 
+ 
+@@ -3690,10 +3705,9 @@ def test_each_loading_is_bounded_at_its_edge_found_float_by_float(tmp_path):
+     first, so the 유사암 path is held on a share table whose male share at 80, which every
+     older age reads, is 2.0; and on one whose ages run past the incidence grid's, the grid
+     cut at 80 and the male share rising to 3.0 at 100 (:func:`_past_the_grid`), where the
+-    edge is found at age 100, past the grid, and the arrays ``Data`` gives the bound
+-    (:func:`_by_age`) hold every age from the first of the two tables to the last of
+-    either.  The
+-    lapse loading is held on three lapse tables, each branch of the largest rate the
++    edge is found at age 100, past the grid, and the arrays ``Data`` gives the bound, each
++    read at its own table's clamp (:func:`_by_age`), give every age from the first of the
++    two tables to the last of either.  The lapse loading is held on three lapse tables, each branch of the largest rate the
+     largest on one (:data:`LAPSE_TABLES`), the largest read from the file here
+     (:func:`_largest_lapse`).  At each edge the anchor, or the no-waiver point, has its
+     frame; one float past, ``proj_len()`` refuses it, the message whole, naming the
