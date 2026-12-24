@@ -58,7 +58,7 @@
   | 1, `Data.fund_pp_init()` reads a fund with no column as blank; 2, the ladder's floor printed as a float; 6, the sample's sentence | `52970a2` |
   | 1 to 10, the tests, the module's docstring and comments, and the compiled conventions' pin | `9b040ce` |
   | 1, 4 to 8 and 10, the page | `6c21130` |
-  | 3, 4, 7 (the record's own) and 8, the record | this record |
+  | 1, 3, 4 and 8, the record's sentences | this record |
 
   - *Finding 1* (`52970a2`, `9b040ce`, `6c21130`). Decided as the review's second form:
     `Data.fund_pp_init()` reads a fund whose `fund_pp_init_<j>` column the table lacks as
@@ -302,7 +302,8 @@
       tables' test, the band vectors naming `a_basis` on the file's first line,
       `min_guar`'s, 4.2 s;
     - D2, a point's basis numbered so: the moved tables' test, the anchor's `basis_code`
-      2 and its annuity crediting `min_guar`'s floor, 18.3 s;
+      2, `min_guar`'s place among the sorted bases, and its crediting rates `min_guar`'s,
+      18.3 s;
     - D4, every fund of a set counted a 채권형: the opened rows' test, `NIL_BOND_ROW`'s
       채권형 given 11,995,192.60 where S's split gives 23,990,385.20, 2.1 s;
     - R1, the crediting scan stopped at another basis's line once it has found its own:
@@ -312,14 +313,30 @@
       readers at every payout year by `float.hex`, and R1 fails it, `decl_rate(4)` of the
       anchor's twin 0.0253 where S's is 0.0247, 33.1 s (*Finding 6*);
     - R3, the opening funds held by each set's ids in ascending order: the opened rows'
-      test, `DERISK_SUM_ROW`'s funds each another's, 18.4 s;
+      test, `DERISK_SUM_ROW`'s funds each another's, and the moved tables' test, its row
+      in force on the 50/50 set written 주식형 first, 18.4 s;
     - M1 to M4, a refusal printing `issue_age_max`, `annuity_age_min`,
       `addl_prem_cap_ratio` and `wd_min_residual_pp` as set: the refusals of what the
       contract does not issue, "15 to 69.0", "61.0 to 80", "addl_prem_cap_ratio, 0," and
       "not -1", 15.9 s to 18.2 s;
-⟪SLOT_FAULTS⟫
+    - N2, `struck_unknown()` 0.0: the struck quantities' test, the four 0.0 on points 16,
+      17, 18, 21 and 25, 41.9 s;
+    - F1, `ABSOLUTE_FLOOR` at 9e-11: the floors' test, the comment's 1e-11 not the floor,
+      38.8 s;
+    - F2, each money residual floored at nine tenths of its check's tolerance: the floors'
+      test, each money check False at 0.99 of ten times its floor, 39.0 s;
+    - O2, the GMDB floor's residual 0.0 in the deferral's last month: the checks' NaN test,
+      the anchor in force 84 months, its residual NaN at month 0 alone where `db_pp` is NaN
+      at 0 and 155, 39.5 s.
   - *The rework's own*: K2, the ladder's rung printed as set again: the refusals of what
-    the contract does not issue, "below the ladder's floor of 1", 20.8 s; ⟪OWN_SLOT⟫
+    the contract does not issue, "below the ladder's floor of 1", 20.8 s; K1, finding 1
+    undone, a fund with no column read by name: the unused set's test, modelx's
+    `FormulaError` from `KeyError: 'fund_pp_init_3'`, 39.9 s; K3, the GMDB floor's guard a
+    month late (`t == t_entry()` answered 0.0), and K4 and K5, the 채권형 floor's and the
+    surrender cap's guards a month short (`in_deferral(t + 1)`), which the review did not
+    run: the checks' NaN test, each residual 0.0 at one end of the deferral where its cell
+    is NaN, 40.9 s, 43.0 s and 39.6 s. The eight runs in slots each peaked at 2,520 to
+    2,530 MiB.
 **Measured.** On the shared 4-CPU machine, Python 3.13, gcc 13.3.0, modelx 0.33.0,
 modelx-cython 0.1.0, pandas 3.0.5, other agents' heavy runs beside every run; each figure
 `scratchpad/bin/timed.py`'s or `timed_cpu.py`'s:
@@ -344,7 +361,61 @@ modelx-cython 0.1.0, pandas 3.0.5, other agents' heavy runs beside every run; ea
   4,024 MiB, load 3.2 to 2.9, the splice grid's C4 755.1 s. The stack test's warning in
   each, the C step's bracket: ran on 320 KiB and up and not on 288, and on the main
   thread.
-⟪GATE⟫
+**Gate**, each heavy command in its own `heavy.sh` call, other agents' runs beside every
+one, on three trees, each `git archive` of the rework's commits: `ff554cb`, the three
+commits as first made on `4a886d8`, before the moved tables' test held the crediting readers
+at every payout year (finding 6, R1), whose files of VA's differ from the final tree's in
+that test alone; the same on `2439522`; and the final commits on `e07ed25`, `6c21130`, the
+runs queued at each rebase run on the rebased tree (a run's tree refilled with the rebased
+commit before it began, none of its files read yet):
+- `KRLIB_REQUIRE_CYTHON=1 KRLIB_CYTHON_SHARD=variable_annuity python -m pytest -m cython
+  lifelib/libraries/krlib/tests -q`: by default, on `ff554cb`, 18 passed, the C step's 15
+  and the rework's three, 701.6 s, peak 4,029 MiB; with `KRLIB_SEC_FULL=1`, on
+  `2439522`'s rebased tree, 18 passed, 1,279.7 s, peak 4,024 MiB, its eighteen tests the
+  default run's, the splice grid's C4 on every row where the default reads the core, so
+  every compiled test passed on the rebased tree as well (*Measured*); the stack's
+  warning the C step's bracket.
+- The module by default, `-m "not cython"`: 369 passed, 420 skipped and 15 deselected, on
+  `2439522`'s rebased tree, 361.4 s, and on `ff554cb`, 499.1 s; on the full grid,
+  `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, on `ff554cb`, 789 passed and 15 deselected,
+  1,554.1 s, peak 4,423 MiB (*Measured*). The moved tables' test in its final form ran
+  alone on the final tree's files, 1 passed, 20.1 s, 507 MiB.
+- The module by default under pandas 3.1.2 (`ci/venv_pd31`), on `2439522`'s rebased tree:
+  368 passed, 421 skipped (the docstrings' rst test, docutils absent, the one more) and
+  15 deselected, 328.0 s wall and CPU, peak 4,212 MiB, load 2.1 to 3.4.
+- The conventions' VA cases, `-m "not cython" -k "VA_KR or variable_annuity"` over both
+  conventions modules, on `2439522`'s rebased tree: 75 passed and 2 skipped (the
+  notes-orientation companion cells, as at M17), 108.6 s, peak 2,480 MiB. On `e07ed25`'s:
+  `test_compiled_conventions_kr.py` without a compiler, whole, with `--big`, 99 passed and
+  30 deselected, 535.3 s wall, 309.0 s CPU, peak 4,548 MiB, load 6.5 to 8.4, the 3.11
+  step's node ids and every product's pins among it; and the model conventions' VA cases,
+  `-k VA_KR`, 66 passed and 2 skipped (the companion cells), 123.6 s, peak 2,387 MiB.
+- Python 3.11 (`m2/venv311`, 3.11.18), on `e07ed25`'s rebased tree: the two guarded tests
+  by node id and the four tests of the totals and the opened rows beside them, 5 passed and
+  1 skipped, the sums test at its guard, naming 3.11 ("Python 3.11's sum() adds floats left
+  to right, ... the rest was held"), having held its five assertions, the rows opened by
+  hand among them, 77.3 s, peak 2,851 MiB; the model conventions' `VA_KR_SEC` cases, 37
+  passed and 1 skipped (no notes-orientation companion cells), 58.0 s, 2,319 MiB, T1's
+  twins agreeing with no floor, as VA takes none.
+- krlib's suite without the SEC modules, `-m "not cython"`,
+  `--ignore-glob='*test_*_kr_sec.py'`, with `--big`, the rework changing a shared file
+  beyond a comment, the compiled conventions' pin, on `2439522`'s rebased tree: 2,486
+  passed, 21 skipped and 28 deselected, 1,910.9 s wall and CPU, peak 7,418 MiB, load 3.1
+  to 2.8. The SEC modules read none of the rework's shared change: VA's own ran above, and
+  no other module reads the pins.
+- On each tree: `gen_sec_points.py --check VA_KR_SEC`, "the generated files are current";
+  `gen_sec_fingerprint.py --check VA_KR_SEC`, "reproduces its fingerprint", 18.0 s to 27.1
+  s, 1,406 MiB; `check_sec_harness.py`, exit 0, krlib's copy 149 statements compared, 77
+  and 93 set aside on `ff554cb` and 77 and 96 on the rebased trees (the specs added
+  since); `gen_scaffolding.py lifelib/libraries/krlib --dry-run`, 0 files; `md_lint.py
+  lifelib/libraries/krlib`, 0; `gen_citation_links.py --dry-run`, no change.
+  `doccheck.py`: 625 pages, 0 warnings or errors, on `ff554cb` 371.5 s, on the final tree
+  before the rebases 272.2 s, on `2439522`'s 240.8 s and on `e07ed25`'s 247.4 s, peak
+  1,797 to 1,821 MiB, each run without a slot, under 2 GB.
+- No CSV changed (`git diff --stat 4a886d8 HEAD -- '*.csv'`: none), so no names search on
+  the inputs was due. The tests write their tables, the sets `zz3`, `zz4`, `zz5` and
+  `unused` and the basis `a_basis` among them, into temporary directories alone.
+
 **Carried.** For later products, beyond what the findings state and §4's rules already hold:
 - *An order an accepted input shows may need a table that lets it through:* the month's
   deduction scales every fund by the same share before the de-risking totals the 채권형,

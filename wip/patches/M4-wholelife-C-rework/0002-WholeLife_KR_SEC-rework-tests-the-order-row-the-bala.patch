@@ -1,4 +1,4 @@
-From f352ec550d1e0824f4f6ed0a068c42b8173709ba Mon Sep 17 00:00:00 2001
+From 6f6418f1e0b84e7f2c8416f6d6b57bea4d559e28 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Wed, 23 Dec 2026 23:28:08 +0000
 Subject: [PATCH 2/3] WholeLife_KR_SEC rework tests: the order row, the
@@ -39,7 +39,7 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  3 files changed, 320 insertions(+), 56 deletions(-)
 
 diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
-index b6e7037..267d14c 100644
+index 551cce2..014a5af 100644
 --- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 @@ -1417,7 +1417,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
@@ -53,7 +53,7 @@ index b6e7037..267d14c 100644
  # own test; and the four sums, the claims' total, the risk premium's seven kinds and the
  # two diagnosed states' six buckets, written out as sum() adds from Python 3.12, whose
  # kinds counted and sums against their months' own terms, added as sum() adds them in the
-@@ -1443,7 +1445,7 @@ HELD_BEFORE_THE_GUARD = {
+@@ -1452,7 +1454,7 @@ HELD_BEFORE_THE_GUARD = {
      "indemnity_medical": {GUARD_TEST: 1, "test_the_claims_totals_are_s_totals_bit_for_bit": 4,
                            "test_the_sums_are_s_sums_bit_for_bit": 8},
      "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
@@ -63,20 +63,20 @@ index b6e7037..267d14c 100644
      "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
      "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
 diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-index 95a28b8..c02ce4e 100644
+index f2138cc..07338cd 100644
 --- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-@@ -1669,6 +1669,8 @@ SUM_COMPENSATES = sum([0.1] * 10) == 1.0
+@@ -1667,6 +1667,8 @@ TWIN_FLOORS = {}
+ SUM_COMPENSATES = sum([0.1] * 10) == 1.0
  if SUM_COMPENSATES:
      TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
-     TWIN_FLOORS["CI_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
 +# test_whole_life_s_floor_holds_exactly_where_sum_compensates holds WholeLife_KR_SEC's
 +# floor's scope (M4's review, finding 4).
  
  # Python 3.11's sum() adds left to right, uncompensated, and there Term_KR_S's sums round
  # apart from Term_KR_SEC's loops in their last bits (KRLIB-SEC-PLAN.md, M2): the two
-@@ -2085,6 +2087,42 @@ def test_child_s_floors_hold_exactly_where_sum_adds_left_to_right():
-         assert TWIN_FLOORS.get("Child_KR_SEC") == CHILD_FLOORS_3_11, TWIN_FLOORS
+@@ -2151,6 +2153,42 @@ def test_ci_s_floors_hold_exactly_where_sum_adds_left_to_right():
+         assert TWIN_FLOORS.get("CI_KR_SEC") == CI_FLOORS_3_11, TWIN_FLOORS
  
  
 +# The floor WholeLife_KR_SEC takes where sum() compensates, and nowhere else: a tenth of the
