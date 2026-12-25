@@ -1,21 +1,22 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-21. `Pension_KR_SEC` is [`Pension_KR_S`](model.md) taught to
-project from a valuation date. Besides contracts issued at that date, it takes contracts
-already in force there, in any month of their deferral or of their payout after the
-연금개시일 (*yeongeum gaesiil*, annuity commencement date), and contracts to be issued in the
-ten years after it, as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`.
-The product is the one [`product-spec.md`](product-spec.md) specifies and
-[`technical-notes.md`](technical-notes.md) models, the 연금저축보험 (*yeongeum jeochuk
-boheom*, tax-qualified pension savings insurance): a 계약자적립액 (*gyeyakja jeongnibaek*,
-account value) credited at the 공시이율 (*gongsi iyul*, declared rate) over a stepped
-최저보증이율 (*choejeo bojeung iyul*, guaranteed floor), struck at the 연금개시일 into a
-종신연금형 (*jongsin yeongeum-hyeong*, life annuity with a guarantee) or a 확정기간연금형
-(*hwakjeong gigan yeongeum-hyeong*, annuity-certain). This page says what running in force
-changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
-and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model took at its
-C step (KRLIB-SEC-PLAN.md KR2, M20): it compiles under modelx-cython, and modelx runs the
-same formulas (*The compiled model*, below).
+**Status:** Draft, 2026-12-21; the C step done 2026-12-23, its C6 2026-12-25 (*The compiled
+model*, *Speed*). `Pension_KR_SEC` is [`Pension_KR_S`](model.md) taught to project from a
+valuation date. Besides contracts issued at that date, it takes contracts already in force
+there, in any month of their deferral or of their payout after the 연금개시일 (*yeongeum
+gaesiil*, annuity commencement date), and contracts to be issued in the ten years after it,
+as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the
+one [`product-spec.md`](product-spec.md) specifies and
+[`technical-notes.md`](technical-notes.md) models, the 연금저축보험 (*yeongeum jeochuk boheom*,
+tax-qualified pension savings insurance): a 계약자적립액 (*gyeyakja jeongnibaek*, account value)
+credited at the 공시이율 (*gongsi iyul*, declared rate) over a stepped 최저보증이율 (*choejeo bojeung
+iyul*, guaranteed floor), struck at the 연금개시일 into a 종신연금형 (*jongsin yeongeum-hyeong*, life
+annuity with a guarantee) or a 확정기간연금형 (*hwakjeong gigan yeongeum-hyeong*, annuity-certain).
+This page says what running in force changes. The suffix adds lifelib's letters to `S`: `E`
+for in force, as in `BasicTerm_SE`, and `C` for the compiled form, as in
+`basiclife/BasicTerm_SC`, which the model took at its C step (KRLIB-SEC-PLAN.md KR2, M20):
+it compiles under modelx-cython, and modelx runs the same formulas (*The compiled model*,
+below).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `Pension_KR_S` on another time axis, and it reads `Pension_KR_S`'s assumption tables in
@@ -860,6 +861,43 @@ row is refused in both, with an `IndexError` at the first read of a vector, and
 `Projection[-1]` reads every vector at its last element in both, so it is the table's last
 point, under that point's own `point_id()`; the compiled refusal test holds both against
 modelx.
+
+### Speed
+
+`python tools/bench_sec_cy.py krlib/pension_savings` builds the model into a temporary
+directory and times one block run on three engines: modelx, the export and the compiled
+model. Each engine runs the committed table repeated, in a process of its own, as
+`run_sec.py --block` runs a block, each point projected and then released. `net_cf` is
+`net_cf(t)` summed over the frame, the projection alone, as `basiclife/BasicTerm_SC` is
+timed on its `pv_net_cf()`; `result_cf` is the report `run_sec.py` prints, which builds a
+DataFrame for each point. Each run of the tool takes the fastest of three runs of each
+engine and loop. The tool was run on one build of the model, `--build`, until three of its
+runs had every engine's run start at a 1-minute load below 2, by the load the tool records
+as each starts, and each time below is the median of those three, with the range of the
+three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,006 | 0.597 ms (0.529–0.651) | 1.45 ms (1.39–1.51) | 91 MB |
+| export | 624 | 6.27 ms (6.27–6.56) | 6.31 ms (6.21–6.65) | 91 MB |
+| modelx | 156 | 232 ms (230–233) | 249 ms (231–259) | 140 MB |
+
+On `net_cf` the compiled model runs 11.0 times its export (9.6 to 11.9 over the three), and
+on `result_cf`, where building the DataFrame takes about three fifths of its time, 4.4 times
+(4.3 to 4.5); it runs 389 times modelx on `net_cf` (357 to 435) and 166 on `result_cf` (165
+to 178). jplib's `Annuity_JP_SEC`, timed the same way on its own points, ran 11.0 times its
+export on `net_cf` and 4.5 on `result_cf`, and `VA_KR_SEC` 11.6 and 6.1. The release keeps a
+block flat: the compiled model's peak grew by less than 0.1 MB over its 6,006 points in
+every run, where modelx's grew by 47.9 to 48.7 MB over its 156. Reading the nine files and
+building every `Data` vector and array for those points took 0.39 to 0.45 s, and asking
+every point for its frame, the runner's first pass, 0.19 to 0.23 s. Every engine, loop and
+run summed `net_cf` over a copy of the table to the same -3,054,293,507, to 1e-9 relative.
+
+Measured on 2026-12-25 on a shared machine, no other heavy run beside it: 4 CPUs (an Intel
+Xeon at 2.10 GHz), each engine's run starting at a 1-minute load between 0.95 and 1.10, no
+run of the tool set aside; Linux, Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0,
+modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5, on one build of the model,
+`--build`.
 
 ## Tests
 
