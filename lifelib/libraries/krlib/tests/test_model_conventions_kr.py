@@ -113,6 +113,7 @@ and the registry's own consistency — parametrized over the SEC models register
 are registered one product at a time, Term first (KRLIB-SEC-PLAN.md KR2, §7), and until
 then each of its tests is one case, skipped for an empty parameter set.
 """
+import ast
 import csv
 import math
 import pathlib
@@ -123,7 +124,7 @@ import modelx as mx
 import pytest
 
 from kr_registry import (
-    INPUT_FILES, MODELS, is_sec, meta, model_path, point_keys, projection)
+    INPUT_FILES, LIB, MODELS, is_sec, meta, model_path, point_keys, projection)
 
 
 def model_files(folder):
@@ -2248,3 +2249,154 @@ def test_the_sec_entry_agrees_with_its_twin_and_its_stage(name):
     expected = {"E": "point_id", "EC": "idx"}[stage]
     assert param == expected, (
         f"{name}: param {param!r} at stage {stage!r}, which takes {expected!r}")
+
+
+# Two rules each SEC model's own files keep, read from its model's code and its module's,
+# statically, in seconds: the C step's int References (JPLIB-SEC-PLAN.md §4, *Settled by
+# Term's C step*, which KRLIB-SEC-PLAN.md §4 takes whole) and the first CI run's child
+# processes writing UTF-8 (KRLIB-SEC-PLAN.md §4, *Decided at the first CI run*). LTC's
+# module held both of its own model from M14's review and Child's the first from M8's; the
+# Close took them here, over every SEC model (KRLIB-SEC-PLAN.md §6.6, M14's review,
+# *Decided* 2): every model kept the first, and the Close gave the env to the three
+# children of each module but LTC's and Pension's, which kept the second. The first is a
+# convention of stage "EC", here although it needs no build, beside the second, which
+# every SEC module keeps.
+
+
+def _space_references(name, space):
+    """The References ``name``'s ``space`` assigns in its ``__init__.py``, a name to a literal
+    value, as the model is serialized."""
+    source = (model_path(name) / space / "__init__.py").read_text(encoding="utf-8")
+    return {node.targets[0].id: node.value.value for node in ast.parse(source).body
+            if isinstance(node, ast.Assign) and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and isinstance(node.value, ast.Constant)}
+
+
+def _sec_module(name):
+    """``name``'s own test module, ``test_<product>_kr_sec.py``, parsed."""
+    path = LIB / "tests" / f"test_{model_path(name).parent.name}_kr_sec.py"
+    return ast.parse(path.read_text(encoding="utf-8"))
+
+
+def _module_strings(tree, target):
+    """The strings of the module-level tuple ``target`` in ``tree``, each starred name in it
+    a module-level tuple of the module's own, resolved the same way."""
+    assigned = {node.targets[0].id: node.value for node in tree.body
+                if isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)}
+
+    def strings(value):
+        assert isinstance(value, (ast.Tuple, ast.List)), ast.unparse(value)
+        found = []
+        for element in value.elts:
+            if isinstance(element, ast.Constant) and isinstance(element.value, str):
+                found.append(element.value)
+            elif isinstance(element, ast.Starred) and isinstance(element.value, ast.Name):
+                found.extend(strings(assigned[element.value.id]))
+            else:
+                raise AssertionError(f"{target}: {ast.unparse(element)} is no string")
+        return found
+
+    assert target in assigned, f"the module has no {target}"
+    return strings(assigned[target])
+
+
+def _read_in_refusals_alone(function, ref):
+    """Whether every read of ``ref`` in ``function`` is a refusal's: inside an ``if`` whose
+    body raises and does nothing else, in its condition or its message."""
+    inside = {id(node) for statement in ast.walk(function)
+              if isinstance(statement, ast.If) and statement.body
+              and all(isinstance(s, ast.Raise) for s in statement.body)
+              and not statement.orelse
+              for node in ast.walk(statement)}
+    return all(id(node) in inside for node in ast.walk(function)
+               if isinstance(node, ast.Name) and node.id == ref)
+
+
+@sec_family
+def test_every_int_reference_is_a_bound_only_refusals_read(name):
+    """Every int Reference of an EC model's ``Projection`` but the codes and ``idx`` is a
+    bound that refusals alone read, and its module's ``INT_REFERENCES`` names them and
+    ``Data``'s int References (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*, which
+    KRLIB-SEC-PLAN.md §4 takes whole; M14's review, finding 1, and M8's, finding 3).
+
+    A compiled int Reference truncates a float as it is set, 64.5 to 64, so a parameter a
+    formula computes with ships as a float, refused when not whole in both engines, and
+    only a bound that refusals alone read stays an int.  So this reads the model's
+    References and every formula's code: each int Reference, the all-capital codes and
+    ``idx``, the parameter the space is keyed by, apart, is read, and only by ``proj_len``,
+    which refuses each point before anything computes, or in a refusal, its condition or its
+    message, as ``Pension_KR_SEC``'s ``omega_age`` refuses a table whose terminal age is
+    above ``omega_age_max``.  And the module's ``INT_REFERENCES``, the values its compiled
+    refusal test sets aside as the compiled model cannot hold them, is those and every int
+    Reference of ``Data``'s, the horizon an int among them.  So ``LTC_KR_SEC``'s ``sub65_age`` shipped as the int 65, which six of
+    its cells compute with, fails here, where only a build would show the cut.  A model at
+    stage ``"E"``, which nothing compiles, is not held.
+    """
+    stage = meta(name).get("stage")
+    if stage != "EC":
+        pytest.skip(f"{name} is at stage {stage!r}, which nothing compiles")
+    ints = {ref for ref, value in _space_references(name, "Projection").items()
+            if type(value) is int and not ref.isupper() and ref != "idx"}
+    source = (model_path(name) / "Projection" / "__init__.py").read_text(encoding="utf-8")
+    readers, computing = {}, []
+    for node in ast.parse(source).body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for ref in sorted(ints):
+            if any(isinstance(n, ast.Name) and n.id == ref for n in ast.walk(node)):
+                readers.setdefault(ref, set()).add(node.name)
+                if node.name != "proj_len" and not _read_in_refusals_alone(node, ref):
+                    computing.append(f"{node.name} reads {ref} outside a refusal")
+    assert ints == set(readers), (
+        f"{name}: int References no formula reads: {sorted(ints - set(readers))}")
+    assert not computing, (
+        f"{name}: an int Reference a formula computes with ships as a float: "
+        + "; ".join(computing))
+    data_ints = {ref for ref, value in _space_references(name, "Data").items()
+                 if type(value) is int and not ref.isupper()}
+    assert "future_horizon_mth" in data_ints, (name, sorted(data_ints))
+    held = _module_strings(_sec_module(name), "INT_REFERENCES")
+    assert len(held) == len(set(held)), (name, held)
+    assert set(held) == ints | {f"Data.{ref}" for ref in data_ints}, (
+        name, sorted(held), sorted(ints), sorted(data_ints))
+
+
+@sec_family
+def test_every_child_the_module_reads_writes_utf_8(name):
+    """Every child process an SEC model's module runs writes UTF-8 to the pipe it is read
+    from (KRLIB-SEC-PLAN.md §4, *Decided at the first CI run*).
+
+    A pipe on Windows takes the ANSI code page otherwise, which writes a refusal's Korean as
+    backslash escapes no message comparison finds: Child's and LTC's runner refusals failed
+    so on ``windows-latest``.  So every ``subprocess`` call of the model's module,
+    ``test_<product>_kr_sec.py``, read from its code, passes ``env={**os.environ,
+    "PYTHONIOENCODING": "utf-8"}``, the compiled children of the refusals, the unheld
+    References and the late Reference among them, as the harness's ``run_compiled`` does;
+    a call without it fails here, on every platform.  The module imports ``subprocess`` by
+    that name alone, so that no call escapes the read, and runs a child at least.
+    """
+    tree = _sec_module(name)
+    hidden = [ast.unparse(node) for node in ast.walk(tree)
+              if (isinstance(node, ast.ImportFrom) and node.module == "subprocess")
+              or (isinstance(node, ast.Import)
+                  and any(a.name == "subprocess" and a.asname for a in node.names))]
+    assert not hidden, (name, hidden)
+    calls, plain = 0, []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "subprocess"
+                and node.func.attr in ("run", "Popen", "call", "check_call",
+                                       "check_output")):
+            continue
+        calls += 1
+        env = next((k.value for k in node.keywords if k.arg == "env"), None)
+        pairs = ([(ast.unparse(k) if k is not None else None, ast.unparse(v))
+                  for k, v in zip(env.keys, env.values)]
+                 if isinstance(env, ast.Dict) else [])
+        if pairs != [(None, "os.environ"), ("'PYTHONIOENCODING'", "'utf-8'")]:
+            plain.append(f"line {node.lineno}: env "
+                         f"{pairs or (ast.unparse(env) if env is not None else None)}")
+    assert calls and not plain, (name, calls, plain)

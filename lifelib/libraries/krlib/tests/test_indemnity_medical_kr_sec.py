@@ -10376,7 +10376,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     child.write_text(REFUSALS_CHILD, encoding="utf-8")
     done = subprocess.run([sys.executable, "-P", str(child), str(root / "base"),
                            build.package.name, str(job), str(result)],
-                          capture_output=True, text=True, timeout=1800)
+                          capture_output=True, text=True, timeout=1800,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert done.returncode == 0, done.stderr[-4000:]
     got = pickle.loads(result.read_bytes())
     found, refused, edges = [], 0, {}
@@ -10439,7 +10440,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
                            build.package.name,
                            pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],
-                          capture_output=True, text=True, timeout=300)
+                          capture_output=True, text=True, timeout=300,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert done.returncode == 0, done.stderr[-4000:]
     held = pickle.loads(bytes.fromhex(done.stdout.split()[-1]))
     assert held == [does for *_, does in UNHELD], held
@@ -10613,7 +10615,8 @@ def test_a_compiled_model_clears_no_cache_when_a_reference_is_set(sec_build, tmp
     child.write_text(STALE_CHILD, encoding="utf-8")
     done = subprocess.run([sys.executable, "-P", str(child), str(folder.parent),
                            build.package.name], capture_output=True, text=True,
-                          timeout=300)
+                          timeout=300,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert done.returncode == 0, done.stderr
     base, early, base_after, early_after, late = json.loads(done.stdout.splitlines()[-1])
     model = mx.read_model(folder, name=_name("stale"))

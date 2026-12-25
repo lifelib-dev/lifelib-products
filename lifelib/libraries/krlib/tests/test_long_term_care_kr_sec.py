@@ -7265,67 +7265,6 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
     assert limit == -(-4 * need // 1000) * 1000, (limit, need)
 
 
-def test_every_int_reference_is_a_bound_only_refusals_read():
-    """Every int Reference of ``Projection``'s but the codes is a bound that
-    :func:`proj_len`'s refusals alone read, and :data:`INT_REFERENCES` names them and
-    ``Data``'s horizon (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*, which
-    KRLIB-SEC-PLAN.md §4 takes whole; M14's review, finding 1).
-
-    A compiled int Reference truncates a float as it is set, 64.5 to 64, so a parameter a
-    formula computes with ships as a float, refused when not whole in both engines, and only
-    a bound that refusals alone read stays an int.  So this reads the model's References and
-    every formula's code: each int Reference, the all-capital codes and ``idx``, the
-    parameter the space is keyed by, apart, is a name only in ``proj_len``'s code, and
-    :data:`INT_REFERENCES`, the values the compiled refusal test sets aside as the compiled
-    model cannot hold them, is those and ``Data.future_horizon_mth``, so that ``sub65_age``
-    shipped as the int 65, which six cells read, fails here, where only a build would show
-    the cut.
-    """
-    ints = {name for name, value in _references("Projection").items()
-            if type(value) is int and not name.isupper() and name != "idx"}
-    source = (model_path(SEC) / "Projection" / "__init__.py").read_text(encoding="utf-8")
-    readers = {}
-    for node in ast.parse(source).body:
-        if isinstance(node, ast.FunctionDef):
-            for name in ast.walk(node):
-                if isinstance(name, ast.Name) and name.id in ints:
-                    readers.setdefault(name.id, set()).add(node.name)
-    assert ints == set(readers), (ints, readers)
-    assert all(cells == {"proj_len"} for cells in readers.values()), readers
-    assert set(INT_REFERENCES) == ints | {"Data.future_horizon_mth"}, (ints, INT_REFERENCES)
-    assert type(_references("Data")["future_horizon_mth"]) is int
-
-
-def test_every_child_the_module_reads_writes_utf_8():
-    """Every child process the module runs writes UTF-8 to the pipe it is read from
-    (KRLIB-SEC-PLAN.md §4, *Decided at the first CI run*).
-
-    A pipe on Windows takes the ANSI code page otherwise, which writes a refusal's Korean as
-    backslash escapes no message comparison finds: the runner's refusals failed so on
-    ``windows-latest``.  So every ``subprocess`` call of this module, read from its own
-    code, passes ``env={**os.environ, "PYTHONIOENCODING": "utf-8"}``, the compiled children
-    of the refusals, the unheld References and the late Reference among them, as the
-    harness's ``run_compiled`` does; a call without it fails here, on every platform.
-    """
-    tree = ast.parse(pathlib.Path(__file__).read_text(encoding="utf-8"))
-    calls, plain = 0, []
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id == "subprocess"
-                and node.func.attr in ("run", "Popen", "call", "check_call",
-                                       "check_output")):
-            continue
-        calls += 1
-        env = next((k.value for k in node.keywords if k.arg == "env"), None)
-        pairs = ([(ast.unparse(k) if k is not None else None, ast.unparse(v))
-                  for k, v in zip(env.keys, env.values)]
-                 if isinstance(env, ast.Dict) else [])
-        if pairs != [(None, "os.environ"), ("'PYTHONIOENCODING'", "'utf-8'")]:
-            plain.append(f"line {node.lineno}: env {pairs or env}")
-    assert calls >= 4 and not plain, (calls, plain)
-
-
 def test_run_sec_rebuilds_in_place_exactly_when_a_source_is_newer(tmp_path):
     """``run_sec.py --cython`` rebuilds its package where, and only where, it is stale.
 
@@ -10943,7 +10882,8 @@ def _named(outcome, files):
 # The int References the compiled model holds as C long longs, and so the values of them
 # the refusal test cannot set compiled: a bound is truncated as it is set, 30.5 to 30, and a
 # NaN or an infinity cannot be set at all, which raises as it is set.  Each is a bound only
-# refusals read (test_every_int_reference_is_a_bound_only_refusals_read): sub65_age and
+# refusals read (test_model_conventions_kr.py's
+# test_every_int_reference_is_a_bound_only_refusals_read): sub65_age and
 # dementia_wait_mths, which the projection computes with, are floats, so that every value
 # of them the frame refuses is compared, compiled too (JPLIB-SEC-PLAN.md §4, *Settled by
 # Term's C step*; M14's review, finding 1).  The Projection docstring and model-sec.md say

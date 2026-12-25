@@ -7448,37 +7448,6 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
     assert limit == -(-4 * need // 1000) * 1000, (limit, need)
 
 
-def test_every_int_reference_is_a_bound_only_refusals_read():
-    """Every int Reference of ``Projection``'s but the codes is a bound that
-    :func:`proj_len`'s refusals alone read, and :data:`INT_REFERENCES` names them and
-    ``Data``'s horizon (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*, which
-    KRLIB-SEC-PLAN.md §4 takes whole; M8's review, finding 3).
-
-    A compiled int Reference truncates a float as it is set, 0.5 to 0, so a parameter a
-    formula computes with ships as a float, refused when not whole in both engines, and only
-    a bound that refusals alone read stays an int.  So this reads the model's References and
-    every formula's code: each int Reference, the all-capital codes and ``idx``, the
-    parameter the space is keyed by, apart, is a name only in ``proj_len``'s code, and
-    :data:`INT_REFERENCES`, the values the compiled refusal test sets aside as the compiled
-    model cannot hold them, is those and ``Data.future_horizon_mth``, so that ``ref_sex``
-    shipped as the int 0, which :func:`ref_mort_rate` reads beside ``proj_len``, fails here,
-    where only a build would show the cut.
-    """
-    ints = {name for name, value in _references("Projection").items()
-            if type(value) is int and not name.isupper() and name != "idx"}
-    source = (model_path(SEC) / "Projection" / "__init__.py").read_text(encoding="utf-8")
-    readers = {}
-    for node in ast.parse(source).body:
-        if isinstance(node, ast.FunctionDef):
-            for name in ast.walk(node):
-                if isinstance(name, ast.Name) and name.id in ints:
-                    readers.setdefault(name.id, set()).add(node.name)
-    assert ints == set(readers), (ints, readers)
-    assert all(cells == {"proj_len"} for cells in readers.values()), readers
-    assert set(INT_REFERENCES) == ints | {"Data.future_horizon_mth"}, (ints, INT_REFERENCES)
-    assert type(_references("Data")["future_horizon_mth"]) is int
-
-
 def test_run_sec_rebuilds_in_place_exactly_when_a_source_is_newer(tmp_path):
     """``run_sec.py --cython`` rebuilds its package where, and only where, it is stale.
 
@@ -10787,7 +10756,8 @@ def _named(outcome, files):
 # The int References the compiled model holds as C long longs, and so the values of them
 # the refusal test cannot set compiled: a bound is truncated as it is set, 29.5 to 29, and a
 # NaN or an infinity cannot be set at all, which raises as it is set.  Each is a bound only
-# refusals read (test_every_int_reference_is_a_bound_only_refusals_read).  The Projection
+# refusals read (test_model_conventions_kr.py's
+# test_every_int_reference_is_a_bound_only_refusals_read).  The Projection
 # docstring and model-sec.md say to set each bound whole; the refusal test holds what the
 # compiled model does with each such value (UNHELD), and compares every other case.  The
 # 기준연령 and its sex, the surrender charge's years and the liability block's cycle, which
@@ -11207,7 +11177,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     child.write_text(REFUSALS_CHILD, encoding="utf-8")
     done = subprocess.run([sys.executable, "-P", str(child), str(root),
                            build.package.name, str(job), str(result)],
-                          capture_output=True, text=True, timeout=3000)
+                          capture_output=True, text=True, timeout=3000,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert done.returncode == 0, done.stderr[-4000:]
     got = pickle.loads(result.read_bytes())
     found, refused, edges = [], 0, {}
@@ -11271,7 +11242,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root),
                            build.package.name,
                            pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],
-                          capture_output=True, text=True, timeout=300)
+                          capture_output=True, text=True, timeout=300,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert done.returncode == 0, done.stderr[-4000:]
     held = pickle.loads(bytes.fromhex(done.stdout.split()[-1]))
     assert held == [does for *_, does in UNHELD], held
@@ -11441,7 +11413,8 @@ def test_a_compiled_model_clears_no_cache_when_a_reference_is_set(sec_build, tmp
     child.write_text(STALE_CHILD, encoding="utf-8")
     done = subprocess.run([sys.executable, "-P", str(child), str(folder.parent),
                            build.package.name], capture_output=True, text=True,
-                          timeout=300)
+                          timeout=300,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert done.returncode == 0, done.stderr
     base, early, base_after, early_after, late = json.loads(done.stdout.splitlines()[-1])
     model = mx.read_model(folder, name=_name("stale"))
