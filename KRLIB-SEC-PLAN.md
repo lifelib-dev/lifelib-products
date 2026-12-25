@@ -15,14 +15,17 @@ Cancer, LTC, VA and Pension and Child's E step, 2026-12-23 (§6.2, *Record — M
 *Record — M7*; §6.5, *Record — M12*; §6.6, *Record — M14*; §6.9, *Record — M18*; §6.8,
 *Record — M20*); M6 and M8, the C steps of CI and Child, 2026-12-24 (§6.3, *Record — M6*;
 §6.7, *Record — M8*); and the Close, M21, 2026-12-25, the ten C6s among it (§7, *Record —
-M21*). The Tests workflow's run on the final tree is the owner's to dispatch (§7). Accepted
-2026-12-20, written under the owner's instruction to develop krlib's `_SEC` models by the
-uslib, uklib and jplib precedent; §9's decisions are taken as recommended, each one the
-decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two libraries share it, and each
-§6 note's *Decided* list as its analysis recommended. §1's findings and §6's per-product
-notes come from ten analyses of the S models, made before any SEC code. Like the three plans
-before it, this document is both the specification and the record: each milestone records
-what it actually did, including where the implementation departed from the plan.
+M21*). The Tests workflow ran on the final tree on 2026-12-25 with no job failing; GitHub
+cancelled four of krlib's macOS legs before a runner took them, and the `test` job's legs
+took up to 85 of its 90 minutes, K6's risk, which is the owner's to settle (§7, *The run on
+the final tree*). Accepted 2026-12-20, written under the owner's instruction to develop
+krlib's `_SEC` models by the uslib, uklib and jplib precedent; §9's decisions are taken as
+recommended, each one the decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two
+libraries share it, and each §6 note's *Decided* list as its analysis recommended. §1's
+findings and §6's per-product notes come from ten analyses of the S models, made before any
+SEC code. Like the three plans before it, this document is both the specification and the
+record: each milestone records what it actually did, including where the implementation
+departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0, pandas 3.0.5,
 numpy 2.5.3 and modelx-cython 0.1.0 with gcc 13.3 on Python 3.13, or is quoted from one of
@@ -23436,6 +23439,48 @@ tree landed the tree gated: the coordinator's checks on the tip, `check_sec_harn
 index test, 30 passed. With it the coordinator added `--keep` and `check_anchors.py` to §7's
 *The gate*, gave M12's heading both dates of its runs (9 (c)), placed §4's *Decided at the
 review of the Close* and set the plan's **Status** line.
+
+**The run on the final tree** (2026-12-25), dispatched by the owner on `a427739`, run
+51757581478, from 08:45 to 12:48 UTC: 211 jobs, the first run's 203 and the `cython_kr` legs
+of the four C steps landed after it, LTC's, Pension's, Child's and CI's, on `ubuntu-latest`
+and `windows-latest`. 195 passed and none failed; 16 were cancelled, every one a
+`macos-latest` job GitHub cancelled before a runner took it, none of them having run a step,
+and GitHub marks the run failed for them. Of krlib's 52 jobs, 48 ran and passed, read from
+the jobs by `gh api`:
+- every `cython_kr` leg, eleven on each system, 1.0 to 23.5 minutes, each with its 1 MiB
+  stack test: the four new ones, LTC's 21.7 and 11.6 on Ubuntu and Windows, Pension's 11.7
+  and 10.8, Child's 15.2 and 13.0 and CI's 11.8 and 10.7; Medical's Windows leg on the
+  reworked build, 212 KiB at the deepest (§6.4, *Record — M10*), 5.8; and VA's reworked
+  build's on MSVC, 12.9;
+- every `sec_kr` full leg on `ubuntu-latest`, 5.5 to 116.7 minutes: Term's 7.6, Immediate's
+  6.2, Medical's 5.5, WholeLife's 24.4, VA's 29.7, Cancer's 75.7, LTC's 30.4, Pension's
+  15.5, CI's 94.9 and Child's 116.7, the longest, 33 minutes inside the job's 150;
+- every core leg on `windows-latest`, 2.9 to 17.8 minutes, Child's and LTC's runner refusals
+  among them; and six of the ten on `macos-latest`, Term's, Medical's, WholeLife's, VA's,
+  Cancer's and Pension's, 3.7 to 12.2 minutes, Medical's fingerprint among them. The four
+  others, CI's, Child's, LTC's and Immediate's, were among the 16 cancelled: CI's, Child's
+  and Immediate's modules have run on no macOS runner, and LTC's only at its E step, on the
+  first run.
+
+Each of the first run's four causes is gone (*The first run*): every `test` leg that ran
+passed, eleven of the twelve, Python 3.12 on macOS cancelled in the queue; and so did
+Pension's `sec_kr` legs, Child's and LTC's on Windows and Medical's on macOS.
+
+The `test` job's legs took 72.9 to 84.6 minutes on Ubuntu and Windows and 57.1 to 79.7 on
+macOS, against the job's 90 minutes, which its comment sets at about three times its slowest
+leg, 33 minutes then. On `85a929a`, `main` before this plan, its run 50457404774 took 36.0
+to 63.3 minutes a leg, and the first run 65.0 to 85.5 a leg that ran: this run's slowest
+leg, Windows on Python 3.13, took 94 per cent of the limit, and the first run's, Windows on
+3.14, 95. Most of the difference is krlib's conventions on the ten SEC models, which the
+`test` job runs, as it runs uslib's, uklib's and jplib's on theirs (KR7). Run alone here on
+2026-12-25, the two conventions modules under `-m "not cython" -k KR_SEC` passed 489 and
+skipped 11 in 1,507 s, peak 6,657 MiB, load 0.66 to 1.00, four tests taking 1,350 s of it:
+the twins (T1), 472 s; the runner's block sums, 307 s; every SEC frame's start at the
+valuation date, 297 s; and the start-of-period count, 274 s; each runs on every SEC model.
+By model, Cancer's cases took 296 s, Child's 282, CI's 225 and LTC's 224, and Medical's 4.
+This is K6's risk (§8): the limit stands, and whether to raise it or to move those cases out
+of the `test` job is the owner's to settle. The four macOS legs cancelled are the owner's to
+run again, as jplib's were (JPLIB-SEC-PLAN.md K6).
 
 ---
 
