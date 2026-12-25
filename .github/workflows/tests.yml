@@ -691,21 +691,23 @@ jobs:
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.krlib == 'true'
     runs-on: ${{ matrix.os }}
-    # Measured locally under load, Term_KR_SEC's module took about two and a half minutes
-    # over its core, Immediate_KR_SEC's a minute and a half over its core and four minutes
-    # over its full grid, Medical_KR_SEC's two minutes over its core and four over its full
-    # grid, WholeLife_KR_SEC's about six minutes over its core and thirty-three over its
-    # full grid, VA_KR_SEC's about seven over its core and twenty-nine over its
-    # full grid, Cancer_KR_SEC's about seventeen minutes over its core and an hour and
-    # forty-five over its full grid, its frames of up to 1,141 months each six to eight
-    # times another product's, LTC_KR_SEC's eight minutes over its core and forty over its
-    # full grid, Pension_KR_SEC's about eight over its core and thirty over its full
-    # grid, CI_KR_SEC's about fifteen over its core and sixty-seven over its full grid, its
-    # S model's post-CI cohorts holding the square of each frame, and Child_KR_SEC's about
-    # eighteen over its core and nearly two hours over its full grid, 976 rows of frames up
-    # to 1,441 months. Two and a half hours hold Cancer's full leg, which the
-    # `sec_us` job's hour would cut off, and CI's and Child's, and still fail a hung leg
-    # long before the six-hour default.
+    # Measured here, on the shared 4-CPU machine at a 1-minute load of 2 to 7, each
+    # module's latest runs, over its core and over its full grid (KRLIB-SEC-PLAN.md §6,
+    # each C step's review and rework): Term_KR_SEC's about five minutes and seven,
+    # Immediate_KR_SEC's three and a half to five and nine, Medical_KR_SEC's four to six
+    # and seven, WholeLife_KR_SEC's five and a half to eight and nineteen, VA_KR_SEC's five
+    # and a half to eight and twenty-six, Cancer_KR_SEC's eighteen to twenty-one and
+    # eighty-six, on frames of up to 1,141 months, LTC_KR_SEC's eight to eleven and
+    # forty-five, Pension_KR_SEC's five and a half to six, 343 s back to back with the
+    # 315 s of its in-force step's module, and eighteen and a half, CI_KR_SEC's about
+    # twenty and a hundred and eight, its S model's post-CI cohorts holding the square of
+    # each frame, and Child_KR_SEC's thirteen to fifteen and a hundred and five, on frames
+    # of up to 1,441 months. The first dispatched run, 51343475437, before the C steps of
+    # CI, Child, LTC and Pension, took 7 to 72 minutes a full leg on ubuntu-latest, Child's
+    # the longest, and 4 to 14 a core leg on windows-latest. Two and a half hours hold the
+    # longest full legs, CI's and Child's, with forty minutes to spare here, where the
+    # `sec_us` job's hour would cut them off, and still fail a hung leg long before the
+    # six-hour default.
     timeout-minutes: 150
     strategy:
       fail-fast: false
