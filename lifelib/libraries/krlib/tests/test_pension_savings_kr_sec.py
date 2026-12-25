@@ -7556,6 +7556,16 @@ def test_each_table_vector_is_s_reading_on_tables_that_move_it(tmp_path):
             model.close()
 
 
+# Data.read_last_mth set where Data.decl_path_last refuses it, as (the value, the refusal's
+# kind): below 0, in both of its forms, as an int and as a float, which the compiled model
+# holds as set; and not finite or not whole, which modelx refuses by name and the compiled
+# model's int cannot hold as set, raising as NaN or an infinity is set and truncating a
+# fraction, as UNHELD holds (the Close, M20's review, Decided 5).
+READ_LAST = [(-1, "negative"), (-1.0, "negative"),
+             *[(value, "not finite") for value in (math.nan, math.inf, -math.inf)],
+             *[(value, "not whole") for value in (2.5, -0.5)]]
+
+
 # A frame that reads a path past read_last_mth, where the path moves: read_last_mth set at
 # 59 on the committed model, below the hybrid path's move at month 60 of the anchor's
 # hybrid point issued 13 months on, whose frame reads it.  proj_len() refuses the point by
@@ -7573,7 +7583,8 @@ def test_a_frame_reading_a_path_past_read_last_mth_is_refused(tmp_path):
     refuses that point, naming the path, the month it moves at and the months its frame
     reads, where ``Pension_KR_S`` would read on; the anchor's twin, on the base path, flat
     from month 0, projects as shipped.  And ``Data.decl_path_last`` refuses a
-    ``read_last_mth`` that is not a whole number, 0 or more.
+    ``read_last_mth`` that is not a whole number, 0 or more, each value of
+    :data:`READ_LAST` by its whole message.
     """
     model = _read_edited(tmp_path, lambda t: t)
     try:
@@ -7590,11 +7601,13 @@ def test_a_frame_reading_a_path_past_read_last_mth_is_refused(tmp_path):
         assert frame_mismatches(shipped, _point(model, T1).result_cf(), rtol=0,
                                 atol=0) == []
         del p
-        for value in (-1, 2.5, math.nan, math.inf):
+        refusals = {"negative": "read_last_mth must be 0 months or more, not {:.0f}",
+                    "not finite": "read_last_mth must be a finite number of months, not {}",
+                    "not whole": "read_last_mth must be a whole number of months, not {}"}
+        for value, kind in READ_LAST:
             model.Data.read_last_mth = value
-            with pytest.raises(Exception) as excinfo:
-                model.Data.decl_path_last()
-            assert "read_last_mth" in _raised(excinfo.value), _raised(excinfo.value)
+            _refused_exactly(model.Data.decl_path_last,
+                             refusals[kind].format(float(value)))
     finally:
         _release_all(model)
         model.close()
@@ -10639,12 +10652,13 @@ def _refusal_cases():
             cases.append((f"holiday_max_years_max at {bound!r} beside "
                           f"{years if years is not None else 3}", extract(), edits, refs,
                           [(at(T1), "result_cf", ())], ("pricing_values",)))
-    for last, calls, data in ((59, [(at(F13), "result_cf", ()), (at(F13), "proj_len", ())],
-                               ()),
-                              (-1, [(0, "result_cf", ())], ("model_point_table",
-                                                            "decl_path_last"))):
-        cases.append((f"read_last_mth at {last}", extract(), None,
-                      {"Data.read_last_mth": last}, calls, data))
+    cases.append(("read_last_mth at 59", extract(), None, {"Data.read_last_mth": 59},
+                  [(at(F13), "result_cf", ()), (at(F13), "proj_len", ())], ()))
+    for last, kind in READ_LAST:
+        if _held_compiled({"Data.read_last_mth": last}):
+            cases.append((f"read_last_mth at {last!r}", extract(), None,
+                          {"Data.read_last_mth": last}, [(0, "result_cf", ())],
+                          ("model_point_table", "decl_path_last")))
     return cases
 
 
@@ -10734,13 +10748,14 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path):
 
 # The int References set as the compiled model cannot hold them, as (Reference, value,
 # what the compiled model does as it is set): each bound of NONFINITE_DOMAINS, Data's
-# horizon and the longest 납입유예, holiday_max_years_max, at NaN and at either infinity,
-# which modelx refuses by name and a C long long cannot hold, so that each raises as it is
-# set, before anything computes; and each bound at a value that is not whole, the horizon
-# at 24.5 and -0.5 and the longest 납입유예 at 2.5 and -0.5, which modelx refuses by name
-# and the compiled model truncates toward 0 as it is set, 24.5 to 24 and -0.5 to 0.  The
-# refusal test holds it to every value of an int Reference its cases leave out, and to no
-# other.
+# horizon, the longest 납입유예, holiday_max_years_max, and the paths' last month,
+# read_last_mth, at NaN and at either infinity, which modelx refuses by name and a C long
+# long cannot hold, so that each raises as it is set, before anything computes; and each
+# bound at a value that is not whole, the horizon at 24.5 and -0.5, the longest 납입유예 at
+# 2.5 and -0.5 and the paths' last month at 2.5 and -0.5 (READ_LAST), which modelx refuses
+# by name and the compiled model truncates toward 0 as it is set, 24.5 to 24 and -0.5 to 0.
+# The refusal test holds it to every value of an int Reference its cases leave out, and to
+# no other.
 UNHELD = [
     *[(ref, value, ("raised", "ValueError: cannot convert float NaN to integer"
                     if math.isnan(value) else
@@ -10757,6 +10772,12 @@ UNHELD = [
       for value in (math.nan, math.inf, -math.inf)],
     ("Data.holiday_max_years_max", 2.5, ("ok", 2)),
     ("Data.holiday_max_years_max", -0.5, ("ok", 0)),
+    *[("Data.read_last_mth", value,
+       ("raised", "ValueError: cannot convert float NaN to integer" if math.isnan(value)
+        else "OverflowError: cannot convert float infinity to integer"))
+      for value in (math.nan, math.inf, -math.inf)],
+    ("Data.read_last_mth", 2.5, ("ok", 2)),
+    ("Data.read_last_mth", -0.5, ("ok", 0)),
 ]
 
 UNHELD_CHILD = '''\
@@ -10804,7 +10825,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     ``future_horizon_mth`` below the future point, at 0 and below 0 (:data:`HORIZONS`), by
     a projection and by the ``Data`` cell that reads it, a ``Data`` Reference set as a
     ``Projection`` one is; ``read_last_mth`` below the hybrid path's move, by the frame
-    that reads it, and below 0, by the table; and ``Data``'s ``holiday_max_years_max``
+    that reads it, and below 0, in both of its forms, by the table (:data:`READ_LAST`);
+    and ``Data``'s ``holiday_max_years_max``
     below the pricing table's ``holiday_max_years``, in both of its forms, and negative
     (:data:`HOLIDAY_BOUNDS`), by a projection and by the reader that holds the table to it.
 
@@ -10827,8 +10849,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     NaN and the infinities, on which it raises as each is set, and a bound or the horizon
     that is not whole, which it truncates, as the Projection and ``Data`` docstrings say:
     every value of an int Reference the cases above leave out, the horizons of
-    :data:`HORIZONS` and the holiday bounds of :data:`HOLIDAY_BOUNDS` among them, and no
-    other.
+    :data:`HORIZONS`, the holiday bounds of :data:`HOLIDAY_BOUNDS` and the paths' last
+    months of :data:`READ_LAST` among them, and no other.
 
     And the edges both engines accept (:func:`_accepted_cases`): the law at its domain's
     edge, the anchor's twin projected and its law's rate read at the oldest age the check
@@ -10942,7 +10964,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
                            *({"Data.future_horizon_mth": horizon}
                              for horizon, kind in HORIZONS if kind is not None),
                            *({"Data.holiday_max_years_max": bound}
-                             for bound, _, kind in HOLIDAY_BOUNDS if kind is not None))
+                             for bound, _, kind in HOLIDAY_BOUNDS if kind is not None),
+                           *({"Data.read_last_mth": last} for last, _ in READ_LAST))
               for ref, value in refs.items() if not _held_compiled({ref: value})}
     assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
