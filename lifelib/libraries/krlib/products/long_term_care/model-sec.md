@@ -807,3 +807,8 @@ the count at the 만기 instant, the deepest of all, runs on a stack of 1 MiB an
 thread; a Reference set late clears no cache; and `run_sec.py --cython` prints what modelx
 prints. A test with no compiler holds every C4 comparison's `also` to the codes each cell
 takes in modelx, row by row.
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[R4]: #krlib-long_term_care-r4
+[std]: #krlib-std
+<!-- END generated citation links -->

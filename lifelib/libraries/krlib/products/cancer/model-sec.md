@@ -783,3 +783,8 @@ the rest. And:
 The model's fingerprint, every committed point's `result_cf()` and `result_pols()` in
 brief, is frozen at the end of the module, and every later version, the compiled one among
 them, must reproduce it.
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[R5]: #krlib-cancer-r5
+[std]: #krlib-std
+<!-- END generated citation links -->
