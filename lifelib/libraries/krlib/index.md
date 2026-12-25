@@ -111,7 +111,7 @@ directory on disk. Nor is there much of a market short form to borrow — Korea 
 writes `CI`, and after that the abbreviations run out. So the pairing of model to product is
 written down here and in `tests/kr_registry.py` rather than inferred.
 
-A product may carry a second model, `<short name>_KR_SEC`, derived from its `_S` model, as
+Each product carries a second model, `<short name>_KR_SEC`, derived from its `_S` model, as
 each of [uslib](../uslib/index.md)'s, [uklib](../uklib/index.md)'s and
 [jplib](../jplib/index.md)'s products does. `E` is for running **in force**: `t` counts months
 from a valuation date shared by every model point, and a model point may be a policy issued at
@@ -168,8 +168,39 @@ acceleration fixed, as history, and it compiles. `Child_KR_SEC` is the tenth: it
 premium a waiver has stopped, on the child's trigger or the 계약자's (*gyeyakja*,
 policyholder's), a second count beside the paying one, the four 최초 1회한 (*choecho 1hoehan*,
 once only) diagnosis ledgers and the 표준해약공제액 (*pyojun haeyak gongjeaek*, statutory
-surrender-charge cap) fixed at issue, as history, and it compiles. The other products take
-their in-force models after them.
+surrender-charge cap) fixed at issue, as history, and it compiles. So every product has its
+in-force model, and every one compiles.
+
+**Compiled speed.** Each `_SEC` model's `model-sec.md` records what compiling buys, timed by
+`tools/bench_sec_cy.py`: one block of the committed model points repeated, each engine in a
+process of its own, the fastest of three runs, the tool run until three of its runs had
+every engine's run start below a 1-minute load of 2. The figures below are `net_cf(t)`
+summed over each point's frame, the projection alone, in milliseconds a point, each the
+median of those three runs, and the ratios are each page's own, the median of its three
+runs' ratios. All ten were timed one after another on 2026-12-24 and 2026-12-25, on a 4-CPU
+Linux machine whose CPU reported 2.10 GHz, `Term_KR_SEC` beside other work and the nine
+others with no other heavy run beside them, as each `model-sec.md` records, so the figures
+compare engines within a row better than products across rows. The export is the model as
+plain Python, `modelx`'s export, before compiling; `modelx` is the `_SEC` model itself.
+Compiled, a point of children's insurance costs the most, over frames that average 940
+months, the longest in krlib, each month carrying the paying count and the count a waiver
+has stopped paying, and the four 최초 1회한 ledgers. In modelx a point of critical illness costs
+the most, over frames that average about 660 months, each month carrying the pre-CI count,
+its waived share and every post-CI cohort carried in or formed since. As the export, cancer,
+children's insurance and critical illness cost about the same.
+
+| Product | Model | Compiled | Export | modelx | Compiled vs export | Compiled vs modelx |
+|---|---|---|---|---|---|---|
+| whole life (종신보험) | [`WholeLife_KR_SEC`](products/whole_life/model-sec.md) | 0.712 ms | 9.43 ms | 335 ms | 13.9× | 469× |
+| term life (정기보험) | [`Term_KR_SEC`](products/term_life/model-sec.md) | 0.307 ms | 4.22 ms | 104 ms | 13.0× | 328× |
+| critical illness (CI보험) | [`CI_KR_SEC`](products/ci_insurance/model-sec.md) | 2.70 ms | 54.0 ms | 1,820 ms | 20.7× | 618× |
+| indemnity medical (실손의료보험) | [`Medical_KR_SEC`](products/indemnity_medical/model-sec.md) | 0.114 ms | 1.01 ms | 26.3 ms | 10.6× | 261× |
+| cancer (암보험) | [`Cancer_KR_SEC`](products/cancer/model-sec.md) | 2.67 ms | 56.7 ms | 1,770 ms | 21.6× | 642× |
+| long-term care (간병보험) | [`LTC_KR_SEC`](products/long_term_care/model-sec.md) | 2.21 ms | 39.5 ms | 1,510 ms | 17.9× | 683× |
+| children's insurance (어린이보험) | [`Child_KR_SEC`](products/child/model-sec.md) | 5.15 ms | 54.9 ms | 1,670 ms | 11.1× | 368× |
+| pension savings (연금저축보험) | [`Pension_KR_SEC`](products/pension_savings/model-sec.md) | 0.597 ms | 6.27 ms | 232 ms | 11.0× | 389× |
+| variable annuity (변액연금보험) | [`VA_KR_SEC`](products/variable_annuity/model-sec.md) | 0.866 ms | 10.1 ms | 395 ms | 11.6× | 457× |
+| immediate annuity (즉시연금) | [`Immediate_KR_SEC`](products/immediate_annuity/model-sec.md) | 0.133 ms | 1.60 ms | 48.3 ms | 12.3× | 369× |
 
 **보장성 — protection**
 
@@ -201,10 +232,11 @@ their in-force models after them.
 ### One shape, enforced
 
 Every model has the same two Spaces — `Data` reads the input CSVs once per model, and
-`Projection` is parameterized by `point_id` — with inputs as **external** CSVs beside `run.py`,
-so the model folder holds formulas and nothing else. `Projection`'s docstring carries the
-mapping from the technical notes' actuarial symbols to the cells names, and `Data`'s names the
-`annuallife/TradLife_A` layout it follows.
+`Projection` is parameterized by `point_id`, or by its position, `idx`, in an `_SEC` model —
+with inputs as **external** CSVs beside `run.py`, so the model folder holds formulas and
+nothing else. `Projection`'s docstring carries the mapping from the technical notes'
+actuarial symbols to the cells names, and `Data`'s names the `annuallife/TradLife_A` layout
+it follows.
 
 That shape is asserted rather than merely described: `tests/test_model_conventions_kr.py`
 applies it to every model in the registry, and each model additionally has its own test module
@@ -503,13 +535,15 @@ or read it and take the cash flow statement:
 >>> model.Projection[1].result_cf()
 ```
 
-`Projection` takes a `point_id`; `Projection[1]` is each model's worked-example anchor cell,
-and wherever the product admits it that cell is the **기준연령 요건** — 전기납, 월납, 남자 만
-40세 — which 감독규정 제1-2조제2호 makes the single reference cell at which Korean comparison
-disclosure is computed [REG-R9]. `result_cf()` returns a tidy `DataFrame` indexed by `t` with
-one column per cash flow line. Several models publish companion frames beside it where a cash
-flow statement alone hides the mechanic — `result_val()`, `result_pols()`, `result_charges()`,
-`result_prem()`, `result_tax()` — and each `model.md` says which and why.
+`Projection` takes a `point_id`; `Projection[1]` is each `_S` model's worked-example anchor
+cell, whose twin an `_SEC` model's `Projection`, keyed by the row's position, `idx`, holds
+at `Projection[0]`; and wherever the product admits it that cell is the **기준연령 요건** — 전기납,
+월납, 남자 만 40세 — which 감독규정 제1-2조제2호 makes the single reference cell at which Korean
+comparison disclosure is computed [REG-R9]. `result_cf()` returns a tidy `DataFrame` indexed
+by `t` with one column per cash flow line. Several models publish companion frames beside it
+where a cash flow statement alone hides the mechanic — `result_val()`, `result_pols()`,
+`result_charges()`, `result_prem()`, `result_tax()` — and each `model.md` says which and
+why.
 
 Everything the `run.py` scripts print is **pure ASCII**, so the output survives a Windows
 console under any code page: Korean is romanized in Revised Romanization and amounts are
@@ -546,7 +580,7 @@ python -m pytest tests -q
 * - `products/<product>/*.csv`
   - The model's inputs, external to the model folder so they can be edited or swapped in place. Every assumption file carries a `provenance` column whose every cell names an authority. An `_SEC` model reads the same tables and its own `model_point_table_sec.csv`, with any `*_sec.csv` companion, such as term life's pool of lapses open to 부활, each generated from the `_S` model and its inputs and checked against them by the tests. A table of model points and their state carries no `provenance` column; a companion that restates an assumption table of the `_S` model, such as pension savings' 공시이율 paths re-based to each point's month and its 최저보증이율 ladder, carries that table's `provenance` on every row.
 * - `products/<product>/run.py`
-  - Reads the model and prints its cash flow statement. Pure ASCII output. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block, and `--cython` runs the compiled model once the model compiles.
+  - Reads the model and prints its cash flow statement. Pure ASCII output. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block, and `--cython` runs the compiled model.
 * - `products/<product>/sample_sec.py`, `spec_sec.py`
   - mx2cy's two inputs for compiling an `_SEC` model: the sample run that types each cell, and the size of each cell's cache.
 * - `build_sec_cy.py`
