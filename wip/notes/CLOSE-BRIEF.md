@@ -2,7 +2,7 @@
 
 You build M21, the Close of KRLIB-SEC-PLAN.md (§7's last row: "krlib's `index.md` speed table,
 README and MERGE lines; the carried items settled | every gate of §7 on the final tree"), in a
-worktree of your own, on the branch `claude/dreamy-newton-23mpnk` as it stands (`TIP`). Read
+worktree of your own, on the branch `claude/dreamy-newton-23mpnk` as it stands (`11f51bd`, the plan with M12's rework, the last step before you). Read
 KRLIB-SEC-PLAN.md §0, §4, KR8 and §7 whole, and JPLIB-SEC-PLAN.md §7's *Record — M19* (jplib's
 Close, its two parts), whose form this one follows. CLAUDE.md's two rules bind.
 
@@ -10,9 +10,21 @@ Every step before you is done: the ten products' E and C steps, each built, revi
 injected faults and reworked, each record in §6. What is left is what §7 and the records carry
 to the Close.
 
-## 1. The ten C6s (the speed benches, already run)
+## 0. The benches run beside you: no heavy run until the coordinator says so
 
-The coordinator ran each product's bench on the final tree, one at a time on a quiet machine:
+The coordinator is running the ten benches (§1) on the main checkout, one at a time, each
+needing the machine's 1-minute load below 2. Until the coordinator's message that every bench
+has finished, run nothing heavy: no pytest, no build, no `doccheck.py`, no generator's
+`--check`, nothing past a few seconds of CPU. Read, write, edit, commit and run short
+scripts (a JSON reader, a grep) as you need. Work in this order: §2 and §3's edits; §4's
+reading (each carried item read where it is written, and what each needs); §1's C6 commit
+for each product whose bench has finished (its `driver.log` ends "done: three valid
+runs"); and then, once the coordinator says the benches are done, §4's changes that need
+runs, and §5.
+
+## 1. The ten C6s (the speed benches)
+
+The coordinator runs each product's bench on the final tree, one at a time:
 `tools/bench_sec_cy.py krlib/<product> --build <build>` until three runs had every engine's run
 start below a 1-minute load of 2. Each product's runs are in
 `/tmp/claude-0/s/320316467262/scratchpad/<m>/bench/` (`run_<n>.json`, `run_<n>.md`,
@@ -109,12 +121,20 @@ make (§7): leave them to it, and say in the record that the coordinator asks fo
 
 Write §7's *Record — M21* in the form of JPLIB-SEC-PLAN.md's *Record — M19*: what was done,
 item by item, *Measured*, *Faults*, *Carried* (what is left after the Close, if anything), and
-the plan's **Status** line at its top changed to say the plan is closed, every milestone of
-§7 done, with the date. Write it to `/tmp/claude-0/s/320316467262/scratchpad/records/M21.md`
+the text for the plan's **Status** line at its top, saying the plan is closed, every milestone of
+§7 done, with the date, for the coordinator to set. Write it to `/tmp/claude-0/s/320316467262/scratchpad/records/M21.md`
 for the coordinator to insert; do not edit the plan's §6.
 
 Commits: the ten C6 commits, then `index.md`, README and MERGE.md, then one commit for each
-carried item that changes code. Hand back with a short report and anything for the
+carried item that changes code. Messages in the repository's style (`<Name>_KR_SEC docs: ...`,
+`krlib SEC docs: ...`, `README.md: ...`), each ending with exactly:
+
+```
+Co-Authored-By: <the attribution line the session gives>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+```
+
+Do **not** edit `KRLIB-SEC-PLAN.md`: the coordinator lands your record and the Status line. Hand back with a short report and anything for the
 coordinator to decide. Do not push.
 
 ## The shared machine

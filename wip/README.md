@@ -21,10 +21,11 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| (none) | every step of §7 but the Close has landed; the Close's brief is `notes/CLOSE-BRIEF.md` |
+| (none) | every step of §7 has landed, the Close (M21) as `7a5ea50` to `73426b4` with its record in `65902f3`; the Close's review is under way (`notes/prompts/M21-close-review.md`) |
 
 Every C step's review is done (`notes/reviews/M2.md` to `notes/reviews/M20.md`, the even
-numbers), and every C-step rework has landed.
+numbers), and every C-step rework has landed. The ten C6 benches' runs are in no note: they
+were read into each `model-sec.md`'s *Speed* and krlib's `index.md` at the Close.
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.

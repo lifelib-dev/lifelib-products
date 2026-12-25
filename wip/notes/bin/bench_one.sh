@@ -26,11 +26,23 @@ while [ "$valid" -lt 3 ]; do
   until awk '{exit !($1 < 2.0)}' /proc/loadavg && ! pgrep -f "tools/bench_sec_cy.py" > /dev/null; do
     sleep 15
   done
+  # BENCH_DEADLINE (epoch seconds): start no attempt that would not end before it.  An
+  # attempt is taken to last as long as this product's last one, plus a sixth; the
+  # first attempt of a product is given 45 minutes.
+  if [ -n "${BENCH_DEADLINE:-}" ]; then
+    need=$(( ${last_secs:-2700} * 7 / 6 + 60 ))
+    if [ $(( $(date +%s) + need )) -gt "$BENCH_DEADLINE" ]; then
+      echo "$(date +%T) stopping before the deadline: the next attempt needs about $need s"
+      exit 3
+    fi
+  fi
   attempt=$((attempt + 1))
   echo "$(date +%T) attempt $attempt starts at load $(cut -d' ' -f1-3 /proc/loadavg)"
+  t0=$(date +%s)
   (cd $W && python tools/bench_sec_cy.py krlib/$P --build $BUILD \
       --json $D/run_$attempt.json > $D/run_$attempt.md 2> $D/run_$attempt.err)
   rc=$?
+  last_secs=$(( $(date +%s) - t0 ))
   max=$(python -c "import json; d=json.load(open('$D/run_$attempt.json')); print(max(r['load'] for runs in d.values() for r in runs))" 2>/dev/null)
   echo "$(date +%T) attempt $attempt exit $rc, the highest start load $max"
   if [ "$rc" = "0" ] && python -c "import sys; sys.exit(0 if float('$max') < 2.0 else 1)"; then
