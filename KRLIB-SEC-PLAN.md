@@ -16,9 +16,11 @@ Cancer, LTC, VA and Pension and Child's E step, 2026-12-23 (§6.2, *Record — M
 *Record — M20*); M6 and M8, the C steps of CI and Child, 2026-12-24 (§6.3, *Record — M6*;
 §6.7, *Record — M8*); and the Close, M21, 2026-12-25, the ten C6s among it (§7, *Record —
 M21*). The Tests workflow ran on the final tree on 2026-12-25 with no job failing; GitHub
-cancelled four of krlib's macOS legs before a runner took them, which the owner had run
-again, and the `test` job's legs took up to 85 of its 90 minutes, which the owner raised to
-120 (§4, *Decided at the run on the final tree*; §7, *The run on the final tree*). Accepted
+cancelled four of krlib's macOS legs before a runner took them, and of the owner's re-runs
+CI's and Child's passed, LTC's was cancelled again and Immediate's failed a witness resting
+on `pow`'s last bits, which its test now holds where it was measured (`5dfdb64`); and the
+`test` job's legs took up to 85 of its 90 minutes, which the owner raised to 120 (§4,
+*Decided at the run on the final tree*; §7, *The run on the final tree*). Accepted
 2026-12-20, written under the owner's instruction to develop krlib's `_SEC` models by the
 uslib, uklib and jplib precedent; §9's decisions are taken as recommended, each one the
 decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two libraries share it, and each
@@ -1707,7 +1709,7 @@ bound its own.
     re-timed page, fails in every suite; a figure the runs alone can show stays the
     review's to recompute. A library that adds such a table adds the test.
 - **Decided at the run on the final tree** (2026-12-25; §7, *The run on the final tree*),
-  the owner's:
+  the first two the owner's:
   - *The `test` job's limit is 120 minutes* (`0f504ce`). Its legs took up to 84.6 minutes of
     its 90 on that run and 85.5 on the first, krlib's conventions on the ten SEC models,
     which KR7 keeps in the job, adding about 25 minutes a leg. The limit rises, rather than
@@ -1717,6 +1719,15 @@ bound its own.
     modules': every `test_*_kr_sec.py` has run in `sec_kr` since M1.
   - *A leg GitHub cancels in its queue is run again,* once, by its job, one at a time, as
     GitHub runs one re-run in a run at a time; what each did is recorded with the run.
+  - *A witness that rests on the platform's last bits is held where it was measured, and
+    what rests on none everywhere.* Immediate's million-contract test held
+    `check_net_cf_resid` past its unscaled tolerance on some core point, which on
+    `macos-latest` it was not, every check closing: the residual is one ulp of a premium
+    month's inflow or 0, as `pow`'s last bits fall (§7, *The re-runs*). It holds that on
+    x86-64 Linux and x64 Windows, the machines it was measured on, and on every machine that
+    one ulp of some premium month's inflow at a million contracts exceeds the unscaled
+    tolerance; a check's scaling is pinned on every machine by a stubbed residual, as the
+    boundary tests do. This one is the coordinator's, taken on the owner's re-runs.
 
 ---
 
@@ -23494,7 +23505,35 @@ This is K6's risk (§8), which the owner settled the same day: the limit is 120 
 uklib, jplib and krlib, 21, passing on it with the harness check and the selector's doctest.
 The owner also had the four macOS legs cancelled run again, as jplib's were
 (JPLIB-SEC-PLAN.md K6), one at a time, GitHub refusing a second re-run in a run while one
-runs; they were under way at this record.
+runs (*The re-runs*, below).
+
+**The re-runs** (2026-12-25), each a re-run of the job on `a427739`, one at a time, from
+12:57 to 13:53 UTC: CI's core on `macos-latest` passed, a runner taking it after five
+minutes, in 13.0 minutes; Child's passed, in 13.6; LTC's was cancelled again after 15
+minutes in the queue, "The job was not acquired by Runner of type hosted even after multiple
+attempts", with GitHub's notice of capacity constraints on its macOS arm64 runners; and
+Immediate's failed, 294 passed and 1 failed in 128 s. Its
+`test_the_checks_close_on_a_million_contracts[core]` found every check closing at a million
+contracts, and the count checks' residuals past their unscaled tolerances, but
+`check_net_cf_resid` past its own on no core point. That residual subtracts the outgo,
+summed, from `premiums`, and `net_cf` subtracts it amount by amount, the same floats: in a
+month without a premium it is 0, round to nearest being symmetric, and in a premium month
+one ulp of the inflow or 0, as the outgo's last bits fall, each resting on a power the model
+takes with Python's `**`, the platform's C `pow`. Here, glibc's, it is one ulp, 0.015625 on
+point 29's 1e14 inflow, 156 times the unscaled tolerance, on two of the core's points and on
+three more committed points, and on `windows-latest`, the UCRT's, the core passed; on the
+arm64 runner, Apple's, it was 0 on both of the core's. No number is wrong. The test now
+holds that witness on x86-64 Linux and x64 Windows, where it was measured, and on every
+machine that one ulp of some premium month's inflow exceeds the unscaled tolerance
+(`5dfdb64`; §4, *Decided at the run on the final tree*);
+`test_each_residual_floor_sits_inside_its_checks_tolerance` pins `check_net_cf`'s count
+scaling on every machine with a stubbed residual, at 2.5 contracts. Checked here: the test
+by default and on the full grid, 1 and 2 passed; with the arm64 branch forced, 2 passed;
+`check_net_cf` unscaled, caught by both tests, and by the boundary test with the arm64
+branch forced; Immediate's module by default, 309 passed and 205 skipped in 412.8 s, peak
+2,635 MiB; the conventions' static cases on it, 4 passed; and the harness check. The fixed
+test has run on no macOS runner: a re-run takes the run's own commit, and another dispatch
+is the owner's. LTC's module has not run on macOS since its C step.
 
 ---
 
