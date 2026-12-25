@@ -16,16 +16,16 @@ Cancer, LTC, VA and Pension and Child's E step, 2026-12-23 (§6.2, *Record — M
 *Record — M20*); M6 and M8, the C steps of CI and Child, 2026-12-24 (§6.3, *Record — M6*;
 §6.7, *Record — M8*); and the Close, M21, 2026-12-25, the ten C6s among it (§7, *Record —
 M21*). The Tests workflow ran on the final tree on 2026-12-25 with no job failing; GitHub
-cancelled four of krlib's macOS legs before a runner took them, and the `test` job's legs
-took up to 85 of its 90 minutes, K6's risk, which is the owner's to settle (§7, *The run on
-the final tree*). Accepted 2026-12-20, written under the owner's instruction to develop
-krlib's `_SEC` models by the uslib, uklib and jplib precedent; §9's decisions are taken as
-recommended, each one the decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two
-libraries share it, and each §6 note's *Decided* list as its analysis recommended. §1's
-findings and §6's per-product notes come from ten analyses of the S models, made before any
-SEC code. Like the three plans before it, this document is both the specification and the
-record: each milestone records what it actually did, including where the implementation
-departed from the plan.
+cancelled four of krlib's macOS legs before a runner took them, which the owner had run
+again, and the `test` job's legs took up to 85 of its 90 minutes, which the owner raised to
+120 (§4, *Decided at the run on the final tree*; §7, *The run on the final tree*). Accepted
+2026-12-20, written under the owner's instruction to develop krlib's `_SEC` models by the
+uslib, uklib and jplib precedent; §9's decisions are taken as recommended, each one the
+decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two libraries share it, and each
+§6 note's *Decided* list as its analysis recommended. §1's findings and §6's per-product
+notes come from ten analyses of the S models, made before any SEC code. Like the three plans
+before it, this document is both the specification and the record: each milestone records
+what it actually did, including where the implementation departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0, pandas 3.0.5,
 numpy 2.5.3 and modelx-cython 0.1.0 with gcc 13.3 on Python 3.13, or is quoted from one of
@@ -1706,6 +1706,17 @@ bound its own.
     conventions, so that a row swapped with another, or left at earlier runs beside a
     re-timed page, fails in every suite; a figure the runs alone can show stays the
     review's to recompute. A library that adds such a table adds the test.
+- **Decided at the run on the final tree** (2026-12-25; §7, *The run on the final tree*),
+  the owner's:
+  - *The `test` job's limit is 120 minutes* (`0f504ce`). Its legs took up to 84.6 minutes of
+    its 90 on that run and 85.5 on the first, krlib's conventions on the ten SEC models,
+    which KR7 keeps in the job, adding about 25 minutes a leg. The limit rises, rather than
+    those cases leaving the job, so that every test still runs on every leg, Python 3.11 and
+    its sum's order included; the workflow's comment gives the measurements. K6's order, a
+    sweep behind an opt-in marker before a limit is raised, holds where the sweeps are the
+    modules': every `test_*_kr_sec.py` has run in `sec_kr` since M1.
+  - *A leg GitHub cancels in its queue is run again,* once, by its job, one at a time, as
+    GitHub runs one re-run in a run at a time; what each did is recorded with the run.
 
 ---
 
@@ -23478,9 +23489,12 @@ skipped 11 in 1,507 s, peak 6,657 MiB, load 0.66 to 1.00, four tests taking 1,35
 the twins (T1), 472 s; the runner's block sums, 307 s; every SEC frame's start at the
 valuation date, 297 s; and the start-of-period count, 274 s; each runs on every SEC model.
 By model, Cancer's cases took 296 s, Child's 282, CI's 225 and LTC's 224, and Medical's 4.
-This is K6's risk (§8): the limit stands, and whether to raise it or to move those cases out
-of the `test` job is the owner's to settle. The four macOS legs cancelled are the owner's to
-run again, as jplib's were (JPLIB-SEC-PLAN.md K6).
+This is K6's risk (§8), which the owner settled the same day: the limit is 120 minutes
+(`0f504ce`; §4, *Decided at the run on the final tree*), the workflow's tests of uslib,
+uklib, jplib and krlib, 21, passing on it with the harness check and the selector's doctest.
+The owner also had the four macOS legs cancelled run again, as jplib's were
+(JPLIB-SEC-PLAN.md K6), one at a time, GitHub refusing a second re-run in a run while one
+runs; they were under way at this record.
 
 ---
 
