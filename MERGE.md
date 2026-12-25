@@ -138,10 +138,11 @@ Those trees also carry the autodoc pages — `<Model>/<Model>.rst` and one
 `<Model>/<Space>.rst` per Space, following `annuallife/TradLife_A.rst` — which deliberately
 do **not** live in the libraries: they are Sphinx plumbing, and a `lifelib.create()` copy is
 better without them. Each model has a folder of its own, in every library, because a
-uslib, uklib or jplib product can hold two models whose Spaces share their names: its
-`<Name>_US_S` and the `<Name>_US_SEC` beside it (USLIB-SEC-PLAN.md D9), its `<Name>_UK_S`
-and the `<Name>_UK_SEC` beside it (UKLIB-SEC-PLAN.md U1), or its `<Name>_JP_S` and the
-`<Name>_JP_SEC` beside it (JPLIB-SEC-PLAN.md J1). A model page's URL is therefore
+uslib, uklib, jplib or krlib product can hold two models whose Spaces share their names:
+its `<Name>_US_S` and the `<Name>_US_SEC` beside it (USLIB-SEC-PLAN.md D9), its
+`<Name>_UK_S` and the `<Name>_UK_SEC` beside it (UKLIB-SEC-PLAN.md U1), its `<Name>_JP_S`
+and the `<Name>_JP_SEC` beside it (JPLIB-SEC-PLAN.md J1), or its `<Name>_KR_S` and the
+`<Name>_KR_SEC` beside it (KRLIB-SEC-PLAN.md KR1). A model page's URL is therefore
 `libraries/<lib>/products/<slug>/<Model>/<Model>.html`.
 
 `_research/` is excluded by simply having no pages, so there is no `exclude_patterns` entry
