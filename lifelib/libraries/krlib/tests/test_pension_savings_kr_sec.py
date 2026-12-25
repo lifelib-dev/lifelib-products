@@ -7565,6 +7565,54 @@ READ_LAST = [(-1, "negative"), (-1.0, "negative"),
              *[(value, "not finite") for value in (math.nan, math.inf, -math.inf)],
              *[(value, "not whole") for value in (2.5, -0.5)]]
 
+# Data.decl_path_last's three refusals of read_last_mth, by kind, each message as it prints
+# the value; the modelx test refuses each value of READ_LAST by its whole message.
+READ_LAST_REFUSALS = {
+    "negative": "read_last_mth must be 0 months or more, not {:.0f}",
+    "not finite": "read_last_mth must be a finite number of months, not {}",
+    "not whole": "read_last_mth must be a whole number of months, not {}"}
+
+# READ_LAST's shape, held where it is defined (the Close's review, finding 3): each kind of
+# decl_path_last's three refusals; the negative one as an int and as a float, the bound
+# written as a float, as HORIZONS and HOLIDAY_BOUNDS write theirs, so that both forms are
+# refused compiled; NaN and both infinities; and a fraction above 0 and one between -1 and
+# 0, each held compiled as UNHELD records it as set.  A fraction below -1 is no case here:
+# modelx refuses -1.5 as not whole and the compiled model, truncating it to -1, as below 0,
+# and UNHELD records each value as set, not what the model then does with it.
+assert {kind for _, kind in READ_LAST} == set(READ_LAST_REFUSALS), READ_LAST
+assert {type(value) for value, kind in READ_LAST if kind == "negative"} == {int, float}
+assert all(value < 0 and value % 1 == 0 for value, kind in READ_LAST if kind == "negative")
+assert sorted(repr(value) for value, kind in READ_LAST
+              if kind == "not finite") == ["-inf", "inf", "nan"], READ_LAST
+assert any(value > 0 for value, kind in READ_LAST if kind == "not whole"), READ_LAST
+assert any(-1 < value < 0 for value, kind in READ_LAST if kind == "not whole"), READ_LAST
+assert all(math.isfinite(value) and value % 1 for value, kind in READ_LAST
+           if kind == "not whole"), READ_LAST
+
+
+def test_read_last_takes_each_refusal_of_decl_path_last():
+    """:data:`READ_LAST`'s kinds are ``Data.decl_path_last``'s three refusals, read from
+    the model's code (the Close's review, finding 3).
+
+    ``decl_path_last`` refuses a ``read_last_mth`` that is not finite, not whole or below 0,
+    in three ``if`` statements that raise.  The fixed text of each message is
+    :data:`READ_LAST_REFUSALS`' for its kind, before the value it prints, and there are no
+    others; so a refusal added, dropped or reworded in the model leaves a kind of
+    :data:`READ_LAST` without its refusal here, before the modelx test sets a value.
+    """
+    source = (model_path(SEC) / "Data" / "__init__.py").read_text(encoding="utf-8")
+    function = next(node for node in ast.parse(source).body
+                    if isinstance(node, ast.FunctionDef) and node.name == "decl_path_last")
+    texts = []
+    for node in ast.walk(function):
+        if isinstance(node, ast.Raise):
+            message = node.exc.args[0]
+            assert isinstance(message, ast.JoinedStr), ast.unparse(node)
+            texts.append("".join(part.value for part in message.values
+                                 if isinstance(part, ast.Constant)))
+    assert sorted(texts) == sorted(template.split("{")[0]
+                                   for template in READ_LAST_REFUSALS.values()), texts
+
 
 # A frame that reads a path past read_last_mth, where the path moves: read_last_mth set at
 # 59 on the committed model, below the hybrid path's move at month 60 of the anchor's
@@ -7601,13 +7649,10 @@ def test_a_frame_reading_a_path_past_read_last_mth_is_refused(tmp_path):
         assert frame_mismatches(shipped, _point(model, T1).result_cf(), rtol=0,
                                 atol=0) == []
         del p
-        refusals = {"negative": "read_last_mth must be 0 months or more, not {:.0f}",
-                    "not finite": "read_last_mth must be a finite number of months, not {}",
-                    "not whole": "read_last_mth must be a whole number of months, not {}"}
         for value, kind in READ_LAST:
             model.Data.read_last_mth = value
             _refused_exactly(model.Data.decl_path_last,
-                             refusals[kind].format(float(value)))
+                             READ_LAST_REFUSALS[kind].format(float(value)))
     finally:
         _release_all(model)
         model.close()
