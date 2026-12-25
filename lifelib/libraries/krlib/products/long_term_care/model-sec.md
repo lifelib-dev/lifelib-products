@@ -734,7 +734,7 @@ On `net_cf` the compiled model runs 17.9 times its export (14.3 to 18.3 over the
 on `result_cf`, where building the DataFrame takes about a quarter of its time, 14.3 times
 (10.4 to 16.9); it runs 683 times modelx on `net_cf` (492 to 730) and 536 on `result_cf`
 (341 to 577). jplib's `LTC_JP_SEC`, timed the same way on its own points, ran 18.7 and 12.6
-times its export, and `Term_KR_SEC` 13.0 and 6.1. The release keeps a block flat: the
+times its export, and `Term_KR_SEC` 13.5 and 6.3. The release keeps a block flat: the
 compiled model's peak grew by less than 0.1 MB over its 6,020 points in every run, where
 modelx's grew by 216.8 to 219.4 MB over its 140. Reading the nine files and building every
 `Data` vector and array for those points took 0.42 to 0.53 s, and asking every point for its

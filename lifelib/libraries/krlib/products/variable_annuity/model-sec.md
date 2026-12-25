@@ -818,7 +818,7 @@ On `net_cf` the compiled model runs 11.6 times its export (11.5 to 12.2 over the
 on `result_cf`, where building the DataFrame takes about half of its time, 6.1 times (6.0 to
 6.5); it runs 457 times modelx on `net_cf` (418 to 470) and 236 on `result_cf` (236 to 240).
 uslib's `VA_US_SEC`, timed the same way on its own points, ran 13.0 and 8.4 times its
-export, and `Term_KR_SEC` 13.0 and 6.1. The release keeps a block flat: the compiled model's
+export, and `Term_KR_SEC` 13.5 and 6.3. The release keeps a block flat: the compiled model's
 peak grew by less than 0.1 MB over its 6,021 points in every run, where modelx's grew by
 67.7 to 68.1 MB over its 135. Reading the eight files and building every `Data` vector and
 array for those points took 0.81 to 0.86 s, and asking every point for its frame, the

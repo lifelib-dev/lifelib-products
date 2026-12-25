@@ -178,21 +178,21 @@ every engine's run start below a 1-minute load of 2. The figures below are `net_
 summed over each point's frame, the projection alone, in milliseconds a point, each the
 median of those three runs, and the ratios are each page's own, the median of its three
 runs' ratios. All ten were timed one after another on 2026-12-24 and 2026-12-25, on a 4-CPU
-Linux machine whose CPU reported 2.10 GHz, `Term_KR_SEC` beside other work and the nine
-others with no other heavy run beside them, as each `model-sec.md` records, so the figures
-compare engines within a row better than products across rows. The export is the model as
-plain Python, `modelx`'s export, before compiling; `modelx` is the `_SEC` model itself.
-Compiled, a point of children's insurance costs the most, over frames that average 940
-months, the longest in krlib, each month carrying the paying count and the count a waiver
-has stopped paying, and the four 최초 1회한 ledgers. In modelx a point of critical illness costs
-the most, over frames that average about 660 months, each month carrying the pre-CI count,
-its waived share and every post-CI cohort carried in or formed since. As the export, cancer,
-children's insurance and critical illness cost about the same.
+Linux machine whose CPU reported 2.10 GHz, with no other heavy run beside them, as each
+`model-sec.md` records, so the figures compare engines within a row better than products
+across rows. The export is the model as plain Python, `modelx`'s export, before compiling;
+`modelx` is the `_SEC` model itself. Compiled, a point of children's insurance costs the
+most, over frames that average 940 months, the longest in krlib, each month carrying the
+paying count and the count a waiver has stopped paying, and the four 최초 1회한 ledgers. In
+modelx a point of critical illness costs the most, over frames that average about 660
+months, each month carrying the pre-CI count, its waived share and every post-CI cohort
+carried in or formed since. As the export, cancer, children's insurance and critical illness
+cost about the same.
 
 | Product | Model | Compiled | Export | modelx | Compiled vs export | Compiled vs modelx |
 |---|---|---|---|---|---|---|
 | whole life (종신보험) | [`WholeLife_KR_SEC`](products/whole_life/model-sec.md) | 0.712 ms | 9.43 ms | 335 ms | 13.9× | 469× |
-| term life (정기보험) | [`Term_KR_SEC`](products/term_life/model-sec.md) | 0.307 ms | 4.22 ms | 104 ms | 13.0× | 328× |
+| term life (정기보험) | [`Term_KR_SEC`](products/term_life/model-sec.md) | 0.326 ms | 4.42 ms | 114 ms | 13.5× | 321× |
 | critical illness (CI보험) | [`CI_KR_SEC`](products/ci_insurance/model-sec.md) | 2.70 ms | 54.0 ms | 1,820 ms | 20.7× | 618× |
 | indemnity medical (실손의료보험) | [`Medical_KR_SEC`](products/indemnity_medical/model-sec.md) | 0.114 ms | 1.01 ms | 26.3 ms | 10.6× | 261× |
 | cancer (암보험) | [`Cancer_KR_SEC`](products/cancer/model-sec.md) | 2.67 ms | 56.7 ms | 1,770 ms | 21.6× | 642× |

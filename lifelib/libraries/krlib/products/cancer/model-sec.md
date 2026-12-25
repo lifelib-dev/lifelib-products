@@ -691,7 +691,7 @@ on `result_cf`, where building the DataFrame takes about a quarter of its time, 
 (15.0 to 19.0); it runs 642 times modelx on `net_cf` (588 to 675) and 518 on `result_cf`
 (512 to 539). jplib's `Cancer_JP_SEC`, timed the same way on its own points, ran 12.1 times
 its export on `net_cf` (11.9 to 13.5) and 7.9 on `result_cf` (7.3 to 8.3), and `Term_KR_SEC`
-13.0 and 6.1. The release keeps a block flat: the compiled model's peak grew by less than
+13.5 and 6.3. The release keeps a block flat: the compiled model's peak grew by less than
 0.1 MB over its 6,000 points in every run, where modelx's grew by 254.1 to 255.3 MB over its
 120. Reading the nine files and building every `Data` vector and array for those points took
 0.22 s, and asking every point for its frame, the runner's first pass, 1.02 to 1.11 s. Every
