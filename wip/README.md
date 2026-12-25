@@ -21,7 +21,7 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| (none) | every step of §7 has landed, the Close (M21) as `7a5ea50` to `73426b4` with its record in `65902f3`; the Close's review is under way (`notes/prompts/M21-close-review.md`) |
+| (none) | every step of §7 has landed and the plan is closed: the Close (M21) as `7a5ea50` to `73426b4`, its review's rework as `e2ac425` to `db5e26d`, and its record, review and rework in `65902f3` and `a427739` (`notes/reviews/M21.md`, `notes/records/M21-rework.md`). Nothing is in progress: this branch holds no work that is not on `claude/dreamy-newton-23mpnk` |
 
 Every C step's review is done (`notes/reviews/M2.md` to `notes/reviews/M20.md`, the even
 numbers), and every C-step rework has landed. The ten C6 benches' runs are in no note: they
