@@ -458,6 +458,73 @@ def test_the_runner_and_its_page_build_with_the_library_s_own_tool(sec_name):
         f"{sec_name}'s model-sec.md names tools/build_sec_cy.py, which lifelib has not")
 
 
+INDEX = LIB / "index.md"
+_INDEX_MODEL = re.compile(r"\[`(\w+)`\]\((products/\w+/model-sec\.md)\)")
+
+
+def _index_speed_rows():
+    """krlib's ``index.md`` *Compiled speed* table, by model: the page its row links, and
+    its five figures as the row writes them, ``net_cf`` a point compiled, as the export and
+    in modelx, and the two ratios."""
+    text = INDEX.read_text(encoding="utf-8")
+    table = text[text.index("**Compiled speed.**"):].split("\n\n")[1]
+    lines = table.splitlines()
+    assert lines[0].startswith("| Product | Model |"), lines[0]
+    assert lines[1].startswith("|---"), lines[1]
+    rows = {}
+    for line in lines[2:]:
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        assert len(cells) == 7, line
+        linked = _INDEX_MODEL.fullmatch(cells[1])
+        assert linked, line
+        assert linked.group(1) not in rows, line
+        rows[linked.group(1)] = (linked.group(2), tuple(cells[2:]))
+    return rows
+
+
+def _page_speed_figures(sec_name):
+    """The five figures of ``sec_name``'s page as its *Speed* gives them, in the index's
+    form: its table's ``net_cf`` medians, compiled, as the export and in modelx, and its
+    ratio sentence's two ``net_cf`` ratios, against the export and against modelx."""
+    page = (model_path(sec_name).parent / "model-sec.md").read_text(encoding="utf-8")
+    speed = page[page.index("\n### Speed\n"):page.index("\n## Tests\n")]
+    medians = {}
+    for line in speed.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if line.startswith("| ") and cells[0] in ("compiled", "export", "modelx"):
+            assert cells[0] not in medians, line
+            medians[cells[0]] = cells[2].split(" (")[0]
+    flat = " ".join(speed.split())
+    export = re.findall(r"On `net_cf` the compiled model runs ([\d.,]+) times its export",
+                        flat)
+    modelx = re.findall(r"it runs ([\d.,]+) times modelx on `net_cf`", flat)
+    assert len(export) == len(modelx) == 1, (sec_name, export, modelx)
+    return (medians["compiled"], medians["export"], medians["modelx"], f"{export[0]}×",
+            f"{modelx[0]}×")
+
+
+@pytest.mark.parametrize("sec_name", EC_MODELS)
+def test_the_index_s_compiled_speed_is_each_page_s(sec_name):
+    """krlib's ``index.md`` *Compiled speed* row for ``sec_name`` is its page's figures:
+    the page it links is the model's ``model-sec.md``, and its five figures are the page's
+    *Speed* table's ``net_cf`` medians, compiled, as the export and in modelx, and its ratio
+    sentence's two ``net_cf`` ratios, as the page writes each (the Close's review, finding
+    4).
+
+    The figures come from bench runs outside the repository, so nothing here can hold them
+    to the runs; but the index and the pages it summarizes must agree, a row swapped with
+    another or left at earlier runs beside a re-timed page failing here.  The table has one
+    row for each model that compiles, and no other.  Read statically, so it runs in every
+    suite, with or without a compiler.
+    """
+    rows = _index_speed_rows()
+    assert sorted(rows) == EC_MODELS, sorted(rows)
+    linked, figures = rows[sec_name]
+    assert LIB / linked == model_path(sec_name).parent / "model-sec.md", (sec_name, linked)
+    assert figures == _page_speed_figures(sec_name), (
+        sec_name, figures, _page_speed_figures(sec_name))
+
+
 @compiles
 def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
     """C3: the compiled model's declarations, and its generated C, are C.
