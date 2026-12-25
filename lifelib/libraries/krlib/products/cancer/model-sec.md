@@ -1,16 +1,17 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-21. `Cancer_KR_SEC` is [`Cancer_KR_S`](model.md) taught to project
-from a valuation date. Besides policies issued at that date, it takes policies already in
-force there, in any month from issue to the 100세 계약해당일 (*baeksse gyeyak haedangil*, the
-contract anniversary at 100), and policies to be written in the ten years after it, as
-lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
-[`product-spec.md`](product-spec.md) specifies and [`technical-notes.md`](technical-notes.md)
-models; this page says what running in force changes, and how the model compiles. The
-suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`, and `C` for
-the compiled form, as in `basiclife/BasicTerm_SC`: the same formulas compile under
-modelx-cython, from `sample_sec.py` and `spec_sec.py` beside the model (KRLIB-SEC-PLAN.md
-KR2).
+**Status:** Draft, 2026-12-21; the C step done 2026-12-23, its C6 2026-12-25 (*The compiled
+model*, *Speed*). `Cancer_KR_SEC` is [`Cancer_KR_S`](model.md) taught to project from a
+valuation date. Besides policies issued at that date, it takes policies already in force
+there, in any month from issue to the 100세 계약해당일 (*baeksse gyeyak haedangil*, the contract
+anniversary at 100), and policies to be written in the ten years after it, as lifelib's
+`basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
+[`product-spec.md`](product-spec.md) specifies and
+[`technical-notes.md`](technical-notes.md) models; this page says what running in force
+changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
+force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
+the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py` beside
+the model (KRLIB-SEC-PLAN.md KR2).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `Cancer_KR_S` on another time axis, and it reads `Cancer_KR_S`'s assumption tables in
@@ -666,6 +667,43 @@ answers 0.0. An `idx` past the last row is refused in both, with an `IndexError`
 first read of a vector, and `Projection[-1]` reads every vector at its last element in
 both, so it is the table's last point, under that point's own `point_id()`; the compiled
 refusal test holds both against modelx.
+
+### Speed
+
+`python tools/bench_sec_cy.py krlib/cancer` builds the model into a temporary directory and
+times one block run on three engines: modelx, the export and the compiled model. Each engine
+runs the committed table repeated, in a process of its own, as `run_sec.py --block` runs a
+block, each point projected and then released. `net_cf` is `net_cf(t)` summed over the
+frame, the projection alone, as `basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`;
+`result_cf` is the report `run_sec.py` prints, which builds a DataFrame for each point. Each
+run of the tool takes the fastest of three runs of each engine and loop. The tool was run on
+one build of the model, `--build`, until three of its runs had every engine's run start at a
+1-minute load below 2, by the load the tool records as each starts, and each time below is
+the median of those three, with the range of the three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,000 | 2.67 ms (2.62–3.60) | 3.52 ms (3.51–4.16) | 112–113 MB |
+| export | 600 | 56.7 ms (51.5–80.7) | 57.7 ms (52.9–79.2) | 112–113 MB |
+| modelx | 120 | 1,770 ms (1,710–2,110) | 1,900 ms (1,820–2,130) | 367–368 MB |
+
+On `net_cf` the compiled model runs 21.6 times its export (19.3 to 22.4 over the three), and
+on `result_cf`, where building the DataFrame takes about a quarter of its time, 16.4 times
+(15.0 to 19.0); it runs 642 times modelx on `net_cf` (588 to 675) and 518 on `result_cf`
+(512 to 539). jplib's `Cancer_JP_SEC`, timed the same way on its own points, ran 12.1 times
+its export on `net_cf` (11.9 to 13.5) and 7.9 on `result_cf` (7.3 to 8.3), and `Term_KR_SEC`
+13.0 and 6.1. The release keeps a block flat: the compiled model's peak grew by less than
+0.1 MB over its 6,000 points in every run, where modelx's grew by 254.1 to 255.3 MB over its
+120. Reading the nine files and building every `Data` vector and array for those points took
+0.22 s, and asking every point for its frame, the runner's first pass, 1.02 to 1.11 s. Every
+engine, loop and run summed `net_cf` over a copy of the table to the same -247,340,850.2, to
+1e-9 relative.
+
+Measured on 2026-12-24 and 2026-12-25 on a shared machine, no other heavy run beside it: 4
+CPUs (an Intel Xeon at 2.10 GHz), each engine's run starting at a 1-minute load between 0.92
+and 1.19, no run of the tool set aside; Linux, Python 3.13.18 and gcc 13.3.0, with modelx
+0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5, on one build of the
+model, `--build`.
 
 ## Tests
 
