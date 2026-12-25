@@ -1,17 +1,16 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-20; the C step done 2026-12-23, its C6 2026-12-25 (*The compiled
-model*, *Speed*). `VA_KR_SEC` is [`VA_KR_S`](model.md) taught to project from a valuation
-date. Besides contracts issued at that date, it takes contracts already in force there, in
-any month of their 연금개시 전 보험기간 (*yeongeum gaesi jeon boheom gigan*, the deferral) or of
-their payout after the 연금개시 (*yeongeum gaesi*, annuitisation), and contracts to be issued in
-the ten years after it, as lifelib's `basiclife/BasicTerm_SE` extends
-`basiclife/BasicTerm_S`. The product is the one [`product-spec.md`](product-spec.md)
-specifies and [`technical-notes.md`](technical-notes.md) models, the 변액연금보험 (*byeonaek
-yeongeum boheom*, variable annuity) written on a 특별계정 (*teukbyeol gyejeong*, separate
-account) with its two guarantees; this page says what running in force changes, and how the
-model compiles. The suffix adds lifelib's letters to `S`: `E` for in force, as in
-`BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`: the same
+**Status:** Draft, 2026-12-20. `VA_KR_SEC` is [`VA_KR_S`](model.md) taught to project from
+a valuation date. Besides contracts issued at that date, it takes contracts already in
+force there, in any month of their 연금개시 전 보험기간 (*yeongeum gaesi jeon boheom gigan*,
+the deferral) or of their payout after the 연금개시 (*yeongeum gaesi*, annuitisation), and
+contracts to be issued in the ten years after it, as lifelib's `basiclife/BasicTerm_SE`
+extends `basiclife/BasicTerm_S`. The product is the one [`product-spec.md`](product-spec.md)
+specifies and [`technical-notes.md`](technical-notes.md) models, the 변액연금보험
+(*byeonaek yeongeum boheom*, variable annuity) written on a 특별계정 (*teukbyeol gyejeong*,
+separate account) with its two guarantees; this page says what running in force changes,
+and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in force, as
+in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`: the same
 formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py` beside the
 model (KRLIB-SEC-PLAN.md KR2).
 

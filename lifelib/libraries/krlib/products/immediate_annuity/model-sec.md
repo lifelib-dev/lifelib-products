@@ -1,16 +1,15 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-20; the C step done 2026-12-21, its C6 2026-12-25 (*The compiled
-model*, *Speed*). `Immediate_KR_SEC` is [`Immediate_KR_S`](model.md) taught to project from
-a valuation date. Besides contracts bought at that date, it takes contracts already in
-payment there, in any month of their payout, and contracts to be bought in the ten years
-after it, as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product
-is the one [`product-spec.md`](product-spec.md) specifies and
-[`technical-notes.md`](technical-notes.md) models, the 즉시연금보험 (*jeuksi yeongeum boheom*,
-single-premium immediate annuity) in its three payout shapes; this page says what running in
-force changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for
-in force, as in `BasicTerm_SE`, and `C` for the compiled form, as in
-`basiclife/BasicTerm_SC`: the same formulas compile under modelx-cython, from
+**Status:** Draft, 2026-12-20. `Immediate_KR_SEC` is [`Immediate_KR_S`](model.md) taught
+to project from a valuation date. Besides contracts bought at that date, it takes
+contracts already in payment there, in any month of their payout, and contracts to be
+bought in the ten years after it, as lifelib's `basiclife/BasicTerm_SE` extends
+`basiclife/BasicTerm_S`. The product is the one [`product-spec.md`](product-spec.md)
+specifies and [`technical-notes.md`](technical-notes.md) models, the 즉시연금보험
+(*jeuksi yeongeum boheom*, single-premium immediate annuity) in its three payout shapes;
+this page says what running in force changes, and how the model compiles. The suffix adds
+lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`, and `C` for the compiled
+form, as in `basiclife/BasicTerm_SC`: the same formulas compile under modelx-cython, from
 `sample_sec.py` and `spec_sec.py` beside the model (KRLIB-SEC-PLAN.md KR2).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is

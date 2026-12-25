@@ -1,11 +1,10 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-24; the C step done 2026-12-24, its C6 2026-12-24 (*The compiled
-model*, *Speed*). `CI_KR_SEC` is [`CI_KR_S`](model.md) taught to project from a valuation
-date. Besides policies issued at that date, it takes policies already in force there, in any
-month of their life, pre-CI or with post-CI policies of their own, and policies to be
-written in the ten years after it, as lifelib's `basiclife/BasicTerm_SE` extends
-`basiclife/BasicTerm_S`. The product is the one [`product-spec.md`](product-spec.md)
+**Status:** Draft, 2026-12-24. `CI_KR_SEC` is [`CI_KR_S`](model.md) taught to project from
+a valuation date. Besides policies issued at that date, it takes policies already in force
+there, in any month of their life, pre-CI or with post-CI policies of their own, and
+policies to be written in the ten years after it, as lifelib's `basiclife/BasicTerm_SE`
+extends `basiclife/BasicTerm_S`. The product is the one [`product-spec.md`](product-spec.md)
 specifies and [`technical-notes.md`](technical-notes.md) models; this page says what running
 in force changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E`
 for in force, as in `BasicTerm_SE`, and `C` for the compiled form, as in

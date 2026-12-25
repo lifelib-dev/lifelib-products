@@ -1,22 +1,21 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-21; the C step done 2026-12-23, its C6 2026-12-25 (*The compiled
-model*, *Speed*). `Pension_KR_SEC` is [`Pension_KR_S`](model.md) taught to project from a
-valuation date. Besides contracts issued at that date, it takes contracts already in force
-there, in any month of their deferral or of their payout after the 연금개시일 (*yeongeum
-gaesiil*, annuity commencement date), and contracts to be issued in the ten years after it,
-as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the
-one [`product-spec.md`](product-spec.md) specifies and
-[`technical-notes.md`](technical-notes.md) models, the 연금저축보험 (*yeongeum jeochuk boheom*,
-tax-qualified pension savings insurance): a 계약자적립액 (*gyeyakja jeongnibaek*, account value)
-credited at the 공시이율 (*gongsi iyul*, declared rate) over a stepped 최저보증이율 (*choejeo bojeung
-iyul*, guaranteed floor), struck at the 연금개시일 into a 종신연금형 (*jongsin yeongeum-hyeong*, life
-annuity with a guarantee) or a 확정기간연금형 (*hwakjeong gigan yeongeum-hyeong*, annuity-certain).
-This page says what running in force changes. The suffix adds lifelib's letters to `S`: `E`
-for in force, as in `BasicTerm_SE`, and `C` for the compiled form, as in
-`basiclife/BasicTerm_SC`, which the model took at its C step (KRLIB-SEC-PLAN.md KR2, M20):
-it compiles under modelx-cython, and modelx runs the same formulas (*The compiled model*,
-below).
+**Status:** Draft, 2026-12-21. `Pension_KR_SEC` is [`Pension_KR_S`](model.md) taught to
+project from a valuation date. Besides contracts issued at that date, it takes contracts
+already in force there, in any month of their deferral or of their payout after the
+연금개시일 (*yeongeum gaesiil*, annuity commencement date), and contracts to be issued in the
+ten years after it, as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`.
+The product is the one [`product-spec.md`](product-spec.md) specifies and
+[`technical-notes.md`](technical-notes.md) models, the 연금저축보험 (*yeongeum jeochuk
+boheom*, tax-qualified pension savings insurance): a 계약자적립액 (*gyeyakja jeongnibaek*,
+account value) credited at the 공시이율 (*gongsi iyul*, declared rate) over a stepped
+최저보증이율 (*choejeo bojeung iyul*, guaranteed floor), struck at the 연금개시일 into a
+종신연금형 (*jongsin yeongeum-hyeong*, life annuity with a guarantee) or a 확정기간연금형
+(*hwakjeong gigan yeongeum-hyeong*, annuity-certain). This page says what running in force
+changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
+and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model took at its
+C step (KRLIB-SEC-PLAN.md KR2, M20): it compiles under modelx-cython, and modelx runs the
+same formulas (*The compiled model*, below).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `Pension_KR_S` on another time axis, and it reads `Pension_KR_S`'s assumption tables in

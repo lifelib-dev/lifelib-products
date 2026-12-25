@@ -1,17 +1,16 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-21; the C step done 2026-12-23, its C6 2026-12-25 (*The compiled
-model*, *Speed*). `Cancer_KR_SEC` is [`Cancer_KR_S`](model.md) taught to project from a
-valuation date. Besides policies issued at that date, it takes policies already in force
-there, in any month from issue to the 100세 계약해당일 (*baeksse gyeyak haedangil*, the contract
-anniversary at 100), and policies to be written in the ten years after it, as lifelib's
-`basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
-[`product-spec.md`](product-spec.md) specifies and
-[`technical-notes.md`](technical-notes.md) models; this page says what running in force
-changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
-force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
-the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py` beside
-the model (KRLIB-SEC-PLAN.md KR2).
+**Status:** Draft, 2026-12-21. `Cancer_KR_SEC` is [`Cancer_KR_S`](model.md) taught to project
+from a valuation date. Besides policies issued at that date, it takes policies already in
+force there, in any month from issue to the 100세 계약해당일 (*baeksse gyeyak haedangil*, the
+contract anniversary at 100), and policies to be written in the ten years after it, as
+lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
+[`product-spec.md`](product-spec.md) specifies and [`technical-notes.md`](technical-notes.md)
+models; this page says what running in force changes, and how the model compiles. The
+suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`, and `C` for
+the compiled form, as in `basiclife/BasicTerm_SC`: the same formulas compile under
+modelx-cython, from `sample_sec.py` and `spec_sec.py` beside the model (KRLIB-SEC-PLAN.md
+KR2).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `Cancer_KR_S` on another time axis, and it reads `Cancer_KR_S`'s assumption tables in
