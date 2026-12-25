@@ -1,17 +1,18 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-22. `Child_KR_SEC` is [`Child_KR_S`](model.md) taught to project
-from a valuation date. Besides policies issued at that date, it takes policies already in
-force there, in any month from the 계약일 (*gyeyagil*, the contract date) to the terminal
-계약해당일 (*gyeyak haedangil*, the contract anniversary the contract ends on), before the
-child is born among them, and policies to be written in the ten years after it, as
-lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
-[`product-spec.md`](product-spec.md) specifies and [`technical-notes.md`](technical-notes.md)
-models; this page says what running in force changes, and how the model compiles. The
-suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`, and `C` for
-the compiled form, as in `basiclife/BasicTerm_SC`: the same formulas compile under
-modelx-cython, from `sample_sec.py` and `spec_sec.py` beside the model (KRLIB-SEC-PLAN.md
-KR2, M8).
+**Status:** Draft, 2026-12-22; the C step done 2026-12-24, its C6 2026-12-24 (*The compiled
+model*, *Speed*). `Child_KR_SEC` is [`Child_KR_S`](model.md) taught to project from a
+valuation date. Besides policies issued at that date, it takes policies already in force
+there, in any month from the 계약일 (*gyeyagil*, the contract date) to the terminal 계약해당일
+(*gyeyak haedangil*, the contract anniversary the contract ends on), before the child is
+born among them, and policies to be written in the ten years after it, as lifelib's
+`basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
+[`product-spec.md`](product-spec.md) specifies and
+[`technical-notes.md`](technical-notes.md) models; this page says what running in force
+changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
+force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
+the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py` beside
+the model (KRLIB-SEC-PLAN.md KR2, M8).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `Child_KR_S` on another time axis, and it reads `Child_KR_S`'s assumption tables in place,
@@ -712,6 +713,47 @@ row is refused in both, with an `IndexError` at the first read of a vector, and
 `Projection[-1]` reads every vector at its last element in both, so it is the table's last
 point, under that point's own `point_id()`; the compiled refusal test holds both against
 modelx.
+
+### Speed
+
+`python tools/bench_sec_cy.py krlib/child` builds the model into a temporary directory and
+times one block run on three engines: modelx, the export and the compiled model. Each engine
+runs the committed table repeated, in a process of its own, as `run_sec.py --block` runs a
+block, each point projected and then released. A Child point runs up to 1,441 months, the
+longest frames in krlib; the blocks were the tool's own sizes, 200 copies of the thirty
+committed points compiled, 20 exported and 4 in modelx. `net_cf` is `net_cf(t)` summed over
+the frame, the projection alone, as `basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`;
+`result_cf` is the report `run_sec.py` prints, which builds a DataFrame for each point. Each
+run of the tool takes the fastest of three runs of each engine and loop. The tool was run on
+one build of the model, `--build`, until three of its runs had every engine's run start at a
+1-minute load below 2, by the load the tool records as each starts, and each time below is
+the median of those three, with the range of the three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,000 | 5.15 ms (4.18–5.37) | 6.27 ms (5.55–6.85) | 99 MB |
+| export | 600 | 54.9 ms (54.3–59.4) | 52.4 ms (50.4–53.5) | 91 MB |
+| modelx | 120 | 1,670 ms (1,550–1,900) | 1,940 ms (1,700–1,990) | 304–307 MB |
+
+On `net_cf` the compiled model runs 11.1 times its export (10.5 to 13.2 over the three), and
+on `result_cf`, where building the DataFrame takes about a fifth of its time, 8.5 times (7.6
+to 9.1); it runs 368 times modelx on `net_cf` (312 to 372) and 307 on `result_cf` (282 to
+317). jplib's `Endowment_JP_SEC`, its 学資保険 cell among it, timed the same way on its own
+points, ran 12.1 and 4.8 times its export, on frames averaging 198 months, where Child's
+committed frames average 940. A compiled `Projection` ItemSpace is a C struct of 2,909,928
+bytes, whose every cache it holds, so the release keeps a block flat: the compiled model's
+peak grew by 1.2 to 1.3 MB over its 6,000 points in every run, where modelx's grew by 213.1
+to 215.9 MB over its 120. Reading the seven files and building every `Data` vector and array
+for those points, the incidence and the lapse curve formed among them, took 0.50 to 0.60 s,
+and asking every point for its frame, the runner's first pass, 0.77 to 0.88 s. Every engine,
+loop and run summed `net_cf` over a copy of the table to the same -331,000,376.5, to 1e-9
+relative.
+
+Measured on 2026-12-24 on a shared machine, no other heavy run beside it: 4 CPUs (an Intel
+Xeon at 2.10 GHz), each engine's run starting at a 1-minute load between 0.66 and 1.24, no
+run of the tool set aside; Linux, Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0,
+modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5, on one build of the model,
+`--build`.
 
 ## Tests
 
