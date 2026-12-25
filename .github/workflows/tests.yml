@@ -113,13 +113,16 @@ jobs:
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.libraries != ''
     runs-on: ${{ matrix.os }}
-    # The suites are slow: better than six thousand tests, every model reproducing its
+    # The suites are slow: better than eight thousand tests, every model reproducing its
     # technical notes' worked example cell by cell. Measured over the first full matrix
-    # run, a cell takes between 15m45s (macOS, 3.14) and 33m25s (Windows, 3.12), with no
-    # interpreter an outlier. This is about three times the slowest of those: a cell that
-    # reaches it has hung, and should fail rather than hold a runner for the six-hour
-    # default.
-    timeout-minutes: 90
+    # run, a cell took between 15m45s (macOS, 3.14) and 33m25s (Windows, 3.12), with no
+    # interpreter an outlier, and the limit was set at 90 minutes, about three times the
+    # slowest. krlib's conventions on its ten SEC models brought a cell to between 57 and
+    # 85 minutes, Windows with 3.13 the slowest, in the Tests workflow's run on krlib's
+    # final tree (KRLIB-SEC-PLAN.md §7, *The run on the final tree*), so the limit is 120,
+    # 35 minutes over that: a cell that reaches it has hung, and should fail rather than
+    # hold a runner for the six-hour default.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
