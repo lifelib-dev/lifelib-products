@@ -2439,9 +2439,30 @@ def test_each_residual_floor_sits_inside_its_checks_tolerance(sec_model, tmp_pat
 
 
 # The count the scaled-tolerance test projects every committed point at: a million
-# contracts, at which each residual the scale serves passes its unscaled tolerance on some
-# point of the core and of the rest.
+# contracts, at which each count check's residual passes its unscaled tolerance on some
+# point of the core and of the rest, and the net cash flow's does where this machine's
+# `pow` rounds as on the machines it was measured on (_pow_as_measured).
 MANY = 1e6
+
+
+def _pow_as_measured():
+    """Whether this machine is one the net cash flow's residual at :data:`MANY` contracts
+    was measured on: x86-64 Linux, whose C ``pow`` is glibc's, or x64 Windows, whose is the
+    UCRT's.
+
+    ``check_net_cf_resid`` subtracts the outgo, summed, from ``premiums``, and ``net_cf``
+    subtracts it from ``premiums`` amount by amount, the same floats.  So in a month
+    without a premium it is 0, round to nearest being symmetric, and in a premium month it
+    is one ulp of the inflow or 0, as the outgo's last bits fall; and each outgo, an
+    instalment, a death or a lapse, rests on a power: a rate made monthly, an annuity
+    factor, a discount.  On these two machines it is one ulp, 156 times the unscaled
+    tolerance, on two of :data:`CORE_POINTS` and on three more committed points; on
+    ``macos-latest``'s arm64 it was 0 on both of the core's, every check closing
+    (KRLIB-SEC-PLAN.md §7, *The run on the final tree*).  No other machine has run it.
+    """
+    import platform
+    return (sys.platform, platform.machine().lower()) in {("linux", "x86_64"),
+                                                          ("win32", "amd64")}
 
 
 @pytest.mark.parametrize("grid", GRIDS)
@@ -2455,18 +2476,22 @@ def test_the_checks_close_on_a_million_contracts(tmp_path, grid):
     times the single premium times the same, where ``Immediate_KR_S``'s tolerances are
     absolute: at the counts the other tests use, one contract, the two are one.  So every
     committed point is projected from a copy where each counts :data:`MANY` contracts:
-    every check closes on each, and on some point the largest residual of each of the
-    three exceeds its unscaled tolerance, so the scaling is what closes it
-    (USLIB-SEC-PLAN.md §5.2, T4, precised at M10).  The checks of a per-contract
-    probability or amount, the survival's, the fund's and the rest, keep
-    ``Immediate_KR_S``'s tolerances, and close too.  The default run takes
+    every check closes on each, and on some point the largest residual of each count check
+    exceeds its unscaled tolerance, so the scaling is what closes it (USLIB-SEC-PLAN.md
+    §5.2, T4, precised at M10).  The net cash flow's residual is one ulp of a premium
+    month's inflow or 0, as the platform's ``pow`` leaves the outgo's last bits
+    (:func:`_pow_as_measured`): on every machine some premium month's inflow has an ulp
+    past ``check_net_cf``'s unscaled tolerance, so that a residual there would fail it
+    unscaled, and where the residual was measured it is past it on some point.  The
+    checks of a per-contract probability or amount, the survival's, the fund's and the
+    rest, keep ``Immediate_KR_S``'s tolerances, and close too.  The default run takes
     :data:`CORE_POINTS`, and the full grid the other committed points, each set showing
     every scaling at work.
     """
     table = _committed()
     model = mx.read_model(_sec_inputs(tmp_path, table.assign(policy_count=MANY)),
                           name=_name("many"))
-    past = set()
+    past, inflows = set(), []
     try:
         for key, point_id in zip(point_keys(model), table.index):
             if not _on_grid(grid, point_id):
@@ -2482,13 +2507,20 @@ def test_the_checks_close_on_a_million_contracts(tmp_path, grid):
                 worst = max(abs(p.cells[check](t)) for t in range(p.proj_len()))
                 if worst > tol:
                     past.add(check)
+            inflow = max(p.premiums(t) for t in range(p.proj_len()))
+            if inflow > 0.0 and math.ulp(inflow) > unscaled["check_net_cf_resid"]:
+                inflows.append(point_id)
             del p
             _release(model, key)
     finally:
         _release_all(model)
         model.close()
-    assert past == {"check_pols_roll_fwd_resid", "check_payment_factor_resid",
-                    "check_net_cf_resid"}, past
+    assert inflows, ("no premium month's inflow at a million contracts has an ulp past "
+                     "check_net_cf's unscaled tolerance")
+    shown = {"check_pols_roll_fwd_resid", "check_payment_factor_resid"}
+    if _pow_as_measured():
+        shown.add("check_net_cf_resid")
+    assert shown <= past, past
 
 
 # The checks, each read by the tests that ask every check of a point.
