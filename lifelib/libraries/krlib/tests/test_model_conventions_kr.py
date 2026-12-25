@@ -2258,9 +2258,13 @@ def test_the_sec_entry_agrees_with_its_twin_and_its_stage(name):
 # module held both of its own model from M14's review and Child's the first from M8's; the
 # Close took them here, over every SEC model (KRLIB-SEC-PLAN.md §6.6, M14's review,
 # *Decided* 2): every model kept the first, and the Close gave the env to the three
-# children of each module but LTC's and Pension's, which kept the second. The first is a
-# convention of stage "EC", here although it needs no build, beside the second, which
-# every SEC module keeps.
+# children of each module but LTC's and Pension's, which kept the second. The Close's
+# review widened both (its findings 1 and 2): the first follows each value through a
+# formula's locals, reads Data's formulas and proj_len's frame, and names its one
+# exemption; the second holds the reader's half of the pipe too, the rework giving
+# encoding="utf-8" to the 27 children read as text without it. The first is a convention
+# of stage "EC", here although it needs no build, beside the second, which every SEC
+# module keeps.
 
 
 def _space_references(name, space):
@@ -2302,80 +2306,370 @@ def _module_strings(tree, target):
     return strings(assigned[target])
 
 
-def _read_in_refusals_alone(function, ref):
-    """Whether every read of ``ref`` in ``function`` is a refusal's: inside an ``if`` whose
-    body raises and does nothing else, in its condition or its message."""
-    inside = {id(node) for statement in ast.walk(function)
-              if isinstance(statement, ast.If) and statement.body
-              and all(isinstance(s, ast.Raise) for s in statement.body)
-              and not statement.orelse
-              for node in ast.walk(statement)}
-    return all(id(node) in inside for node in ast.walk(function)
-               if isinstance(node, ast.Name) and node.id == ref)
+def _refusal(statement):
+    """Whether ``statement`` is a refusal: an ``if`` whose body is only ``raise`` statements
+    and which has no ``else``."""
+    return (isinstance(statement, ast.If) and bool(statement.body)
+            and all(isinstance(s, ast.Raise) for s in statement.body)
+            and not statement.orelse)
+
+
+def _merged(*states):
+    """The names any of ``states`` leaves holding an int Reference, and what each holds.
+    """
+    out = {}
+    for state in states:
+        for local, refs in state.items():
+            out[local] = out.get(local, set()) | refs
+    return out
+
+
+class _IntFlow:
+    """Where the int References' values go in one formula, statement by statement, the rule
+    :func:`test_every_int_reference_is_a_bound_only_refusals_read` gives.
+
+    ``names`` are the References the formula reads by name, ``attributes`` those it reads
+    as ``data.<name>``; ``label`` names a Reference in a fault.  :meth:`block` follows a
+    body, the names holding a value in ``held``, a local mapped to the References whose
+    values it holds; each fault is ``(what, line, references)``.
+    """
+
+    def __init__(self, names, attributes, label):
+        self.names, self.attributes, self.label = set(names), set(attributes), label
+        self.faults = set()
+
+    def reads(self, node, held):
+        """The References ``node`` reads, by name, as ``data.<name>`` or through a local
+        that holds one."""
+        found = set()
+        if node is None:
+            return found
+        for part in ast.walk(node):
+            if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Load):
+                if part.id in self.names:
+                    found.add(self.label(part.id))
+                found |= held.get(part.id, set())
+            elif (isinstance(part, ast.Attribute) and isinstance(part.value, ast.Name)
+                  and part.value.id == "data" and part.attr in self.attributes):
+                found.add(f"Data.{part.attr}")
+        return found
+
+    def fault(self, what, node, found):
+        self.faults.add((what, node.lineno, frozenset(found)))
+
+    def bind(self, target, found, held, free):
+        """``target`` now holds ``found``: a name, each name of a tuple, or the name a
+        subscript or an attribute stores into.  A plain assignment of nothing held frees a
+        name (``free``); a subscript's index is read as part of what it stores."""
+        if isinstance(target, ast.Name):
+            if found:
+                held[target.id] = (set() if free else held.get(target.id, set())) | found
+            elif free:
+                held.pop(target.id, None)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for element in target.elts:
+                self.bind(element, found, held, free)
+        elif isinstance(target, ast.Starred):
+            self.bind(target.value, found, held, free)
+        elif isinstance(target, (ast.Subscript, ast.Attribute)):
+            stored, root = set(found), target
+            while isinstance(root, (ast.Subscript, ast.Attribute)):
+                if isinstance(root, ast.Subscript):
+                    stored |= self.reads(root.slice, held)
+                root = root.value
+            if isinstance(root, ast.Name) and stored:
+                held[root.id] = held.get(root.id, set()) | stored
+
+    def carried(self, node, held, in_refusal=False):
+        """Each assignment expression (``:=``) in ``node`` binds its name; in a refusal's
+        condition one reading a value carries it out, a fault."""
+        for part in ast.walk(node) if node is not None else ():
+            if isinstance(part, ast.NamedExpr):
+                found = self.reads(part.value, held)
+                if found and in_refusal:
+                    self.fault("an assignment expression carries it out of a refusal",
+                               part, found)
+                self.bind(part.target, found, held, free=True)
+
+    def block(self, body, held):
+        for statement in body:
+            held = self.statement(statement, held)
+        return held
+
+    def statement(self, st, held):
+        if _refusal(st):
+            self.carried(st.test, held, in_refusal=True)
+            return held
+        if isinstance(st, (ast.Assign, ast.AnnAssign)):
+            if st.value is None:
+                return held
+            self.carried(st.value, held)
+            found = self.reads(st.value, held)
+            for target in (st.targets if isinstance(st, ast.Assign) else [st.target]):
+                self.bind(target, found, held, free=True)
+        elif isinstance(st, ast.AugAssign):
+            self.carried(st.value, held)
+            self.bind(st.target, self.reads(st.value, held), held, free=False)
+        elif isinstance(st, ast.Return):
+            self.carried(st.value, held)
+            found = self.reads(st.value, held)
+            if found:
+                self.fault("returned", st, found)
+        elif isinstance(st, ast.If):
+            self.carried(st.test, held)
+            found = self.reads(st.test, held)
+            if found:
+                self.fault("tested by an if that is not a refusal", st, found)
+            held = _merged(self.block(st.body, dict(held)),
+                           self.block(st.orelse, dict(held)))
+        elif isinstance(st, (ast.For, ast.AsyncFor, ast.While)):
+            head = st.test if isinstance(st, ast.While) else st.iter
+            self.carried(head, held)
+            found = self.reads(head, held)
+            if found:
+                self.fault("a loop runs on it", st, found)
+            if not isinstance(st, ast.While):
+                self.bind(st.target, found, held, free=True)
+            while True:
+                settled = _merged(held, self.block(st.body, dict(held)))
+                if settled == held:
+                    break
+                held = settled
+            held = self.block(st.orelse, held)
+        elif isinstance(st, (ast.With, ast.AsyncWith)):
+            for item in st.items:
+                found = self.reads(item.context_expr, held)
+                if found:
+                    self.fault("a with statement reads it", st, found)
+            held = self.block(st.body, held)
+        elif isinstance(st, ast.Try):
+            held = self.block(st.body, held)
+            held = _merged(held, *(self.block(h.body, dict(held)) for h in st.handlers))
+            held = self.block(st.finalbody, self.block(st.orelse, held))
+        else:
+            found = self.reads(st, held)
+            if found:
+                self.fault(f"{type(st).__name__} statement reads it", st, found)
+        return held
+
+
+def _formulas(tree):
+    """A space's formulas as modelx serializes them: each ``def``, and each ``name =
+    lambda`` at the module's top, by name."""
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            found[node.name] = node
+        elif (isinstance(node, ast.Assign) and len(node.targets) == 1
+              and isinstance(node.targets[0], ast.Name)
+              and isinstance(node.value, ast.Lambda)):
+            found[node.targets[0].id] = node.value
+    return found
+
+
+def _frame_reads(function, names, attributes):
+    """The int References that reach what ``function`` returns through its assignments, read
+    backwards from each ``return``: ``proj_len``'s frame, ``n``."""
+    def read(node):
+        got = {part.id for part in ast.walk(node) if isinstance(part, ast.Name)}
+        return got | {f"data.{part.attr}" for part in ast.walk(node)
+                      if isinstance(part, ast.Attribute)
+                      and isinstance(part.value, ast.Name) and part.value.id == "data"}
+
+    feeds = {}
+    for node in ast.walk(function):
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign)):
+            targets, value = [node.target], node.value
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            targets, value = [node.target], node.iter
+        elif isinstance(node, ast.NamedExpr):
+            targets, value = [node.target], node.value
+        else:
+            continue
+        if value is None:
+            continue
+        for target in targets:
+            for part in ast.walk(target):
+                if isinstance(part, ast.Name):
+                    feeds.setdefault(part.id, set()).update(read(value))
+    todo = [name for node in ast.walk(function)
+            if isinstance(node, ast.Return) and node.value is not None
+            for name in read(node.value)]
+    seen = set()
+    while todo:
+        name = todo.pop()
+        if name not in seen:
+            seen.add(name)
+            todo.extend(feeds.get(name, ()))
+    wanted = set(names) | {f"data.{attr}" for attr in attributes}
+    return {name if not name.startswith("data.") else f"Data.{name[5:]}"
+            for name in seen & wanted}
+
+
+# The one int Reference a formula of the ten computes with, by model: (the formula, the
+# Reference) -> its guard, (the formula holding the refusal, the Data formula whose value
+# that refusal reads).  Pension's Data.read_last_mth, the last month the 공시이율 paths are
+# held to: decl_path_last returns it, decl_path_array's width; proj_len refuses a frame
+# that reads a path where it moves past it, by decl_path_beyond (M20's review, Decided 5;
+# the Close's review, finding 2).
+INT_COMPUTED = {
+    "Pension_KR_SEC": {("Data.decl_path_last", "Data.read_last_mth"):
+                       ("proj_len", "decl_path_beyond")},
+}
+
+
+def _guarded(name, guard):
+    """Whether ``guard``, ``(formula, data_formula)``, holds in ``name``'s ``Projection``:
+    the formula binds a name from a call of ``data.<data_formula>`` and a refusal's
+    condition reads it."""
+    formula, data_formula = guard
+    source = (model_path(name) / "Projection" / "__init__.py").read_text(encoding="utf-8")
+    function = _formulas(ast.parse(source)).get(formula)
+    if not isinstance(function, ast.FunctionDef):
+        return False
+    bound = {part.id for node in ast.walk(function) if isinstance(node, ast.Assign)
+             and any(isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                     and isinstance(call.func.value, ast.Name)
+                     and call.func.value.id == "data" and call.func.attr == data_formula
+                     for call in ast.walk(node.value))
+             for target in node.targets for part in ast.walk(target)
+             if isinstance(part, ast.Name)}
+    return any(_refusal(node) and any(isinstance(part, ast.Name) and part.id in bound
+                                      for part in ast.walk(node.test))
+               for node in ast.walk(function))
 
 
 @sec_family
 def test_every_int_reference_is_a_bound_only_refusals_read(name):
-    """Every int Reference of an EC model's ``Projection`` but the codes and ``idx`` is a
-    bound that refusals alone read, and its module's ``INT_REFERENCES`` names them and
-    ``Data``'s int References (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*, which
-    KRLIB-SEC-PLAN.md §4 takes whole; M14's review, finding 1, and M8's, finding 3).
+    """Every int Reference of an EC model's ``Projection`` but the codes and ``idx``, and
+    every int Reference of its ``Data``, is a bound that refusals alone read, and its
+    module's ``INT_REFERENCES`` names them (JPLIB-SEC-PLAN.md §4, *Settled by Term's C
+    step*, which KRLIB-SEC-PLAN.md §4 takes whole; M14's review, finding 1, M8's, finding
+    3, and the Close's, finding 2).
 
     A compiled int Reference truncates a float as it is set, 64.5 to 64, so a parameter a
     formula computes with ships as a float, refused when not whole in both engines, and
-    only a bound that refusals alone read stays an int.  So this reads the model's
-    References and every formula's code: each int Reference, the all-capital codes and
-    ``idx``, the parameter the space is keyed by, apart, is read, and only by ``proj_len``,
-    which refuses each point before anything computes, or in a refusal, its condition or its
-    message, as ``Pension_KR_SEC``'s ``omega_age`` refuses a table whose terminal age is
-    above ``omega_age_max``.  And the module's ``INT_REFERENCES``, the values its compiled
-    refusal test sets aside as the compiled model cannot hold them, is those and every int
-    Reference of ``Data``'s, the horizon an int among them.  So ``LTC_KR_SEC``'s ``sub65_age`` shipped as the int 65, which six of
-    its cells compute with, fails here, where only a build would show the cut.  A model at
-    stage ``"E"``, which nothing compiles, is not held.
+    only a bound that refusals alone read stays an int.  So this reads every formula of
+    ``Projection`` and of ``Data`` from the model's code, each ``def`` and each ``name =
+    lambda`` as modelx writes one, and follows each int Reference's value through it,
+    statement by statement, ``Projection``'s Reference by its name and ``Data``'s as
+    ``data.<name>`` there, by its name in ``Data``'s own formulas:
+
+    * A *refusal* is an ``if`` whose body is only ``raise`` statements and which has no
+      ``else``.  Its condition and its messages may read the value; an assignment
+      expression (``:=``) in its condition that reads it carries it out, and fails.
+    * An assignment whose value reads it makes each name it binds hold it too
+      (``horizon = future_horizon_mth``, then ``bad = table.index[months < -horizon]``),
+      a subscript's or an attribute's target the name it stores into, its index read with
+      the value.  Such a name may feed only what the value may: refusals and further
+      assignments.
+    * A plain assignment whose value reads no held value frees the names it binds
+      (``bad = []``, after ``bad`` held the horizon's points); an augmented one keeps what
+      its name held.
+    * Anything else fails: the value returned, or a lambda's body; tested by an ``if`` that
+      is not a refusal; a loop run on it; any other statement that reads it, a call's
+      argument such as ``np.minimum(values, bound)`` among them.
+    * ``Projection.proj_len``, which computes the frame, is read backwards instead: no int
+      Reference may reach the frame it returns through its assignments (``n``); its other
+      reads, its table checks', pass.
+
+    Both branches of an ``if`` are followed, what either leaves held staying held, and a
+    loop's body until what it holds settles.  Each int Reference of ``Projection`` is read
+    somewhere.  The one Reference a formula computes with is named with its guard in
+    :data:`INT_COMPUTED`, ``Pension_KR_SEC``'s ``Data.read_last_mth``, which
+    ``decl_path_last`` returns to size ``decl_path_array``: its guard, ``proj_len``'s
+    refusal of a frame that reads a path past it (``decl_path_beyond``), is read here too,
+    and nothing else of the formula may read the Reference.  And the module's
+    ``INT_REFERENCES``, the values its compiled refusal test sets aside as the compiled
+    model cannot hold them, is those int References and every int Reference of ``Data``'s,
+    the horizon an int among them.  So ``LTC_KR_SEC``'s ``sub65_age`` shipped as the int
+    65, which six of its cells compute with, fails here, where only a build would show the
+    cut.  A model at stage ``"E"``, which nothing compiles, is not held.
     """
     stage = meta(name).get("stage")
     if stage != "EC":
         pytest.skip(f"{name} is at stage {stage!r}, which nothing compiles")
     ints = {ref for ref, value in _space_references(name, "Projection").items()
             if type(value) is int and not ref.isupper() and ref != "idx"}
-    source = (model_path(name) / "Projection" / "__init__.py").read_text(encoding="utf-8")
-    readers, computing = {}, []
-    for node in ast.parse(source).body:
-        if not isinstance(node, ast.FunctionDef):
-            continue
-        for ref in sorted(ints):
-            if any(isinstance(n, ast.Name) and n.id == ref for n in ast.walk(node)):
-                readers.setdefault(ref, set()).add(node.name)
-                if node.name != "proj_len" and not _read_in_refusals_alone(node, ref):
-                    computing.append(f"{node.name} reads {ref} outside a refusal")
-    assert ints == set(readers), (
-        f"{name}: int References no formula reads: {sorted(ints - set(readers))}")
-    assert not computing, (
-        f"{name}: an int Reference a formula computes with ships as a float: "
-        + "; ".join(computing))
     data_ints = {ref for ref, value in _space_references(name, "Data").items()
                  if type(value) is int and not ref.isupper()}
     assert "future_horizon_mth" in data_ints, (name, sorted(data_ints))
+    exempt = INT_COMPUTED.get(name, {})
+    computing, readers, used = [], set(), set()
+    for space, names, attributes, label in (
+            ("Projection", ints, data_ints, lambda ref: ref),
+            ("Data", data_ints, (), lambda ref: f"Data.{ref}")):
+        source = (model_path(name) / space / "__init__.py").read_text(encoding="utf-8")
+        for formula, node in _formulas(ast.parse(source)).items():
+            readers |= {part.id for part in ast.walk(node)
+                        if isinstance(part, ast.Name) and part.id in names}
+            if space == "Projection" and formula == "proj_len":
+                computing += [f"{space}.proj_len: {ref} reaches the frame it returns"
+                              for ref in sorted(_frame_reads(node, names, attributes))]
+                continue
+            flow = _IntFlow(names, attributes, label)
+            if isinstance(node, ast.Lambda):
+                flow.statement(ast.Return(value=node.body, lineno=node.lineno), {})
+            else:
+                flow.block(node.body, {})
+            for what, line, refs in sorted(flow.faults, key=lambda f: (f[1], f[0])):
+                key = (f"{space}.{formula}", *refs)
+                if what == "returned" and len(refs) == 1 and key in exempt:
+                    used.add(key)
+                    continue
+                computing.append(f"{space}.{formula} line {line}: "
+                                 f"{', '.join(sorted(refs))} {what}")
+    assert ints <= readers, (
+        f"{name}: int References no formula reads: {sorted(ints - readers)}")
+    assert not computing, (
+        f"{name}: an int Reference a formula computes with ships as a float: "
+        + "; ".join(computing))
+    assert used == set(exempt), (name, "an exemption names no read:", set(exempt) - used)
+    for key, guard in exempt.items():
+        assert _guarded(name, guard), (name, key, "its guard is gone:", guard)
     held = _module_strings(_sec_module(name), "INT_REFERENCES")
     assert len(held) == len(set(held)), (name, held)
     assert set(held) == ints | {f"Data.{ref}" for ref in data_ints}, (
         name, sorted(held), sorted(ints), sorted(data_ints))
 
 
+SUBPROCESS_CALLS = ("run", "Popen", "call", "check_call", "check_output")
+
+
 @sec_family
 def test_every_child_the_module_reads_writes_utf_8(name):
     """Every child process an SEC model's module runs writes UTF-8 to the pipe it is read
-    from (KRLIB-SEC-PLAN.md §4, *Decided at the first CI run*).
+    from, and the module reads it as UTF-8 (KRLIB-SEC-PLAN.md §4, *Decided at the first CI
+    run*; the Close's review, finding 1).
 
-    A pipe on Windows takes the ANSI code page otherwise, which writes a refusal's Korean as
-    backslash escapes no message comparison finds: Child's and LTC's runner refusals failed
-    so on ``windows-latest``.  So every ``subprocess`` call of the model's module,
-    ``test_<product>_kr_sec.py``, read from its code, passes ``env={**os.environ,
-    "PYTHONIOENCODING": "utf-8"}``, the compiled children of the refusals, the unheld
-    References and the late Reference among them, as the harness's ``run_compiled`` does;
-    a call without it fails here, on every platform.  The module imports ``subprocess`` by
-    that name alone, so that no call escapes the read, and runs a child at least.
+    A pipe on Windows takes the ANSI code page otherwise, at either end: the child writes a
+    refusal's Korean as backslash escapes no message comparison finds (Child's and LTC's
+    runner refusals failed so on ``windows-latest``), and a parent that reads text decodes
+    the child's UTF-8 in ``locale.getencoding()``, cp1252 there, garbling it or raising
+    ``UnicodeDecodeError``.  So the model's module, ``test_<product>_kr_sec.py``, read from
+    its code:
+
+    * names ``subprocess`` by that name alone, ``import subprocess``, never with ``as`` or
+      ``from subprocess import``;
+    * uses of it only ``run``, ``Popen``, ``call``, ``check_call`` and ``check_output``,
+      each where a call calls it, and an exception class an ``except`` clause names
+      (``subprocess.TimeoutExpired``): any other use fails, an alias such as ``_run =
+      subprocess.run``, a function outside the five such as ``getoutput`` or
+      ``getstatusoutput``, a constant such as ``subprocess.PIPE``, or the module itself
+      passed on, so that no child escapes the read;
+    * passes, in every such call, ``env={**os.environ, "PYTHONIOENCODING": "utf-8"}``,
+      those two entries exactly, and no ``**`` keywords, as the harness's ``run_compiled``
+      does;
+    * passes ``encoding="utf-8"`` in every such call that reads text, one that passes
+      ``text`` or ``universal_newlines`` as anything but ``False``, or ``encoding`` or
+      ``errors``, as ``run_compiled`` does beside ``errors="replace"``; a call that reads
+      bytes decodes them itself;
+    * and runs one child at least.
+
+    A right env or encoding written another way, built by a helper or with ``PYTHONUTF8``
+    beside it, fails too: the rule asks for the one form.
     """
     tree = _sec_module(name)
     hidden = [ast.unparse(node) for node in ast.walk(tree)
@@ -2383,20 +2677,42 @@ def test_every_child_the_module_reads_writes_utf_8(name):
               or (isinstance(node, ast.Import)
                   and any(a.name == "subprocess" and a.asname for a in node.names))]
     assert not hidden, (name, hidden)
+    uses = [node for node in ast.walk(tree) if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name) and node.value.id == "subprocess"]
+    called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+    caught = {id(part) for handler in ast.walk(tree)
+              if isinstance(handler, ast.ExceptHandler) and handler.type is not None
+              for part in ast.walk(handler.type)}
+    escaped = [f"line {node.lineno}: subprocess.{node.attr}" for node in uses
+               if not (node.attr in SUBPROCESS_CALLS and id(node) in called)
+               and id(node) not in caught]
+    named = {id(node.value) for node in uses}
+    escaped += [f"line {node.lineno}: subprocess" for node in ast.walk(tree)
+                if isinstance(node, ast.Name) and node.id == "subprocess"
+                and id(node) not in named]
+    assert not escaped, (name, escaped)
     calls, plain = 0, []
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id == "subprocess"
-                and node.func.attr in ("run", "Popen", "call", "check_call",
-                                       "check_output")):
+        if not (isinstance(node, ast.Call) and node.func in uses
+                and node.func.attr in SUBPROCESS_CALLS):
             continue
         calls += 1
-        env = next((k.value for k in node.keywords if k.arg == "env"), None)
+        keywords = {k.arg: k.value for k in node.keywords}
+        if None in keywords:
+            plain.append(f"line {node.lineno}: ** keywords")
+        env = keywords.get("env")
         pairs = ([(ast.unparse(k) if k is not None else None, ast.unparse(v))
                   for k, v in zip(env.keys, env.values)]
                  if isinstance(env, ast.Dict) else [])
         if pairs != [(None, "os.environ"), ("'PYTHONIOENCODING'", "'utf-8'")]:
             plain.append(f"line {node.lineno}: env "
                          f"{pairs or (ast.unparse(env) if env is not None else None)}")
+        text = (any(key in keywords and not (isinstance(keywords[key], ast.Constant)
+                                             and keywords[key].value is False)
+                    for key in ("text", "universal_newlines"))
+                or "encoding" in keywords or "errors" in keywords)
+        encoding = keywords.get("encoding")
+        if text and not (isinstance(encoding, ast.Constant) and encoding.value == "utf-8"):
+            read = ast.unparse(encoding) if encoding is not None else "the locale's"
+            plain.append(f"line {node.lineno}: text read in {read} encoding")
     assert calls and not plain, (name, calls, plain)
