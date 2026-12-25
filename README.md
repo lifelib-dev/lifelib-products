@@ -223,9 +223,9 @@ business (bulk purchase annuities, pension risk transfer) are out of scope in al
 
 - **The merge itself**: all six libraries are prepared, and what remains is the
   lifelib-side half — [MERGE.md](MERGE.md) is the checklist. It was written for the first
-  three and has not been revised for frlib, delib or krlib; the library-side work those
-  three needed was the same, and the lifelib-side steps are unchanged apart from the
-  directory names.
+  three and has not been revised for frlib, delib or krlib, but for krlib's model pages in
+  its §4; the library-side work those three needed was the same, and the lifelib-side
+  steps are unchanged apart from the directory names.
 - **Additional countries**, and additional product families (group insurance,
   institutional/pension risk transfer business) as coverage grows.
 

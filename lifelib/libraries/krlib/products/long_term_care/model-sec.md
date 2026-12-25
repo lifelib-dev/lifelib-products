@@ -715,7 +715,8 @@ last element in both, so it is the table's last point, under that point's own
 `python tools/bench_sec_cy.py krlib/long_term_care` builds the model into a temporary
 directory and times one block run on three engines: modelx, the export and the compiled
 model. Each engine runs the committed table repeated, in a process of its own, as
-`run_sec.py --block` runs a block, each point projected and then released. `net_cf` is
+`run_sec.py --block` runs a block, each point projected and then released, and the 간병연금
+cohorts' companion repeated with it, each copy's rows under its own points. `net_cf` is
 `net_cf(t)` summed over the frame, the projection alone, as `basiclife/BasicTerm_SC` is
 timed on its `pv_net_cf()`; `result_cf` is the report `run_sec.py` prints, which builds a
 DataFrame for each point. Each run of the tool takes the fastest of three runs of each
