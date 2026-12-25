@@ -1,13 +1,28 @@
 # Plan — `*_KR_SEC`: krlib models that run in force, then compile
 
-**Status:** Accepted 2026-12-20, written under the owner's instruction to develop krlib's
-`_SEC` models by the uslib, uklib and jplib precedent; §9's decisions are taken as
-recommended, each one the decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two
-libraries share it, and each §6 note's *Decided* list as its analysis recommended. §1's
-findings and §6's per-product notes come from ten analyses of the S models, made before any
-SEC code. Like the three plans before it, this document is both the specification and the
-record: each milestone records what it actually did, including where the implementation
-departed from the plan.
+**Status:** Closed 2026-12-25: every milestone of §7 is done, and all ten products run in
+force and compile (§7, *Record — M21*). The owner paused the work on 2026-12-20 and on
+2026-12-22 and resumed it each time; every step either pause stopped inside is done (§7,
+*Paused*). Done: M0, 2026-12-20 (§3, *Record — M0* and *Record — M0 item 0*); M1 and M2,
+Term's E and C steps, 2026-12-20 and 2026-12-21 (§6.1, *Record — M1* and *Record — M2*); M9
+and M15, the E steps of Medical and Immediate, 2026-12-20 (§6.4, *Record — M9*; §6.10,
+*Record — M15*); M3, M11, M16 and M17, the E steps of WholeLife, Cancer and VA and
+Immediate's C step, 2026-12-21 (§6.2, *Record — M3*; §6.5, *Record — M11*; §6.10, *Record —
+M16*; §6.9, *Record — M17*); M5, M10, M13 and M19, the E steps of CI, LTC and Pension and
+Medical's C step, 2026-12-22 (§6.3, *Record — M5*; §6.4, *Record — M10*; §6.6, *Record —
+M13*; §6.8, *Record — M19*); M4, M7, M12, M14, M18 and M20, the C steps of WholeLife,
+Cancer, LTC, VA and Pension and Child's E step, 2026-12-23 (§6.2, *Record — M4*; §6.7,
+*Record — M7*; §6.5, *Record — M12*; §6.6, *Record — M14*; §6.9, *Record — M18*; §6.8,
+*Record — M20*); M6 and M8, the C steps of CI and Child, 2026-12-24 (§6.3, *Record — M6*;
+§6.7, *Record — M8*); and the Close, M21, 2026-12-25, the ten C6s among it (§7, *Record —
+M21*). The Tests workflow's run on the final tree is the owner's to dispatch (§7). Accepted
+2026-12-20, written under the owner's instruction to develop krlib's `_SEC` models by the
+uslib, uklib and jplib precedent; §9's decisions are taken as recommended, each one the
+decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two libraries share it, and each
+§6 note's *Decided* list as its analysis recommended. §1's findings and §6's per-product
+notes come from ten analyses of the S models, made before any SEC code. Like the three plans
+before it, this document is both the specification and the record: each milestone records
+what it actually did, including where the implementation departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0, pandas 3.0.5,
 numpy 2.5.3 and modelx-cython 0.1.0 with gcc 13.3 on Python 3.13, or is quoted from one of
@@ -1647,6 +1662,47 @@ bound its own.
     reviewer's worktree starts it at `main`, before the plan; each fast-forwards it to the
     commit its prompt names before reading anything, and a record cites the hashes as they
     landed.
+- **Decided at the review of the Close** (2026-12-25; §7, *Review and rework*), for every
+  later step:
+  - *A test reads a child process's output as UTF-8, at both ends of the pipe* (finding
+    1), extending *Decided at the first CI run*: the child is run with
+    `env={**os.environ, "PYTHONIOENCODING": "utf-8"}`, and a call that reads text, `text`
+    or `universal_newlines` true or `encoding` or `errors` given, passes
+    `encoding="utf-8"`, in `run_compiled`'s form, `encoding="utf-8", errors="replace"`; a
+    call that reads bytes decodes them itself. On `windows-latest` the parent otherwise
+    decodes the child's UTF-8 in the ANSI code page, garbling a Korean message or raising
+    `UnicodeDecodeError` where the child's half was right. A module names `subprocess` by
+    that name alone and uses only `run`, `Popen`, `call`, `check_call` and `check_output`,
+    each where a call calls it, and an exception class an `except` clause names, so that no
+    child escapes the read: no alias, no `getoutput`. The conventions hold it for every
+    SEC module, `test_every_child_the_module_reads_writes_utf_8`.
+  - *An int Reference reaches nothing but a refusal, followed through a formula's locals*
+    (finding 2), the rule of JPLIB-SEC-PLAN.md §4's *Settled by Term's C step* in the form
+    the conventions hold: in every formula of `Projection` and of `Data`, each `def` and
+    each `name = lambda`, each int Reference's value, `Data`'s read as `data.<name>` in
+    `Projection`, may be read in a refusal, an `if` whose body is only `raise` statements
+    and which has no `else`, in its condition or its messages, and assigned to locals that
+    feed only the same; a plain assignment of nothing held frees a name. Returned, a
+    lambda's body, tested by an `if` that is not a refusal, looped on, read by any other
+    statement or carried out of a refusal's condition by `:=`, it fails. `proj_len`, which
+    computes the frame, is read backwards: no int Reference reaches the frame it returns.
+    A Reference a formula must compute with is named, with the refusal that guards what it
+    computes, in the conventions' `INT_COMPUTED`, which reads the guard too: Pension's
+    `Data.read_last_mth`, guarded by `proj_len`'s refusal through `decl_path_beyond`, is the
+    one. A bound read through a local that only refusals read, as every `Data` reads
+    `future_horizon_mth`, keeps to the rule.
+  - *A gate that builds the docs runs `check_anchors.py` on the build* (finding 4):
+    `tools/doccheck.py --keep`, then `tools/check_anchors.py doc/build/check`, which reports
+    a citation tag left as text, a page without its generated definitions, where doccheck,
+    md_lint and the page tests pass it; the build is removed after. A library's pages come
+    out clean; a tag left in another library's page is that library's owner's, carried
+    with `tools/gen_citation_links.py` on that library.
+  - *An index that restates its pages' figures is held to them* (the review's *What
+    no check could catch*): krlib's *Compiled speed* table is held, row by row, to
+    each page's *Speed* table and ratio sentence by a static test in the compiled
+    conventions, so that a row swapped with another, or left at earlier runs beside a
+    re-timed page, fails in every suite; a figure the runs alone can show stays the
+    review's to recompute. A library that adds such a table adds the test.
 
 ---
 
@@ -10798,7 +10854,7 @@ the default run and are now caught by it.
   *Departures* 12 stands, as the review recommended; and the default run stands past KR6's
   five minutes, 925.8 s of CPU, every kind of case kept, a recorded departure.
 
-#### Record — M12, the C step done 2026-12-23, its C6 2026-12-25
+#### Record — M12, the C step done 2026-12-23, its C6 2026-12-24 and 2026-12-25
 
 Built in a worktree of its own, after the Phase 1 fingerprint, which M11 froze, in the two
 commits KR2 and §7 ask for: the C step, `868bfc6`, on `b7c1c7d`, the branch's tip, landed
@@ -22516,9 +22572,10 @@ what exists now, the departures and precisions, what was measured and the faults
 
 **The gate.** Each step runs its gate here, on the rebased tree: the product's module by
 default and on the full grid, its shard under `KRLIB_REQUIRE_CYTHON=1`, krlib's suite without
-the SEC modules, the generators' and fingerprints' checks, the harness check, doccheck and
-the scaffolding. A dispatch of the Tests workflow is the owner's to make, and each run made
-is recorded where it falls.
+the SEC modules, the generators' and fingerprints' checks, the harness check, doccheck with
+`--keep` and then `tools/check_anchors.py doc/build/check` on its build (§4, *Decided at
+the review of the Close*), and the scaffolding. A dispatch of the Tests workflow is the
+owner's to make, and each run made is recorded where it falls.
 
 **Paused, 2026-12-20 and 2026-12-22.** The owner paused the work twice at a stopping point
 and resumed it each time. The first pause, on 2026-12-20, stopped four steps part-way, the
@@ -22614,11 +22671,19 @@ workflow's comment.
 | After the gate: Term's C6 re-timed with the machine quiet | `73426b4` |
 
 The C6 commits are in the order the benches finished but Child's, held until its page's
-frame average could be read again with a model open, which waited for the benches' end. Each
-commit carries its tests or pages and is signed with the two trailers. WholeLife's and CI's
-C6 messages were amended before anything was built on them, to say exactly what the sampler
-saw and what stopped CI's first run 3 (the coordinator's correction). The last two came
-after the gate, at the coordinator's request, and change the pages and the index alone.
+frame average could be read again with a model open, which waited for the benches' end. The
+last two came after the gate, at the coordinator's request, and change the pages and the
+index alone. Each commit carries its tests or pages and is signed with the two trailers.
+WholeLife's and CI's C6 messages were amended before anything was built on them, to say what
+the sampler saw and what stopped CI's first run 3 (the coordinator's correction); but
+WholeLife's, `f2fe738`, still says wrongly that the sampler "found nothing else above 3 % of
+a CPU" (the review's finding 5): it logged md_lint at 19:21:20 (98.9 %) in run 3, and an
+unnamed `python` of 8 s at 19:32:05 (104 %) and `item1_env.py`'s dry run at 19:32:20 (98.9
+%) in run 4, the load at 1.47 at 19:32:35, short runs of this step's that *Departures* 3
+counts, the page's "no other heavy run beside it" standing. And `73426b4`'s says that
+nothing but the bench and light commands ran beside Term's quiet runs, which run 2's burst
+belies (*Departures* 3, the review's finding 6). Both commits are pushed, so this record
+corrects them.
 
 **What exists now.**
 - *The ten C6s* (§1; §6.1, *Record — M2*, *Decided* 5; §7; each C record's *Remains*). Each
@@ -22731,7 +22796,11 @@ after the gate, at the coordinator's request, and change the pages and the index
   `subprocess` imported by that name alone. 20 cases, 3.3 s. On `11f51bd`'s modules, the
   conventions copied in, the second fails on exactly the eight models and the first passes
   on the ten (*Faults*). LTC's two tests and Child's port of the first leave their modules;
-  the two `INT_REFERENCES` comments that named the test name it where it now is.
+  the two `INT_REFERENCES` comments that named the test name it where it now is. The Close's
+  review found both holding less than their docstrings said (its findings 1 and 2): the
+  rework widened both, the UTF-8 one to the reader's half of the pipe and the int one to
+  each value's path through a formula's locals, `Data`'s formulas, lambda cells and
+  `proj_len`'s frame (*Review and rework*).
 - *Item 2, Pension's `read_last_mth` compiled* (§6.8, M20's *Review and rework*, *Decided*
   5). `Data.decl_path_last` refuses a `read_last_mth` below 0, not finite or not whole, by
   name, in modelx; the module's modelx test set four such values and asserted the name
@@ -22750,7 +22819,9 @@ after the gate, at the coordinator's request, and change the pages and the index
   `ValueError: cannot convert float NaN to integer` and either infinity
   `OverflowError: cannot convert float infinity to integer` as set, 2.5 held as 2 and −0.5
   as 0. The modelx test passes in 1.9 s, and the compiled refusal test in the
-  `pension_savings` shard (*Gate*); P1 to P3 fail them (*Faults*).
+  `pension_savings` shard (*Gate*); P1 to P3 fail them (*Faults*). The review found −1.0
+  held by nothing, −1 making the case alone (its finding 3); the rework asserts
+  `READ_LAST`'s shape where it is defined (*Review and rework*).
 - *Item 3, the `sec_kr` job's comment* (§6.3, M6's review, its last paragraph; §6.8, M20's
   *Review and rework*, *Decided* 1). Its times are each module's latest measured runs, from
   each C step's rework's *Measured*, over its core and its full grid: Term's about five
@@ -22849,19 +22920,23 @@ after the gate, at the coordinator's request, and change the pages and the index
    bounds, as jplib's quiet runs do. After the gate, with the machine quiet, the coordinator
    ran Term's bench again, from 05:04 to 05:17 on 2026-12-25, on a build at `11f51bd`, whose
    Term files are the final tree's (`scratchpad/m2/bench/`): runs 1, 3 and 4 of four, each
-   engine's run starting at 0.88 to 1.42, and run 2 set aside for a start at 3.90. Nothing
-   but the bench and the coordinator's light commands ran then, by its account; this step
-   ran nothing between its hand-back, about 05:03, and 05:19, and its sampler had stopped at
-   its 2-hour limit, its last sample at 04:59. `73426b4` fills Term's *Speed* from those
-   runs by the same script, its last paragraph in the nine's form, with Term's row and the
-   clause that set it apart in the index, and, on the five pages that set their ratios
-   beside Term's, Medical's, Cancer's, LTC's, Immediate's and VA's, Term's 13.5 and 6.3
-   where they read 13.0 and 6.1, no other word changing. The shared runs, set aside and kept
-   unchanged in `scratchpad/m2/bench_shared/`, came out faster than the quiet ones: on
-   `net_cf` the quiet runs' medians are 5 to 9 per cent the longer, and on `result_cf` 5 to
-   10 (*Measured*); so the spread between runs on this machine is of that size whatever the
-   load inside it. Every figure on the ten pages and in the index now reads runs with no
-   heavy run beside them.
+   engine's run starting at 0.88 to 1.42. Run 2 was set aside for a start at 3.90, about
+   05:10, after a burst whose cause is unknown, the sampler having stopped at its 2-hour
+   limit, its last sample at 04:59; the load had decayed by run 3's first start, 1.42, and
+   runs 1, 3 and 4 had no heavy run beside them (the review's finding 6 and its question 2:
+   some ten runnable processes for about 20 s after one modelx run, decaying as a pure
+   exponential through run 2 and into run 3's first starts). This step ran nothing from its
+   hand-back, about 05:03, to 05:19. `73426b4`'s message, which says that nothing but the
+   bench and light commands ran beside the runs, is wrong of run 2's burst (*Commits*).
+   `73426b4` fills Term's *Speed* from those runs by the same script, its last paragraph in
+   the nine's form, with Term's row and the clause that set it apart in the index, and, on
+   the five pages that set their ratios beside Term's, Medical's, Cancer's, LTC's,
+   Immediate's and VA's, Term's 13.5 and 6.3 where they read 13.0 and 6.1, no other word
+   changing. The shared runs, set aside and kept unchanged in `scratchpad/m2/bench_shared/`,
+   came out faster than the quiet ones: on `net_cf` the quiet runs' medians are 5 to 9 per
+   cent the longer, and on `result_cf` 5 to 10 (*Measured*); so the spread between runs on
+   this machine is of that size whatever the load inside it. Every figure on the ten pages
+   and in the index now reads runs with no heavy run beside them.
 4. *Two file counts.* Cancer's template read "the seven files" and VA's "the four files";
    `kr_registry.INPUT_FILES` gives `Cancer_KR_SEC` nine and `VA_KR_SEC` eight, which the
    bench's `Data` cells all read. The pages say nine and eight.
@@ -22881,7 +22956,9 @@ after the gate, at the coordinator's request, and change the pages and the index
    in the condition and the message and nowhere else: a bound refusals alone read, the rule
    as LTC's docstring words it, which its letter missed. The convention holds every read
    outside `proj_len` to an `if` whose body raises and does nothing else; an `else` there,
-   or any other read, fails it (*Faults*, I2 and I3). Pension's model is left as it is.
+   or any other read, fails it (*Faults*, I2 and I3). Pension's model is left as it is. The
+   review's finding 2 widened the rule, which now follows each value through a formula's
+   locals (*Review and rework*).
 8. *The conventions' place.* The brief puts both in `test_model_conventions_kr.py`, whose
    SEC section said the conventions of stage "EC" are the compiled module's, most needing a
    build. The int convention needs none and skips a model at stage "E"; its comment says so.
@@ -22895,7 +22972,8 @@ after the gate, at the coordinator's request, and change the pages and the index
     refusing them alike; a C `long long` cannot refuse them alike, raising or truncating as
     each is set, so they are held, from one list the modelx test and the compiled test both
     read. −1.0 joins the compiled cases beside −1, the bound written as a float, as the
-    horizon's and the holiday bound's are (M20's review, finding 6).
+    horizon's and the holiday bound's are (M20's review, finding 6); the review found
+    nothing holding it, and the rework holds the list's shape (its finding 3).
 11. *The citation definitions* are a finding of the Close's, not a carried item, committed
     alone after the C6s that touch the same two pages.
 
@@ -23046,7 +23124,8 @@ and one run on the tree before the change, each as meant:
   on the reworked build (item 5); VA's reworked build's stack on MSVC; the `cython_kr` legs
   of the four C steps landed after the first run, LTC's, Pension's, Child's and CI's, the
   stack bracket among them, which the first run read for the other six; and the `test` job's
-  one process with the ten SEC models' conventions, two of them new and static.
+  one process with the ten SEC models' conventions, two of them new and static, widened at
+  the rework, and the index held to the pages.
 - *S's defects* (§9, items 7 and 8): for the owner. Those that move numbers S's goldens or
   twins pin are kept in both models, each in its `model-sec.md`'s departures; a fix starts
   in the `_S` model, its notes' goldens, the twins and the fingerprint following. The states
@@ -23069,37 +23148,294 @@ and one run on the tree before the change, each as meant:
 - *`test_conftest_kr.py`'s child* (*Departures*, 9): its pytest child writes its ASCII
   report without `PYTHONIOENCODING`; if the rule is to read "every child a krlib test
   reads", it is one line, outside the convention's ten modules.
-- *The C records' headings*: each C step's record in §6 reads "the C step done <date>, its
-  C6 to come"; the C6s are done, in `7a5ea50` to `c38358e`, Term's re-timed in `73426b4`
-  (the coordinator's edit, with this record).
+- *M12's heading* (the review's finding 9 (c)): the coordinator dated the ten C records'
+  headings with this record (`65902f3`), each by the date of its three valid runs; M12's,
+  whose runs span both days, is to read "its C6 2026-12-24 and 2026-12-25", the
+  coordinator's edit.
+- *`gen_scaffolding.py --help`* (the review's slip, and this step's at 19:45 on 2026-12-24):
+  the tool takes no `--help`; it drops every argument starting with `-` and, given no
+  library, runs on uslib, rewriting its doc scaffolding, with the same bytes both times.
+  Pre-existing, for the owner; a run names the library,
+  `tools/gen_scaffolding.py lifelib/libraries/krlib --dry-run`.
+- *`read_last_mth` past a C long long* (the review's question 4): a whole value past a C
+  `long long`, 1e20 or 2**63, is no refusal of `decl_path_last`'s. In modelx the projection
+  fails with numpy's "Maximum allowed dimension exceeded", naming nothing; compiled, it
+  raises `OverflowError: Python int too large to convert to C long` as it is set. No int
+  Reference of the ten has an upper bound (each `future_horizon_mth` is checked finite,
+  whole and not below 0, nothing more), so a bound on one would stand alone: for the owner.
+- *uklib's bare `[std]`* (the review's finding 4): `check_anchors.py` on a kept build finds
+  one tag left as text outside krlib, uklib's `products/income_protection/model-sec.md`, its
+  `[std]`, with no definitions block, the defect the Close found on two krlib pages; a krlib
+  step changes no uklib file, so it is the owner's:
+  `tools/gen_citation_links.py lifelib/libraries/uklib`. Until then `check_anchors.py` exits
+  1 on the tree (*Review and rework*, *Gate*).
 
 **For the coordinator.** *The plan's **Status** line*, for the coordinator to set, replacing
 the first paragraph's opening "Accepted 2026-12-20, ..." with the closed form, its
 acceptance kept after it:
 
 > **Status:** Closed 2026-12-25: every milestone of §7 is done, and all ten products run in
-> force and compile (§7, *Record — M21*). Done: M0, 2026-12-20 (§3, *Record — M0* and
-> *Record — M0 item 0*); M1 and M2, Term's E and C steps, 2026-12-20 and 2026-12-21 (§6.1,
-> *Record — M1* and *Record — M2*); M9 and M15, the E steps of Medical and Immediate,
-> 2026-12-20 (§6.4, *Record — M9*; §6.10, *Record — M15*); M3, M11, M16 and M17, the E
-> steps of WholeLife, Cancer and VA and Immediate's C step, 2026-12-21 (§6.2, *Record —
-> M3*; §6.5, *Record — M11*; §6.10, *Record — M16*; §6.9, *Record — M17*); M5, M10, M13 and
-> M19, the E steps of CI, LTC and Pension and Medical's C step, 2026-12-22 (§6.3, *Record —
-> M5*; §6.4, *Record — M10*; §6.6, *Record — M13*; §6.8, *Record — M19*); M4, M7, M12, M14,
-> M18 and M20, the C steps of WholeLife, Cancer, LTC, VA and Pension and Child's E step,
-> 2026-12-23 (§6.2, *Record — M4*; §6.7, *Record — M7*; §6.5, *Record — M12*; §6.6,
-> *Record — M14*; §6.9, *Record — M18*; §6.8, *Record — M20*); M6 and M8, the C steps of
-> CI and Child, 2026-12-24 (§6.3, *Record — M6*; §6.7, *Record — M8*); and the Close, M21,
-> 2026-12-25, the ten C6s among it (§7, *Record — M21*). The Tests workflow's run on the
-> final tree is the owner's to dispatch (§7). Accepted 2026-12-20, written under the
-> owner's instruction to develop krlib's `_SEC` models by the uslib, uklib and jplib
-> precedent; [the rest of the present paragraph as it stands].
+> force and compile (§7, *Record — M21*). The owner paused the work on 2026-12-20 and on
+> 2026-12-22 and resumed it each time; every step either pause stopped inside is done (§7,
+> *Paused*). Done: M0, 2026-12-20 (§3, *Record — M0* and *Record — M0 item 0*); M1 and M2,
+> Term's E and C steps, 2026-12-20 and 2026-12-21 (§6.1, *Record — M1* and *Record — M2*);
+> M9 and M15, the E steps of Medical and Immediate, 2026-12-20 (§6.4, *Record — M9*; §6.10,
+> *Record — M15*); M3, M11, M16 and M17, the E steps of WholeLife, Cancer and VA and
+> Immediate's C step, 2026-12-21 (§6.2, *Record — M3*; §6.5, *Record — M11*; §6.10, *Record
+> — M16*; §6.9, *Record — M17*); M5, M10, M13 and M19, the E steps of CI, LTC and Pension
+> and Medical's C step, 2026-12-22 (§6.3, *Record — M5*; §6.4, *Record — M10*; §6.6, *Record
+> — M13*; §6.8, *Record — M19*); M4, M7, M12, M14, M18 and M20, the C steps of WholeLife,
+> Cancer, LTC, VA and Pension and Child's E step, 2026-12-23 (§6.2, *Record — M4*; §6.7,
+> *Record — M7*; §6.5, *Record — M12*; §6.6, *Record — M14*; §6.9, *Record — M18*; §6.8,
+> *Record — M20*); M6 and M8, the C steps of CI and Child, 2026-12-24 (§6.3, *Record — M6*;
+> §6.7, *Record — M8*); and the Close, M21, 2026-12-25, the ten C6s among it (§7, *Record —
+> M21*). The Tests workflow's run on the final tree is the owner's to dispatch (§7).
+> Accepted 2026-12-20, written under the owner's instruction to develop krlib's `_SEC`
+> models by the uslib, uklib and jplib precedent; [the rest of the present paragraph as it
+> stands].
 
 *Landed* (`7a5ea50` to `73426b4`) by fast-forward on 2026-12-25, the tree landed the tree
 gated: the coordinator's checks on the tip, `check_sec_harness.py` exit 0 and
 `gen_sec_points.py --check` current for all ten models. With this record the coordinator
 dated the ten C records' headings in §6 by their C6s' runs and added *Paused* above; the
 plan's **Status** line waits for the Close's review and rework.
+
+**Review and rework.**
+- *The review* (`reviews/M21.md`). A second agent reviewed the Close as it landed by
+  fast-forward on `11f51bd`, its eighteen commits `7a5ea50` to `73426b4` (the ten C6s, the
+  index, README.md and MERGE.md, the carried items, the citation definitions, and the two
+  commits after the gate, `cc1b645` and `73426b4`), with its record as §7's *Record — M21*
+  gives it, the dated C headings and §7's *Paused* (`65902f3`), against §0, KR8, §4, §5, the
+  ten C records' *Remains*, *Decided* and *Carried*, §7, the Close's brief, the builder's
+  scripts, logs and sampler, each product's bench and Term's shared runs, the precedent of
+  JPLIB-SEC-PLAN.md's and UKLIB-SEC-PLAN.md's Closes, and CLAUDE.md's two rules.
+  - No number is wrong. It recomputed every figure of the ten *Speed* sections, the index's
+    table and paragraph, the record's C6 table and Term's quiet-against-shared comparison
+    from the runs' JSON by scripts of its own, each a median of the three valid runs with
+    their range and each ratio the median of the runs' own, each reading its product's
+    valid runs alone; and the comparisons the pages cite, the frames the index names, the
+    struct sizes and the sums over a copy. No valid run shared the machine with a heavy
+    run, and each page's *Measured* says so truly. The two new conventions passed on 3.13,
+    3.11 and pandas 3.1.2; `READ_LAST` and `UNHELD` hold the built model as it behaves,
+    probed value by value on the gate's own Pension build; every item the plan carries to
+    the Close is done or carried with its owner; the gate agreed with the record in every
+    count.
+  - Its nine findings: three gaps in what the tests hold, the UTF-8 convention holding the
+    child's half of the pipe and not the reader's, 27 of the 40 children read in the ANSI
+    code page on Windows, and an alias escaping it (1); the int convention exempting
+    `proj_len` whole and reading no `Data` formula, no lambda cell and no assignment
+    expression (2); `READ_LAST`'s float negative held by nothing (3); one in the gate,
+    `check_anchors.py`, which finds a citation left as text, in no gate, and finding one
+    more page, uklib's (4); and five in the record, the plan and the prose: `f2fe738`'s
+    message on what the sampler saw (5), the record on Term's re-timing (6), the proposed
+    Status line without the pauses (7), README's roadmap (8), and two pages' companions, a
+    docstring's line and M12's heading (9). 35 faults: 12 caught by the gate's tests and
+    checks, 1 by `check_anchors.py` alone, and 22 missed, 8 of them under findings 1 to 3
+    (UD, UE, UF, IB, IC, IE, IF, PB) and 14 doc faults no check of the repository is meant
+    to catch. All nine were accepted, with the coordinator's decisions (the rework's
+    prompt): 1 and 2 as recommended, now, in a rework that changes the shared conventions
+    module; 3's shape accepted and its last class, a fraction below −1, declined; 4
+    accepted, the gate taking `check_anchors.py` and krlib's index held to the pages,
+    uklib's page carried for the owner; 5 to 8 as recommended; 9 (a) and (b) here and (c)
+    the coordinator's.
+- *How each was closed*, in four commits on `65902f3`, the branch's tip, the clean worktree
+  fast-forwarded to it (`git merge --ff-only`); the record's corrections are the
+  coordinator's to land with this paragraph (*Record — M21*, as corrected).
+
+  | Finding | Commit |
+  |---|---|
+  | 1, 2 and 9 (b): the two conventions, the 27 children's `encoding` (10 files, +420 −85) | `e2ac425` |
+  | 3: `READ_LAST`'s shape and kinds (1 file, +49 −4) | `18cb6d0` |
+  | 4: the index held to the pages (1 file, +67) | `b34584e` |
+  | 8 and 9 (a): README.md's roadmap, Cancer's and LTC's companions (3 files, +7 −5) | `db5e26d` |
+  | 4's gate line, 9 (c): §7's gate paragraph, M12's heading | the coordinator's, at landing |
+  | 5, 6 and 7, and the carried items: the record | *Record — M21*, as corrected |
+
+  - *Finding 1* (`e2ac425`). The 27 children read with `text=True` and no `encoding`, the
+    compiled refusals', the unheld References' and the late Reference's of the nine
+    modules but Pension's, each gain `encoding="utf-8", errors="replace"` after `text=True`,
+    `run_compiled`'s form, which is Pension's too (no reason was found for another), by a
+    script that checks each module, the two keywords taken out again, is the original's
+    syntax tree (`scratchpad/m21r/scripts/utf8_encoding.py`). The convention,
+    `test_every_child_the_module_reads_writes_utf_8`, now holds that the module names
+    `subprocess` by that name alone; that it uses only `run`, `Popen`, `call`, `check_call`
+    and `check_output`, each where a call calls it, and an exception class an `except`
+    clause names, any other use failing, an alias by assignment, `getoutput` or
+    `getstatusoutput`, a constant or the module passed on; that every such call passes the
+    env, those two entries exactly, and no `**` keywords; that every such call that reads
+    text, `text` or `universal_newlines` other than `False`, or `encoding` or `errors`,
+    passes `encoding="utf-8"`; and that a child runs. Its docstring says exactly that. UD,
+    UE and UF fail it, each naming its line (*Faults*).
+  - *Finding 2* (`e2ac425`). The rule as first written for the rework, a read of an int
+    Reference only inside a refusal, flagged besides `read_last_mth`'s eleven reads on the
+    ten: `future_horizon_mth` in every model's `Data.model_point_table` and
+    `holiday_max_years_max` in Pension's `Data.pricing_values`, each read through a local,
+    `horizon = future_horizon_mth` and `bound = holiday_max_years_max`, that only refusals
+    read: the Reference's own three refusals, and `bad = table.index[months < -horizon]` (or
+    the holiday rows' `bad`) feeding the refusals past it, nothing reaching what the formula
+    returns. The builder stopped and reported them before changing a model, with three
+    options: (A) the convention follows each value through a formula's locals, statement by
+    statement, no model changing; (B) the eleven formulas rewritten so that each Reference
+    sits in its refusals; (C) each read exempted by name. The coordinator chose (A): (B)
+    would rewrite eleven correct formulas only to suit a test, (C) would turn the rule into
+    a list, and (A) holds what the rule means, that an int Reference reaches nothing but a
+    refusal. `test_every_int_reference_is_a_bound_only_refusals_read` now reads every
+    formula of `Projection` and of `Data`, each `def` and each `name = lambda`, and follows
+    each int Reference's value, `Projection`'s by name and `Data`'s as `data.<name>` there
+    and by name in `Data`'s own formulas: a refusal is an `if` whose body is only `raise`
+    statements and which has no `else`, whose condition and messages may read the value, an
+    assignment expression in the condition carrying it out and failing; an assignment whose
+    value reads it makes each name it binds hold it, a subscript's or attribute's target the
+    name it stores into, and such a name may feed only refusals and further assignments; a
+    plain assignment of nothing held frees a name, an augmented one keeps what its name
+    held; returned, a lambda's body, tested by an `if` that is not a refusal, looped on or
+    read by any other statement, it fails; both branches of an `if` are followed and a
+    loop's body until what it holds settles; and `proj_len` is read backwards, no int
+    Reference reaching the frame it returns. Each int Reference of `Projection` is read
+    somewhere, and `INT_REFERENCES` is held as before. The one Reference a formula computes
+    with, Pension's `Data.read_last_mth`, which `decl_path_last` returns to size
+    `decl_path_array`, is named in `INT_COMPUTED` with its guard, `proj_len`'s refusal of a
+    frame that reads a path past it through `decl_path_beyond`, which the test reads too: an
+    exemption whose read is gone (X2), or whose guard is gone (X1), fails. The ten models
+    pass it unchanged on 3.13, on 3.11 and under pandas 3.1.2. IA, IB, IC, IE and IF fail
+    it, and four faults on the path through locals, where the coordinator asked for two at
+    least: a bound's local reaching the returned table (L1), passed to a call that returns
+    into the table (L2), run as a loop (L3) and passed to a call as a statement of its own
+    (L4); a local freed by a plain assignment and then stored in the returned table passes
+    it (C1) (*Faults*). Its docstring says what counts as a refusal, what a local may feed,
+    when a name is freed and what fails; the 130-character line went with the old docstring
+    (9 (b)).
+  - *Finding 3* (`18cb6d0`). Module-level asserts beside `READ_LAST`, as the module asserts
+    its other lists: each kind of `decl_path_last`'s refusals present; the negative kind as
+    an int and as a float; NaN and both infinities; a fraction above 0 and one between −1
+    and 0, every fraction finite and not whole. `READ_LAST_REFUSALS`, the three messages the
+    modelx test held in a local dict, moves beside it, and
+    `test_read_last_takes_each_refusal_of_decl_path_last`, a static test beside them, holds
+    the kinds to `decl_path_last`'s three refusals read from the model's code, the fixed
+    text of each message, and no other. PB fails the module's collection, PF the new test.
+    No fraction below −1 is added, and `UNHELD` records each value as set, for `READ_LAST`
+    as for `HORIZONS` and `HOLIDAY_BOUNDS`: the review's probe set −1.5, which both engines
+    refuse by different messages, modelx's "not whole … not -1.5" and the compiled model's
+    "0 months or more, not -1" after its truncation, and nothing holds that.
+  - *Finding 4* (`b34584e`; the gate). The rework's gate ran `tools/doccheck.py --keep` and
+    then `tools/check_anchors.py doc/build/check`, which exits 1: 106,169 internal anchor
+    links resolve and none is broken, krlib's 26,527 among them, and no bare regulatory tag
+    is left on a krlib page, but one is on uklib's
+    `products/income_protection/model-sec.html`, the exit's one cause. krlib's pages are
+    clean. The one bare `[std]`, uklib's `products/income_protection/model-sec.md`, stays
+    out of a krlib step, carried for the owner with its command,
+    `tools/gen_citation_links.py lifelib/libraries/uklib` (*Record — M21*, *Carried*); the
+    coordinator adds both commands to §7's gate paragraph at landing. And
+    `test_the_index_s_compiled_speed_is_each_page_s`, in the compiled conventions beside the
+    runner's page test, reads each row of the index's *Compiled speed* table and holds its
+    link to the model's `model-sec.md` and its five figures to the page's *Speed* table's
+    `net_cf` medians and ratio sentence, one row for each model that compiles; read
+    statically, it runs in every suite. D4 and D7 fail it, naming the model and both sets of
+    figures; a figure changed alike on a page and in the index, the review's D2, is beyond
+    it, as the review said.
+  - *Findings 5, 6 and 7* (*Record — M21*, as corrected). *Commits* says that `f2fe738`'s
+    sentence, the sampler finding "nothing else above 3 % of a CPU", is wrong, and what the
+    sampler saw: md_lint at 19:21:20 (98.9 %) in WholeLife's run 3, and an unnamed `python`
+    of 8 s at 19:32:05 (104 %) and `item1_env.py`'s dry run at 19:32:20 (98.9 %) in run 4,
+    the load at 1.47 at 19:32:35. *Departures* 3 gives Term's re-timing in the review's
+    words: run 2 set aside for a start at 3.90, about 05:10, after a burst whose cause is
+    unknown, the sampler having stopped; the load decayed by run 3's first start, 1.42; runs
+    1, 3 and 4 with no heavy run beside them; and `73426b4`'s message, which says nothing
+    but the bench and light commands ran beside them, corrected, both commits being pushed.
+    The Status line *For the coordinator* gives the pauses after "(§7, *Record — M21*).":
+    "The owner paused the work on 2026-12-20 and on 2026-12-22 and resumed it each time;
+    every step either pause stopped inside is done (§7, *Paused*)." It keeps "the Tests
+    workflow's run on the final tree is the owner's to dispatch".
+  - *Findings 8 and 9* (`db5e26d`; `e2ac425`). README.md's roadmap: MERGE.md "has not been
+    revised for frlib, delib or krlib, but for krlib's model pages in its §4". Cancer's and
+    LTC's *Speed* say that the diagnosed cohorts' companion and the 간병연금 cohorts'
+    companion are repeated with the table, each copy's rows under its own points, in the
+    form of Term's, WholeLife's and CI's, filled again from the runs' JSON by the script
+    that filled the ten, no figure changing. The 130-character docstring line is gone with
+    the int convention's rewrite (9 (b)); M12's heading, "its C6 2026-12-24 and
+    2026-12-25", is the coordinator's (9 (c)).
+- *Departures and precisions.*
+  - *An exception class in an `except` clause* is the one use of `subprocess` beside the
+    five functions that the UTF-8 convention lets pass. The coordinator's rule fails "any
+    attribute of `subprocess` that is not one of its five functions called directly";
+    every module catches `subprocess.TimeoutExpired` from `run_compiled` in its stack test,
+    which runs no child, so the rule as written would have failed the ten.
+  - *A refusal is an `if` whose body only raises.* An `if` that binds a name before it
+    raises (`if charges > 1: bad = …; raise …`, Pension's) is not one, so a held value
+    tested there fails, as L2 shows; no held value of the ten is tested so.
+  - *`proj_len`'s other reads pass*, as the coordinator's rule has it: Cancer's and LTC's
+    table checks loop over the age bounds, and only the frame `proj_len` returns is held.
+  - *`READ_LAST`'s shape is asserted at the module's top*, so that a list without a form
+    fails the module's collection, every test of it with it, where a test of its own would
+    fail alone; the module asserts `NONFINITE_CORE` and `UNREADABLE_CORE` so.
+  - *The index test reads the page's figures as text*, as both write them; a page whose
+    ratio sentence is reworded would fail it until the test follows, the ten writing one
+    form.
+  - *`errors="replace"`* replaces a byte the child did not write as UTF-8 where a strict
+    decode would raise; the env makes the child write UTF-8, so the decode replaces
+    nothing.
+- *Gate*, on the final commit, `db5e26d`, from 06:59 to 08:20 on 2026-12-25, through
+  `heavy.sh`, each pytest run with a `--basetemp` of its own, the machine otherwise idle; at
+  most two heavy runs at a time, but for 08:06:54 to 08:12:49, when Pension's module, queued
+  while two shards ran, found the slot the suite had freed and ran beside LTC's shard and
+  Term's, then Immediate's: three at once for six minutes, the builder's slip, those runs'
+  times the higher for it. Logs in `scratchpad/m21r/gate/`.
+
+  | Item | Result | Time | Peak | Load | The Close's gate |
+  |---|---|---|---|---|---|
+  | krlib's suite without the ten SEC modules, `-m "not cython"`, `--big` | 2,525 passed, 21 skipped, 31 deselected: the Close's 2,515 and the index test's ten | 2,518.1 s | 6,990 MiB | 0.25 to 2.05 | 2,515 passed; 2,168.7 s, 7,260 MiB |
+  | The two conventions, the index test and Pension's `read_last` tests, 3.13 | 32 passed | 7.4 s | 163 MiB | 1.22 to 1.36 | the conventions, 20 passed, 3.3 s |
+  | The same on 3.11 (`venv311`) and under pandas 3.1.2 (`venv_pd31`) | 32 passed each | 9.4 s; 8.0 s | | | — |
+  | Each product's `cython_kr` shard by default, `KRLIB_REQUIRE_CYTHON=1`, a build each | each passed, its count the Close's: Term 17, WholeLife 16, CI 15, Medical 25, Cancer 17, LTC 14, Child 15, Pension 16, VA 18, Immediate 16; each stack test's warning its record's bracket (Term, WholeLife, CI and Cancer 256 KiB and not 192, Medical 208, LTC 192 and not 160, Child 320 and not 256, Pension 288 and not 256, VA 320 and not 288, Immediate 160 and not 128) | 267.1 s (Medical) to 1,052.8 s (Cancer) | 922 MiB (Medical) to 4,011 MiB (VA) | 0.31 to 3.06 | the same counts and brackets; 220.5 to 952.5 s |
+  | their compiled conventions' C4 on the committed points (item 4) | passed on every build | 7.1 s (Medical) to 115.9 s (Cancer) | | | 5.5 to 115.8 s |
+  | Pension's module by default, `-m "not cython"` | 383 passed, 293 skipped, 13 deselected: the Close's 382 and the new static test | 397.6 s | 3,274 MiB | 2.33 to 2.54 | 382 passed; 293.9 s, 3,276 MiB |
+  | The other nine modules collected by default (`--collect-only -q`) | Term 805, WholeLife 890, CI 1,013, Medical 1,051, Cancer 1,006, LTC 825, Child 1,627, VA 804, Immediate 514: each the Close's passed, skipped and deselected | 0.9 to 1.3 s each | 97 to 102 MiB | | the same counts |
+  | `doccheck.py --keep` | 625 pages, 0 warnings or errors | 285.4 s | 1,813 MiB | 2.08 to 2.54 | 625, 0; 242.3 s, 1,813 MiB |
+  | `check_anchors.py doc/build/check`, then the build removed | 106,169 resolve, 0 broken; no bare tag on a krlib page; uklib's one `[std]` (carried): exit 1 | 14.6 s | 122 MiB | | not run |
+  | `md_lint.py` on krlib, and on the plan, README.md and MERGE.md each copied apart | 0 each | | | | 0 |
+  | `check_sec_harness.py` | exit 0; 149 statements compared in each pair, uslib's 77 and krlib's 96 set aside; the `FINGERPRINT_RTOL` divergence allowed | 1.7 s | 54 MiB | | the same |
+  | `gen_scaffolding.py lifelib/libraries/krlib --dry-run` | 0 files | | | | 0 files |
+  | `gen_sec_points.py --check`, `gen_sec_fingerprint.py --check` | not run: no model file, no generator and no generator's input changed (`git diff --name-only 65902f3 db5e26d`: README.md, two `model-sec.md` and eleven test modules) | | | | each current, each reproduced |
+  | CSVs | none changed, so no names search was due | | | | none |
+
+  The suite's ten new tests are the index test's; the shards' and the modules' counts are
+  the Close's but Pension's module's one. The worktree is clean after the runs, their
+  bytecode caches and the kept build removed (`git status --ignored`).
+- *Faults*, each in a copy of its own of the final tree (`git archive` of lifelib/,
+  tools/, the requirements and the workflow), one at a time, by
+  `scratchpad/m21r/scripts/faults_rework.py`, each held to the test meant to catch it: 21,
+  19 faults and 2 controls, each as meant, in 22.3 s:
+
+  | Fault | Held to | Result |
+  |---|---|---|
+  | C0 control: both conventions on the ten as committed | the two conventions | pass, 20 |
+  | UD Child's late Reference's child through `_run = subprocess.run`, without the env | the UTF-8 convention | caught, "line 2807: subprocess.run" |
+  | UE Immediate's module reads a child through `subprocess.getoutput` | the same | caught, "line 9146: subprocess.getoutput" |
+  | UF Pension's late Reference's child with `text=True` and no `encoding`, the env kept | the same | caught, "line 11234: text read in the locale's encoding" |
+  | IA Term's `renew_ceiling()` capped at `renew_ceiling_max` | the int convention | caught, "renew_ceiling … renew_ceiling_max returned" |
+  | IB Child's `proj_len` capping the frame at `12 * term_age_max` | the same | caught, "term_age_max reaches the frame it returns" |
+  | IC WholeLife's lambda cell `omega_months = lambda: 12 * omega_age_max` | the same | caught, "omega_months … returned" |
+  | IE Term's `Data.prem_scale_pct`, 100, scaling `sum_assured()`, listed in `INT_REFERENCES` | the same | caught, "sum_assured … Data.prem_scale_pct returned" |
+  | IF Pension's `omega_age` carrying `omega_age_max` out of its refusal by `:=` and computing with it | the same | caught, "an assignment expression carries it out of a refusal" and "returned" |
+  | IF1 the same `:=` alone, the return as shipped | the same | caught, the assignment expression |
+  | L1 Term's horizon local filtering the table it returns, `table = table[months >= -horizon]` | the same | caught, "Data.model_point_table … Data.future_horizon_mth returned" |
+  | L2 Pension's holiday bound's local capping `holiday_max_years` by `np.minimum`, in place of the refusal | the same | caught: the capped values tested by an `if` that is not a refusal, read by its `raise`, and returned |
+  | L3 WholeLife's horizon local running a loop, `for _ in range(horizon)` | the same | caught, "a loop runs on it" |
+  | L4 CI's horizon local passed to `np.minimum` as a statement of its own | the same | caught, "Expr statement reads it" |
+  | C1 control: Term's horizon local freed by `horizon = 0`, then stored in the table it returns | the same | pass |
+  | X1 Pension's `read_last_mth` guard gone: `proj_len`'s refusal no longer reads `decl_path_beyond` | the same | caught, "its guard is gone" |
+  | X2 Pension's exemption naming a read that is gone: `decl_path_last` returns 1573 | the same | caught, "an exemption names no read" |
+  | PB `READ_LAST` without −1.0 | Pension's module, `-k read_last` | caught, the module's collection: the negative kind's forms `{int}` where `{int, float}` |
+  | PF `decl_path_last`'s whole-number refusal dropped | `test_read_last_takes_each_refusal_of_decl_path_last` | caught, two refusals where three |
+  | D4 the index's Cancer and LTC rows' figures swapped | the index test | caught, Cancer's row and LTC's, 2 failed |
+  | D7 the index's Term row left at the shared runs' figures | the same | caught, Term's row |
+
+*Landed* (`e2ac425`, `18cb6d0`, `b34584e`, `db5e26d`) by fast-forward on 2026-12-25, the
+tree landed the tree gated: the coordinator's checks on the tip, `check_sec_harness.py` exit
+0, `gen_sec_points.py --check` current for all ten models, and the two conventions and the
+index test, 30 passed. With it the coordinator added `--keep` and `check_anchors.py` to §7's
+*The gate*, gave M12's heading both dates of its runs (9 (c)), placed §4's *Decided at the
+review of the Close* and set the plan's **Status** line.
 
 ---
 
