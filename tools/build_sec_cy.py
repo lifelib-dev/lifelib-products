@@ -1,9 +1,10 @@
-"""Compile a uslib, uklib or jplib SEC model: a command line over the library's own tool.
+"""Compile a uslib, uklib, jplib or krlib SEC model: a command line over its library's tool.
 
 The build tool ships at the root of each library that holds SEC models, or is to:
-``lifelib/libraries/uslib/build_sec_cy.py``, ``lifelib/libraries/uklib/build_sec_cy.py`` and
-``lifelib/libraries/jplib/build_sec_cy.py``, one file in all three, jplib's copied from
-uklib's at its M0, before its first SEC model, for its toolchain test.  It lives there, and
+``lifelib/libraries/uslib/build_sec_cy.py``, ``lifelib/libraries/uklib/build_sec_cy.py``,
+``lifelib/libraries/jplib/build_sec_cy.py`` and ``lifelib/libraries/krlib/build_sec_cy.py``,
+one file in all four, jplib's copied from uklib's at its M0 and krlib's from jplib's at its
+own, each before its library's first SEC model, for its toolchain test.  It lives there, and
 not here, because lifelib takes a library and not this repository's ``tools/``: while the
 tool lived here, the libraries' ``run_sec.py --cython`` and the build commands their
 ``model-sec.md`` pages give named a script that lifelib does not have, and nothing in
@@ -15,15 +16,19 @@ harness.  It takes a product as this repository's tools take one, from any worki
 directory: a product directory of one of the libraries here, ``<lib>/<product>``, as
 ``uslib/term_life``, or a product's folder name alone where only one library's product of
 that name holds a ``*_SEC`` model, as ``term_assurance`` names uklib's
-(:func:`product_directory`).  Two of jplib's products share a folder name with uslib's,
-``term_life`` and ``whole_life``, and krlib's too: while jplib's holds no ``*_SEC`` model
-the name alone is uslib's, and from jplib's ``Term_JP_SEC`` on a bare ``term_life`` names a
-product with one in two libraries and is refused as ambiguous, naming both, as is
-``whole_life`` from ``WholeLife_JP_SEC`` on (JPLIB-SEC-PLAN.md J4).  So every example here
-names a uslib product by its library.  It then runs the tool of the product's library, with
-the same options (:func:`library_tool`).  A product directory outside the libraries here, a
-copy of one, is built by a library's tool run as a script, which takes any product
-directory.  ``tools/bench_sec_cy.py`` reads products through it too.
+(:func:`product_directory`).  Five of krlib's products share a folder name with another
+library's: ``term_life`` and ``whole_life`` with uslib's and jplib's, ``cancer`` with
+jplib's, and ``immediate_annuity`` and ``variable_annuity`` with uslib's.  A bare name of a
+product with a ``*_SEC`` model in two libraries or more is refused as ambiguous, naming
+each library with one: ``term_life`` and ``whole_life`` already, naming uslib and jplib,
+and krlib too from ``Term_KR_SEC`` and ``WholeLife_KR_SEC`` on; ``cancer``, jplib's alone
+until then, from ``Cancer_KR_SEC`` on; and ``immediate_annuity`` and ``variable_annuity``,
+uslib's alone until then, from ``Immediate_KR_SEC`` and ``VA_KR_SEC`` on
+(JPLIB-SEC-PLAN.md J4, KRLIB-SEC-PLAN.md KR4).  So every example here names a uslib
+product by its library.  It then runs the tool of the product's library, with the same
+options (:func:`library_tool`).  A product directory outside the libraries here, a copy of
+one, is built by a library's tool run as a script, which takes any product directory.
+``tools/bench_sec_cy.py`` reads products through it too.
 
 Usage::
 
@@ -78,10 +83,12 @@ def product_directory(arg):
     this repository, from any working directory.  ``<lib>/<product>`` names that library's,
     as ``uslib/term_life`` does, with an SEC model or without.  A product's folder name
     alone names the product of that name in the one library where it holds a ``*_SEC``
-    model, so ``term_assurance`` is uklib's.  ``term_life`` is uslib's while jplib's and
-    krlib's ``term_life`` hold none; from jplib's ``Term_JP_SEC`` on it names a product
-    with one in two libraries, and is refused, naming both, ``uslib/term_life`` and
-    ``jplib/term_life``, and so is ``whole_life`` from ``WholeLife_JP_SEC`` on.
+    model, so ``term_assurance`` is uklib's.  A name whose products hold one in two
+    libraries or more is refused, naming each, ``uslib/term_life`` and ``jplib/term_life``
+    for ``term_life``, and so is ``whole_life``; from krlib's ``Term_KR_SEC`` and
+    ``WholeLife_KR_SEC`` on each names krlib's too, and ``cancer``, ``immediate_annuity``
+    and ``variable_annuity``, which krlib's products share with jplib's and uslib's, are
+    refused from ``Cancer_KR_SEC``, ``Immediate_KR_SEC`` and ``VA_KR_SEC`` on.
 
     Anything else raises ``ValueError``, listing the candidates.  For ``<lib>/<product>``
     they are the libraries, or that library's products.  For a folder name they are the
@@ -157,11 +164,12 @@ def library_tool(product_dir):
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="python tools/build_sec_cy.py",
-        description="Compile a uslib, uklib or jplib SEC model with modelx-cython, by "
-                    "the library's own build_sec_cy.py (USLIB-SEC-PLAN.md D12, "
-                    "UKLIB-SEC-PLAN.md U4, JPLIB-SEC-PLAN.md J4).")
+        description="Compile a uslib, uklib, jplib or krlib SEC model with "
+                    "modelx-cython, by the library's own build_sec_cy.py "
+                    "(USLIB-SEC-PLAN.md D12, UKLIB-SEC-PLAN.md U4, JPLIB-SEC-PLAN.md J4, "
+                    "KRLIB-SEC-PLAN.md KR4).")
     parser.add_argument(
-        "product", help="a product directory, or a uslib, uklib or jplib product: "
+        "product", help="a product directory, or a uslib, uklib, jplib or krlib product: "
                         "<lib>/<product>, or its folder name where only one library's "
                         "product of that name holds a *_SEC model")
     parser.add_argument(
