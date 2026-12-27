@@ -1764,9 +1764,18 @@ class SecTests:
     def test_a_compiled_model_clears_no_cache_when_a_reference_is_set(self, cases,
                                                                       sec_build, tmp_path):
         """Compiled, a point that has computed keeps its values when a Reference is set, and
-        one made afterwards takes it, as the page tells a user."""
+        one made afterwards takes it, as the page tells a user.
+
+        A model whose basis lies in tables alone has no Reference to show it on, and is held
+        to that: no Reference of its two Spaces is a float.  It does not skip, for a skipped
+        compile test fails in the ``cython_de`` job.
+        """
         if cases.stale is None:
-            pytest.skip(f"no Reference of {cases.sec} moves a projection")
+            with reading(model_path(cases.sec), "tables") as model:
+                floats = [f"{space.name}.{name}" for space in (model.Projection, model.Data)
+                          for name, value in space.refs.items() if isinstance(value, float)]
+            assert floats == [], f"{floats} could move a projection: give Cases.stale one"
+            return
         ref, value, cell, args = cases.stale
         build = sec_build(cases.sec)
         folder = compiled_case(build, tmp_path / "stale")
