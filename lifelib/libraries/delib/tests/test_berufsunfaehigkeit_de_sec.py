@@ -713,15 +713,19 @@ def test_a_mixed_group_is_the_sum_of_its_parts(tmp_path):
             assert frame_mismatches(total, frames[1], rtol=1e-9, atol=1e-12) == []
 
 
-def test_a_declared_ratio_is_billed_from_the_next_anniversary(tmp_path):
+def test_a_declared_ratio_is_billed_from_the_next_anniversary(tmp_path, sec_model):
     """A *Beitragsverrechnung* is declared for a policy year.  The one under way keeps the
     ratio it opened on, and today's bills the years after it.
 
     Point 20's contract, 18 months in force, pays 144.97 a month at 0.70, and 124.26 at the
     0.60 declared since, from month 6, its second anniversary.  On that anniversary, 24
     months in, it pays 124.26 at once; and paid quarterly, 22 months in, it has no bill left
-    of the old year.  Neither is asked what that one was billed at.
+    of the old year.  Neither is asked what that one was billed at.  A policy issued at the
+    valuation date or after it opens no such year, nor is it in one before its issue.
     """
+    for label in (1, 24):
+        p = point(sec_model, label)
+        assert not any(p.is_opening_year(t) for t in range(p.t_entry() + 13)), label
     today = {"beitragsverrechnung": 0.60, "pols_actv_init": 1.0}
     asked, not_asked = ({"beitragsverrechnung_init": ratio} for ratio in (0.70, None))
     quarterly = {"prem_mode": "quarterly", "freq_load_init": 1.03}
@@ -891,6 +895,7 @@ def test_a_rente_no_payment_reads_is_not_asked_for(tmp_path):
 
 @pytest.mark.parametrize("file, base, mth, key, least, most", [
     (CLAIMS, 7, 200, 9, 1800.0, 1800.0),
+    (CLAIMS, 7, 200, 12, 1800.0, 1800.0),
     (CLAIMS, 7, 200, 13, 1800.0 * 1.02, 1800.0 * 1.02),
     (CLAIMS, 14, 126, 6, 1200.0 * 1.03 ** 10, 1200.0 * 1.03 ** 10),
     (CLAIMS, 14, 126, 7, 1200.0 * 1.03 ** 9, 1200.0 * 1.03 ** 9),

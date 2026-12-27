@@ -1286,14 +1286,14 @@ committed points, the splice grid, the contract's longest frames and where the c
 simulation by month and claim duration, written from `technical-notes.md` alone, gives the
 cash flows of sixty-four random contracts to 4e-13, forty-eight of them in force with up to
 forty claims, each on an amount of its own. The module: 195 tests in its default run and 9
-compile tests, and 31 more on the full grid, which has not been run since the review below.
-Of 81 faults put into the model one at a time, it sees 78. The other three move no number
-and no verdict: claims past the ultimate year counted at another month of it, which all have
-the same rates; and two checks' tolerances that do not grow with the count, whose rounding
-stays below them even on a million contracts. Fourteen of the 81 lie in the lines the review
-changed. Another 29 were written for those lines and have not been run: in the refusal of a
-ratio on new business, in what `Data` hands on where nothing reads a column, in the
-companions' band, and in `is_opening_year(t)` and `prem_zahl_ratio(t)`.
+compile tests, and 31 more on the full grid. Of 110 faults put into the model one at a time,
+it sees 106. The other four move no number and no verdict: claims past the ultimate year
+counted at another month of it, which all have the same rates; two checks' tolerances that
+do not grow with the count, whose rounding stays below them even on a million contracts; and
+`is_opening_year(t)` without its `is_active(t)`, for `policy_year(t)` is 1 before issue.
+Forty-three of the 110 lie in the lines the review changed. Two of those passed at first,
+the uplift of a clause not elected read as the file has it, and a claim's raise a month
+early in the band it is held to, and each has a case now.
 
 **Review.** The model was then reviewed by a reader who had not built it. A simulation of
 the reader's own agrees with it on 42 random contracts in force to 5e-15, and no test was
