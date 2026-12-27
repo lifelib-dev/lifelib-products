@@ -840,28 +840,31 @@ def test_what_nothing_asks_for_is_handed_on_as_it_is_given(tmp_path):
     """The premium of a contract with no instalment left and the amounts of claims past the
     *Leistungsendalter* reach the projection as the files hold them, however wrong, so that
     whatever came to read them would show it; a blank, and what is no finite number, is
-    0."""
+    0.  And a level premium's *Beitragsdynamik* is 0, and the uplift of a clause not elected
+    1, whatever stands there."""
     given = {"gross_prem_ann": -5.0, "freq_load_init": 105.0, "risk_factor": 0.0,
              "beitragsverrechnung_init": 60.0, "beitragsverrechnung": 70.0}
-    table = CASES.committed().loc[[14, 14, 18]].set_axis(
-        pd.RangeIndex(1, 4, name="point_id"))
-    table = put(3, wiedereingliederung_months=0)(put(1, duration_mth=493, **given)(
-        put(2, duration_mth=493, **dict.fromkeys(given))(table)))
+    source = [7, 14, 14, 18]
+    table = CASES.committed().loc[source].set_axis(pd.RangeIndex(1, 5, name="point_id"))
+    table = put(4, wiedereingliederung_months=0)(put(2, duration_mth=493, **given)(
+        put(3, duration_mth=493, **dict.fromkeys(given))(table)))
+    table = put(1, beitragsdyn_rate=5.0, au_uplift=None)(table)
     def odd(frame):
         rente = frame["rente_pay_pp_init"].astype(object)
         for i, value in enumerate((-7.0, None, math.inf), start=len(frame) - 3):
             rente.iloc[i] = value
         return frame.assign(rente_pay_pp_init=rente)
-    cuts = CASES.companions(table, source=[14, 14, 18])
+    cuts = CASES.companions(table, source=source)
     folder = CASES.inputs(tmp_path, table, {
         file: (lambda frame, cut=cut: odd(cut(frame))) for file, cut in cuts.items()})
     with reading(folder, "given") as model:
         data = model.Data
         for column, value in given.items():
-            assert data.cells[column]()[:2].tolist() == [value, 0.0], column
+            assert data.cells[column]()[1:3].tolist() == [value, 0.0], column
+        assert (data.beitragsdyn_rate()[0], data.au_uplift()[0]) == (0.0, 1.0)
         assert data.inforce_claims()["rente_pay_pp_init"].tolist()[-3:] == [-7.0, 0.0, 0.0]
         assert data.inforce_runoff()["rente_pay_pp_init"].tolist()[-3:] == [-7.0, 0.0, 0.0]
-        assert raised(point(model, 3).result_cf) is None
+        assert raised(point(model, 4).result_cf) is None
 
 
 def test_a_rente_no_payment_reads_is_not_asked_for(tmp_path):
