@@ -2616,8 +2616,16 @@ that report after what it holds, ``FRV_DE_S`` ``result_fund`` and ``BU_DE_S``
 are the frame's.
 """
 
-FINGERPRINT_RTOL = 1e-12
-"""C2's tolerance: relative, floored at the same fraction of the column's own magnitude."""
+FINGERPRINT_RTOL = 1e-10
+"""C2's tolerance: relative, floored at the same fraction of the column's own magnitude.
+
+uslib's is 1e-12.  A monthly decrement is a count times ``1 - (1 - q) ** (1/12)``, whose
+subtraction magnifies the last bit a platform's ``pow`` returns: on a libm that rounds
+otherwise than Linux's, RLV_DE_SEC's first month of deaths parts from the fingerprint
+frozen here by 4e-12, and krlib's do on macOS, for which it holds its own to 1e-10 too
+(``tools/check_sec_harness.py``'s ``DIVERGENCES``; DELIB-SEC-PLAN.md G3).  The splice
+compares at 1e-9, so nothing it sees passes here.
+"""
 
 
 def fingerprint_months(rows):
@@ -2731,12 +2739,13 @@ def fingerprint_mismatches(frozen, model):
 
     The same points in the same order, frames of the same length, and the same reports
     with the same columns in the same order, exactly.  Then each column, at the months the
-    freeze names: its values, each held to ``1e-12 * scale``, its scale held the same way,
-    so that a spike in a month the freeze does not name is still seen, and its sum to
-    ``1e-12 * rows * scale``; and each to 1e-12 of the larger of the two where that is
-    larger still (:data:`FINGERPRINT_RTOL`).  So a frozen zero is compared as finely as
-    the column's own magnitude allows and no finer, and a column whose scale is 0, such as
-    the conversion credits at the shipped zero conversion rates, must stay exactly 0.
+    freeze names: its values, each held to ``FINGERPRINT_RTOL * scale``, its scale held the
+    same way, so that a spike in a month the freeze does not name is still seen, and its
+    sum to ``FINGERPRINT_RTOL * rows * scale``; and each to :data:`FINGERPRINT_RTOL`, 1e-10,
+    of the larger of the two where that is larger still.  So a frozen zero is compared as
+    finely as the column's own magnitude allows and no finer, and a column whose scale is
+    0, such as the conversion credits at the shipped zero conversion rates, must stay
+    exactly 0.
 
     Returns readable lines, empty when the model reproduces the freeze.
     """

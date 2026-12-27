@@ -113,11 +113,15 @@ product specs between two marker lines. `tools/check_sec_harness.py`, a step of 
 job, holds each library's copy to uslib's outside those lines. No test of delib reads
 another library's file (CLAUDE.md).
 
-Two names differ, and `DIVERGENCES` in the tool says why. A fingerprint freezes the cash
+Three names differ, and `DIVERGENCES` in the tool says why. A fingerprint freezes the cash
 flows and the counts behind them, `result_cf` and `result_pols`, which every SEC model of
 the other libraries has by month. delib's S models name their second report after what it
 holds, and half set it out by policy year: `FINGERPRINT_REPORTS` names delib's, and
-`_point_frames` takes of them those a model has by month.
+`_point_frames` takes of them those a model has by month. And `FINGERPRINT_RTOL` is 1e-10
+and not 1e-12, as in krlib, where the owner decided it on the first run on macOS: a monthly
+decrement subtracts a power from 1, which magnifies the last bit the platform's `pow`
+returns. `RLV_DE_SEC`'s first month of deaths parts by 4e-12 on a libm that rounds otherwise
+(§7).
 
 ### G4 — One set of tools
 

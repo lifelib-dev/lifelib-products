@@ -1002,7 +1002,8 @@ def test_today_s_minimum_sum_tests_no_contract_already_paid_up():
     with reading(model_path(SEC), "shipped") as was:
         bought = point(was, 11).bfz_si_pp()
         assert bought == pytest.approx(21_403.0767, abs=1e-4)
-        assert bought == CASES.committed().at[24, "bfz_si_pp_init"]
+        assert bought == pytest.approx(
+            CASES.committed().at[24, "bfz_si_pp_init"], rel=1e-12)
         assert point(was, 25).bfz_fails() and point(was, 25).pols_if(6) == 0.0
         with reading(model_path(SEC), "raised", {"bfz_min_si": 30_000.0}) as model:
             for label in (23, 24):

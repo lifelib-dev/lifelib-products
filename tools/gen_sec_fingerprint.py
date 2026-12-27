@@ -7,7 +7,8 @@ So before a product's C step changes anything, what its Phase 1 model computes i
 brief and in a form a reviewer can read: for every point of the committed SEC table, each
 column of ``result_cf()`` and ``result_pols()``, or for delib of whichever reports its model
 has by month, its sum, its largest absolute value and its values at five fixed months
-(§5.4).  C2 then holds every later version of the model to it, to 1e-12 relative.
+(§5.4).  C2 then holds every later version of the model to it, to 1e-12 relative, or to
+1e-10 in krlib and delib (``tools/check_sec_harness.py``'s ``DIVERGENCES``).
 
 The freeze is a literal, ``FINGERPRINT = {...}``, in the product's own test module, between
 two marker lines that name the model::

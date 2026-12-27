@@ -195,6 +195,9 @@ DIVERGENCES = {
                  "last bits magnified by the subtraction (the Tests run dispatched on "
                  "d2714a3); T2's 1e-9 sees nothing that 1e-10 misses (KRLIB-SEC-PLAN.md "
                  "§4, Decided at the first CI run)",
+        "delib": "C2 at 1e-10, as krlib's and for its reason: on a libm that rounds "
+                 "otherwise than Linux's, RLV_DE_SEC's first month of deaths parts from "
+                 "the fingerprint by 4e-12 (DELIB-SEC-PLAN.md G3)",
     },
 }
 
