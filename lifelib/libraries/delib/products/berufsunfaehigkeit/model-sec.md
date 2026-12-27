@@ -544,3 +544,7 @@ model to what every `_DE_SEC` model must do.
   its runner.
 - **The committed table and its companions** are what `BU_DE_S` generates, and every
   committed point computes what it computed when it was frozen.
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[std]: #delib-std
+<!-- END generated citation links -->
