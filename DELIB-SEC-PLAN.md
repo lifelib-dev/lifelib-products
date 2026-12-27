@@ -465,9 +465,10 @@ a policy in force at its next anniversary; today's tariff does not.
 
 **Record — M1 and M2.** `3fce85e`. Twenty-three points: fourteen twins, seven restated in
 force, two issued later. Bit for bit with modelx compiled, on the committed points, the
-splice grid, the contract's longest frames and where the caps bind. A block point's `net_cf`
-takes 0.162 ms compiled, 1.82 ms in the export and 62.7 ms in modelx. The module: 132 tests
-in its default run and 8 compile tests, and 22 more on the full grid.
+splice grid, the contract's longest frames and where the caps bind. The compiled model ran
+11 times as fast as its export and 386 times as fast as modelx, on the machine of that day;
+the page has the close's figures. The module: 132 tests in its default run and 8 compile
+tests, and 22 more on the full grid.
 
 **Review.** The template was then reviewed by a reader who had not built it, before a
 product copied it. Every number it had been tested for held: sixty random points issued at

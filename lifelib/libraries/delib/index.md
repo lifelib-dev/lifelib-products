@@ -166,6 +166,28 @@ model.
 | Berufsunfähigkeitsversicherung | [`BU_DE_SEC`](products/berufsunfaehigkeit/model-sec.md) | its guaranteed premium and *Ratenzahlungszuschlag*, the ratio its bills are at until the next anniversary, the share still *aktiv*, and its claims, those in payment by the months since their onset and those in their run-off by the months since they ended |
 | Pflegerentenversicherung | [`Pflege_DE_SEC`](products/pflegerentenversicherung/model-sec.md) | its guaranteed *Beitrag* and the *Beiträge* it has paid, the share still active, and its lives in care, those past the *Karenzzeit* by *Pflegegrad*, with what the *Leistungsdynamik* has made of their annuities, and those inside it by the months they have served |
 
+**Compiled speed.** Each `model-sec.md` also records what compiling buys, timed by
+`tools/bench_sec_cy.py`: one block of the committed model points repeated, each engine in a
+process of its own, the fastest of three runs. The figures below are `net_cf(t)` summed over
+each point's frame, the projection alone, in milliseconds a point. All ten were timed one
+after another on one 4-CPU Linux machine with nothing else running, and their frames differ
+in length, so the figures compare engines within a row better than products across rows. The
+export is the model as plain Python, `modelx`'s export, before compiling; `modelx` is the
+`_SEC` model itself.
+
+| Product | Model | Compiled | Export | modelx | Compiled vs export | Compiled vs modelx |
+|---|---|---|---|---|---|---|
+| Kapitallebensversicherung | [`KLV_DE_SEC`](products/kapitallebensversicherung/model-sec.md) | 0.312 ms | 3.29 ms | 105 ms | 10.5× | 336× |
+| Klassische Rentenversicherung | [`RV_DE_SEC`](products/klassische_rentenversicherung/model-sec.md) | 0.74 ms | 8.15 ms | 271 ms | 11.0× | 366× |
+| Fondsgebundene Rentenversicherung | [`FRV_DE_SEC`](products/fondsgebundene_rentenversicherung/model-sec.md) | 0.536 ms | 5.35 ms | 173 ms | 10.0× | 322× |
+| Indexpolice | [`Index_DE_SEC`](products/indexpolice/model-sec.md) | 0.269 ms | 2.51 ms | 70.1 ms | 9.4× | 261× |
+| Basisrente | [`Basis_DE_SEC`](products/basisrente/model-sec.md) | 0.712 ms | 6.7 ms | 230 ms | 9.4× | 323× |
+| Riester-Rente | [`Riester_DE_SEC`](products/riester_rente/model-sec.md) | 0.563 ms | 6.61 ms | 216 ms | 11.7× | 383× |
+| Sofortrente | [`Sofort_DE_SEC`](products/sofortrente/model-sec.md) | 0.705 ms | 9.43 ms | 257 ms | 13.4× | 364× |
+| Risikolebensversicherung | [`RLV_DE_SEC`](products/risikolebensversicherung/model-sec.md) | 0.261 ms | 2.52 ms | 73.7 ms | 9.6× | 282× |
+| Berufsunfähigkeitsversicherung | [`BU_DE_SEC`](products/berufsunfaehigkeit/model-sec.md) | 2.87 ms | 71 ms | 1,350 ms | 24.7× | 472× |
+| Pflegerentenversicherung | [`Pflege_DE_SEC`](products/pflegerentenversicherung/model-sec.md) | 3.9 ms | 76.8 ms | 1,840 ms | 19.7× | 470× |
+
 ### The ten products
 
 **Kapitalbildende Lebensversicherung und private Rentenversicherung (Schicht 3)**

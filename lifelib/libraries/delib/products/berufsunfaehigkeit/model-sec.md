@@ -490,14 +490,23 @@ the same way.
 
 ### Speed
 
-`python tools/bench_sec_cy.py delib/berufsunfaehigkeit` times one block run on three
-engines: modelx, the export and the compiled model. Each runs the committed table repeated,
-in a process of its own, projecting and releasing a point at a time as `run_sec.py --block`
-does. `net_cf` is `net_cf(t)` summed over the frame, the projection alone, as
-`basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`; `result_cf` is the report, which
-builds a DataFrame for each point.
+`python tools/bench_sec_cy.py delib/berufsunfaehigkeit --modelx-copies 2` times one block
+run on three engines: modelx, the export and the compiled model. Each runs the committed
+table repeated, modelx twice, in a process of its own, projecting and releasing a point at a
+time as `run_sec.py --block` does. `net_cf` is `net_cf(t)` summed over the frame, the
+projection alone, as `basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`; `result_cf` is
+the report, which builds a DataFrame for each point.
 
-SPEED-TABLE-PENDING
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,000 | 2.87 ms | 3.62 ms | 136 MB |
+| export | 600 | 71 ms | 71.7 ms | 101 MB |
+| modelx | 48 | 1,350 ms | 1,410 ms | 305 MB |
+
+On `net_cf` the compiled model runs 24.7 times its export and 472 times modelx. Each time is
+the fastest of three runs, on 4 vCPUs of an Intel Xeon at 2.10 GHz with Python 3.13 and gcc
+13.3 at a load of 1.0 to 1.1, taken 2026-12-27; the engines agreed on the block's `net_cf`
+to 1e-9.
 
 ## Tests
 

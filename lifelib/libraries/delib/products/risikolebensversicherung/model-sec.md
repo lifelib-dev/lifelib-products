@@ -352,14 +352,14 @@ builds a DataFrame for each point.
 
 | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
 |---|---|---|---|---|
-| compiled | 6,003 | 0.162 ms | 0.51 ms | 87 MB |
-| export | 621 | 1.82 ms | 2.27 ms | 87 MB |
-| modelx | 138 | 62.7 ms | 72.5 ms | 109 MB |
+| compiled | 6,003 | 0.261 ms | 0.765 ms | 86 MB |
+| export | 621 | 2.52 ms | 3.25 ms | 86 MB |
+| modelx | 138 | 73.7 ms | 82.2 ms | 109 MB |
 
-On `net_cf` the compiled model runs 11.2 times its export and 386 times modelx. Each time is
-the fastest of three runs, on 4 vCPUs of an Intel Xeon at 2.30 GHz with Python 3.13 and
-gcc 13.3 at a load below 2, taken 2026-12-23; the engines agreed on the block's `net_cf` to
-1e-9.
+On `net_cf` the compiled model runs 9.6 times its export and 282 times modelx. Each time is
+the fastest of three runs, on 4 vCPUs of an Intel Xeon at 2.10 GHz with Python 3.13 and gcc
+13.3 at a load of 0.9 to 1.2, taken 2026-12-27; the engines agreed on the block's `net_cf`
+to 1e-9.
 
 ## Tests
 

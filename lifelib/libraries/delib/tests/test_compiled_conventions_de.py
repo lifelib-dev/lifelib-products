@@ -460,6 +460,57 @@ def test_the_runner_and_its_page_build_with_the_library_s_own_tool(sec_name):
         f"{sec_name}'s model-sec.md names tools/build_sec_cy.py, which lifelib has not")
 
 
+# index.md's row for a model: its name, and the page it links.
+INDEX_MODEL = re.compile(r"\[`(\w+)`\]\((products/\w+/model-sec\.md)\)")
+
+
+def _index_speeds():
+    """``{model: (page, figures)}`` of the *Compiled speed* table of delib's ``index.md``:
+    the page a row links, and its five figures as the row writes them, ``net_cf`` a point
+    compiled, as the export and in modelx, and the two ratios."""
+    text = (LIB / "index.md").read_text(encoding="utf-8")
+    table = text[text.index("**Compiled speed.**"):].split("\n\n")[1]
+    header, rule, *lines = table.split("\n")
+    assert header.startswith("| Product | Model |") and rule.startswith("|---"), header
+    rows = {}
+    for line in lines:
+        _, model, *figures = [cell.strip() for cell in line.strip("|").split("|")]
+        name, page = INDEX_MODEL.fullmatch(model).groups()
+        assert len(figures) == 5 and name not in rows, line
+        rows[name] = page, tuple(figures)
+    return rows
+
+
+def _page_speeds(sec_name):
+    """The same five figures as ``sec_name``'s page gives them under *Speed*: its table's
+    ``net_cf`` column, and the two ratios of the sentence below it."""
+    page = (model_path(sec_name).parent / "model-sec.md").read_text(encoding="utf-8")
+    speed = page[page.index("\n### Speed\n"):page.index("\n## Tests\n")]
+    rows = [[cell.strip() for cell in line.strip("|").split("|")]
+            for line in speed.split("\n") if line.startswith("| ")]
+    of = {row[0]: row[2] for row in rows}
+    ratios = re.search(r"On `net_cf` the compiled model runs ([\d.,]+) times its export "
+                       r"and ([\d.,]+) times modelx", " ".join(speed.split()))
+    return (of["compiled"], of["export"], of["modelx"],
+            *(f"{ratio}\u00d7" for ratio in ratios.groups()))
+
+
+@pytest.mark.parametrize("sec_name", EC_MODELS)
+def test_the_index_s_compiled_speed_is_each_page_s(sec_name):
+    """The row of ``index.md`` for ``sec_name`` links its page and restates its figures.
+
+    No test can hold a time to the run it came from.  But a row swapped with another, or
+    left at an earlier run beside a page timed anew, fails here, and so does a row for a
+    model that does not compile, and a model without one (KRLIB-SEC-PLAN.md §4, *Decided at
+    the review of the Close*, whose rule and test these are).
+    """
+    rows = _index_speeds()
+    assert sorted(rows) == sorted(EC_MODELS)
+    page, figures = rows[sec_name]
+    assert LIB / page == model_path(sec_name).parent / "model-sec.md"
+    assert figures == _page_speeds(sec_name)
+
+
 @compiles
 def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
     """C3: the compiled model's declarations, and its generated C, are C.

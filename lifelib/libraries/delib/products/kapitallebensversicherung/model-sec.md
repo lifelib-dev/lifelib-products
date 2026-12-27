@@ -526,7 +526,16 @@ does. `net_cf` is `net_cf(t)` summed over the frame, the projection alone, as
 `basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`; `result_cf` is the report, which
 builds a DataFrame for each point.
 
-SPEED-TABLE-PENDING
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,021 | 0.312 ms | 0.8 ms | 88 MB |
+| export | 621 | 3.29 ms | 3.76 ms | 88 MB |
+| modelx | 135 | 105 ms | 110 ms | 108 MB |
+
+On `net_cf` the compiled model runs 10.5 times its export and 336 times modelx. Each time is
+the fastest of three runs, on 4 vCPUs of an Intel Xeon at 2.10 GHz with Python 3.13 and gcc
+13.3 at a load of 0.9 to 1.1, taken 2026-12-27; the engines agreed on the block's `net_cf`
+to 1e-9.
 
 ## Tests
 
