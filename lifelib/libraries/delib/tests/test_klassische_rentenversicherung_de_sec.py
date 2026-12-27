@@ -17,7 +17,6 @@ T1 on the committed points, the frame and count conventions, C3 and C5 are
 the registry.
 """
 import math
-import os
 import textwrap
 
 import pandas as pd
@@ -894,7 +893,6 @@ def test_an_opening_account_is_refused_where_it_cannot_be_and_nowhere_else(tmp_p
     table, path = CASES.committed(), tmp_path / "table.csv"
     apart = {"spread_diff_pp_init": 0.0}
     with reading(model_path(SEC), "opening") as model:
-        file = os.path.relpath(path, model.Data.input_dir())
         for label, values, refused in (
                 (15, {"prem_gross_pp": 180.1}, None),
                 (15, {"prem_gross_pp": 179.9}, A_YEAR_S),
@@ -917,9 +915,9 @@ def test_an_opening_account_is_refused_where_it_cannot_be_and_nowhere_else(tmp_p
                 (19, {"duration_mth": 48, **apart}, APART),
                 (19, {"duration_mth": 49, **apart}, None)):
             put(label, **values)(table).to_csv(path)
-            model.Data.model_point_file = file
+            model.Data.model_point_file = str(path)
             assert raised(model.Data.model_point_table) == (
-                refused and f"ValueError: {file}: {refused}; it is not at point_id "
+                refused and f"ValueError: {path}: {refused}; it is not at point_id "
                             f"[{label}]"), (label, values)
 
 

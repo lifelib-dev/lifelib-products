@@ -1562,6 +1562,13 @@ beside it (G3). The sister libraries' tests had been run before that commit and 
 it, so the gates above missed it. krlib's test now holds krlib's own entry whatever other
 library has one, and delib's suite holds delib's three.
 
+Its first delib module on Windows, `RLV_DE_SEC`'s, failed on two tests that every module
+takes. They gave the model its table by a path relative to the library, and none leads there
+from another drive: GitHub's Windows runners keep the checkout on D: and the temporary
+folder on C:. A test of `RV_DE_SEC`'s own did the same. The three give the whole path now.
+With `os.path.relpath` made to refuse as Windows' does, the ten modules failed 21 times on
+this machine before the change and pass since.
+
 **What is open.** What else GitHub finds is on pull request 58. One other branch,
 `claude/frlib-sec-models-3b4948`, adds its library to the same shared files, and will meet
 this one there as this one met krlib's. Pull request 59 changes the build tool and the

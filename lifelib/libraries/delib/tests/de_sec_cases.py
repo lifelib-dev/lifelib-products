@@ -1178,11 +1178,12 @@ class SecTests:
         message states the rule and names every point at fault.
 
         The table is written with plain ``to_csv``, so a value here is no neighbour of its
-        bound: pandas' parser read a text of 17 digits an ulp off before 3.1."""
+        bound: pandas' parser read a text of 17 digits an ulp off before 3.1.  The model is
+        given its whole path, since none leads from the library to a temporary folder on
+        another drive, where GitHub's Windows runners keep theirs."""
         table = cases.committed()
         found = []
         with reading(model_path(cases.sec), "table") as model:
-            home = model.Data.input_dir()
             path = tmp_path / "table.csv"
             for column, (rule, bad) in cases.columns.items():
                 assert column in table.columns, column
@@ -1191,7 +1192,7 @@ class SecTests:
                 for value in (None, "x1", *NOT_FINITE[1:], *more, *bad):
                     put(labels[0], **{column: value})(
                         put(labels[1], **{column: value})(table)).to_csv(path)
-                    model.Data.model_point_file = os.path.relpath(path, home)
+                    model.Data.model_point_file = str(path)
                     got = raised(model.Data.model_point_table)
                     want = f"{column} must be {rule}; it is not at point_id {labels}"
                     if got is None or not (got.startswith("ValueError: ")
@@ -1208,8 +1209,7 @@ class SecTests:
         with reading(model_path(cases.sec), "column") as model:
             def read_table(frame):
                 frame.to_csv(path)
-                model.Data.model_point_file = os.path.relpath(path,
-                                                              model.Data.input_dir())
+                model.Data.model_point_file = str(path)
                 return raised(model.Data.model_point_table)
             for column in dict.fromkeys(read):
                 text = read_table(table.drop(columns=column))
