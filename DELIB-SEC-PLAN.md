@@ -47,6 +47,14 @@ Where they name an artefact of their own library, read delib's:
 
 A milestone named bare, M0 to M21, is delib's (§7).
 
+**krlib's plan** was carried out beside this one and landed on main first, on 2026-12-26.
+What its first run on GitHub and its close settled for every later step (KRLIB-SEC-PLAN.md
+§4) is taken here too: no test rests on how pandas' parser rounds a number it reads; C2
+compares at 1e-10 (G3); a child process's output is read in an encoding both ends share,
+which here is ASCII alone; a witness that rests on the platform's last bits is not asked of
+another platform; an index that restates its pages' speeds is held to them, by a test; and
+the gate that builds the docs reads the build with `tools/check_anchors.py`.
+
 **What is leaner here.** The three earlier plans built each product's tests, records and
 reviews from scratch, and each product paid for the ones before it. Three things are written
 once in delib instead: the tests every SEC model takes (`de_sec_cases.py`, §5), the recipe
@@ -334,6 +342,16 @@ beside it.
   occur.
 - **One cell a month** on every chain that recurses through `t - 1`, and **no far read**: no
   cell reads beyond `t + 1`. The base of a chain is `t_entry()`.
+- **The deepest chain needs 320 KiB of C stack or less**, measured here, as
+  JPLIB-SEC-PLAN.md §4 has it: a Windows build has needed up to 3.2 times what gcc's does,
+  and has 1 MiB. The ten need 116 to 316, at 130 to 226 bytes a month:
+
+  | Index | RLV | KLV | BU | FRV | Pflege | Basis | Riester | RV | Sofort |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 116 | 124 | 132 | 148 | 200 | 248 | 272 | 292 | 300 | 316 |
+
+  `Sofort_DE_SEC`'s frame is the longest, 1,452 months on the books. A cell more on a chain
+  of a hundred years has to be measured again before it lands.
 - **No cell on a recursive chain formats text**: `raise ValueError("invalid timing")` alone.
 - **Caches are sized** by parameter name in `spec_sec.py`, from the contract's bounds, which
   are References `proj_len()` refuses a point past. Two-dimensional caches of one outer size
@@ -399,7 +417,7 @@ model.
 | T6 | the committed inputs are what S generates; the fingerprint is reproduced | `SecTests` |
 | C3, C5 | every cell is typed, no Python object in a formula, no pandas in `Projection` | the compiled conventions |
 | C4 | compiled equals modelx, bit for bit on x86-64: on the committed points (conventions), and on the splice grid, at the contract's extremes and where the caps bind (the module) | |
-| C6 | the speed of the three engines, `tools/bench_sec_cy.py`, one bench at a time at a load below 2 | recorded on the page |
+| C6 | the speed of the three engines, `tools/bench_sec_cy.py`, one bench at a time at a load below 2 | recorded on the page; the compiled conventions hold the index's table to the pages |
 
 `Cases` documents each field. Beyond RLV's, a product may name: `policy_years`, the letter
 of S's year cells, whose history the splice then leaves; `year_exempt`; `count_columns`;
@@ -1585,4 +1603,12 @@ part. Every figure is the S model's own, and §6 has the detail.
 | `Pflege_DE_S` | A first-order recovery rate of 1 stops with the logarithm's own error | | refused |
 | `Pflege_DE_S` | A contract whose *Beitrag* has changed has its *Rückkaufswert* and refund struck on every instalment at today's | | a column |
 | `Pflege_DE_S` | A group opened in the last month of its cover leaves a tenth of itself past the frame, and `check_pols_roll_fwd` passes | point 13 opened at month 539 for 1,000 policies: 99.87 | counted |
-| `Pflege_DE_S` | `premium_pp`'s docstring has a quarterly contract pay three times a year; the cell pays four | | right |
+
+**In the documents of the S models**, each of which SEC reads as the cells do:
+
+| Model | What is written | What the cells do |
+|---|---|---|
+| `BU_DE_S` | `product-spec.md` raises a *BU-Rente* on each anniversary of the start of benefit, and `technical-notes.md` runs the *Leistungsdynamik* on the months since the onset | the notes' |
+| `Basis_DE_S` | `model.md` and the docstring of `check_conversion_resid` say that the check catches an `ann_freq` of 1 and an `rf_unit` of 1,000 | both are on either side of the identity, and it catches neither |
+| `Pflege_DE_S` | `product-spec.md` runs the *Leistungsdynamik* from the first month the annuity is payable; `technical-notes.md` counts the months at a *Pflegegrad* that pays nothing too | the notes' |
+| `Pflege_DE_S` | `premium_pp`'s docstring has a quarterly contract pay three times a year | it pays four |

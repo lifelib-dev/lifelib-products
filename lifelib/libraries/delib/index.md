@@ -138,12 +138,12 @@ models — and that is true of every model here as well.
 ### The in-force models
 
 Each product carries a second model, `<product>_DE_SEC`, derived from its `_S` model, as each
-of [uslib](../uslib/index.md)'s, [uklib](../uklib/index.md)'s and
-[jplib](../jplib/index.md)'s products does. `E` is for running **in force**: `t` counts
-months from a valuation date shared by every model point, and a model point may be a policy
-issued at that date, one already in force at it, in any month of its policy year, or one
-written after it, as in `basiclife/BasicTerm_SE`. `C` is for **compiling** under
-modelx-cython, as `basiclife/BasicTerm_SC` does.
+of [uslib](../uslib/index.md)'s, [uklib](../uklib/index.md)'s,
+[jplib](../jplib/index.md)'s and [krlib](../krlib/index.md)'s products does. `E` is for
+running **in force**: `t` counts months from a valuation date shared by every model point,
+and a model point may be a policy issued at that date, one already in force at it, in any
+month of its policy year, or one written after it, as in `basiclife/BasicTerm_SE`. `C` is
+for **compiling** under modelx-cython, as `basiclife/BasicTerm_SC` does.
 
 On the points its `_S` model projects from issue, an `_SEC` model reproduces that model cell
 by cell. A policy in force opens with what the years behind it left, which today's

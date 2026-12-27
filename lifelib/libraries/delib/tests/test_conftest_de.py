@@ -21,7 +21,7 @@ So the hooks run here on probes.  ``conftest.py`` is copied into ``de/``, a fold
 plain test.  A second folder, ``elsewhere/``, outside the copy's, stands for another
 library: a compile test that passes and one that skips.  Each run is ``python -m pytest``
 over both folders in a subprocess, with delib's ``tests/`` on ``PYTHONPATH`` for
-``de_registry`` and ``de_sec_support``, and of the four libraries' variables those of the
+``de_registry`` and ``de_sec_support``, and of the five libraries' variables those of the
 run alone:
 
 * the ``toolchain`` shard under ``DELIB_REQUIRE_CYTHON=1``, ``-m cython`` and ``-k``
@@ -99,17 +99,18 @@ def probes(tmp_path_factory):
 
 def _run(root, variables, *args):
     """``python -m pytest -v`` over both folders, in a subprocess, under ``variables`` and
-    no other of the four libraries', nor options from ``PYTEST_ADDOPTS``: ``(exit code,
+    no other of the five libraries', nor options from ``PYTEST_ADDOPTS``: ``(exit code,
     output)``."""
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith(("DELIB_", "JPLIB_", "UKLIB_", "USLIB_"))
+           if not key.startswith(("DELIB_", "JPLIB_", "KRLIB_", "UKLIB_", "USLIB_"))
            and key != "PYTEST_ADDOPTS"}
-    env.update(variables)
+    env.update(variables, PYTHONIOENCODING="utf-8")
     env["PYTHONPATH"] = os.pathsep.join(
         [str(LIB / "tests")] + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
     done = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-v", "de", "elsewhere",
-         *args], cwd=root, env=env, capture_output=True, text=True, timeout=300)
+         *args], cwd=root, env=env, capture_output=True, encoding="utf-8", errors="replace",
+        timeout=300)
     return done.returncode, done.stdout + done.stderr
 
 

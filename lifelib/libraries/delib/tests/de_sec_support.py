@@ -10,7 +10,7 @@ than restate it: every S worked example, its intermediate cells included, become
 assertion through a comparison instead of through a second copy of the golden.
 
 This is uslib's harness, ``uslib/tests/sec_support.py``, under a name of this library's
-own, so that the four libraries' suites can run in one process (DELIB-SEC-PLAN.md G3).  It
+own, so that the five libraries' suites can run in one process (DELIB-SEC-PLAN.md G3).  It
 was generated at delib's M0 from jplib's copy, ``jplib/tests/jp_sec_support.py``, which is
 uslib's outside the libraries' product specs.  It differs from uslib's in three
 spellings, ``de_registry``, ``DELIB_`` and ``_de_sec``, in this paragraph, in the few
