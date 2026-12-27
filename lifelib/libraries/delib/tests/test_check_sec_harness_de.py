@@ -48,6 +48,7 @@ tool gives delib's copy.  The tool is the source repository's, outside the libra
 loaded by its path, under a module name of its own, and every test skips, with the reason,
 where it is absent, as from a ``lifelib.create()`` copy.
 """
+import ast
 import importlib.util
 
 import pytest
@@ -145,14 +146,15 @@ FILES = {"uslib": TOP + US_SPECS + BOTTOM,
 def check():
     """The tool as a module, loaded by its path under a name of its own, with no divergence
     entered: those the tool lists are between the repository's harnesses, and the synthetic
-    files here are not theirs."""
+    files here are not theirs.  They are kept as ``REPOSITORY_DIVERGENCES``, for the test
+    that reads delib's own."""
     if not TOOL.is_file():
         pytest.skip("tools/check_sec_harness.py is the source repository's, and it is "
                     "absent, as from a lifelib.create() copy")
     spec = importlib.util.spec_from_file_location("check_sec_harness_de", TOOL)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    module.DIVERGENCES = {}
+    module.REPOSITORY_DIVERGENCES, module.DIVERGENCES = module.DIVERGENCES, {}
     return module
 
 
@@ -740,6 +742,24 @@ def test_the_check_holds_delib_s_own_copy_with_its_spellings(check):
     assert own.is_file(), f"{own} is absent"
     assert tuple(held.substitutions) == DE_SPELLINGS, held.substitutions
     assert check.copy_of(own) == held
+
+
+def test_delib_s_divergences_are_the_three_its_plan_gives(check):
+    """The repository's divergences reach delib's copy with three names, each entered for
+    delib with a reason of its own: the reports a fingerprint freezes, those of them a model
+    has by month, and C2's tolerance, which delib's copy holds at the 1e-10 its reason gives,
+    where uslib's is 1e-12 (DELIB-SEC-PLAN.md G3).  It reads the tool and delib's own
+    harness, parsed, and no file of another library."""
+    reaching = {name: entry for name, entry in check.REPOSITORY_DIVERGENCES.items()
+                if not isinstance(entry, dict) or "delib" in entry}
+    assert sorted(reaching) == ["FINGERPRINT_REPORTS", "FINGERPRINT_RTOL", "_point_frames"]
+    assert all(isinstance(entry, dict) and entry["delib"] for entry in reaching.values())
+    assert "1e-10" in reaching["FINGERPRINT_RTOL"]["delib"], reaching
+    tree = ast.parse((LIB / "tests" / "de_sec_support.py").read_text(encoding="utf-8"))
+    values = [ast.literal_eval(node.value) for node in tree.body
+              if isinstance(node, ast.Assign)
+              and [getattr(t, "id", None) for t in node.targets] == ["FINGERPRINT_RTOL"]]
+    assert values == [1e-10], values
 
 
 # DIVERGENCES of each form, with delib's twin_mismatches changed and jplib's as written:

@@ -2,8 +2,9 @@
 
 **Status:** closed 2026-12-27. All ten models run in force and compile, each with its
 tests, its page and its runner. Each was reviewed by a reader who had not built it (§6), and
-what the reviews found is mended or on the page. The close is done (§7, *Record — M21*). The
-Tests workflow has not run on this branch: every gate below is one Linux machine's.
+what the reviews found is mended or on the page. The close is done (§7, *Record — M21*).
+Every gate below is one Linux machine's. GitHub's are on pull request 58, where the Tests
+workflow first ran on this work.
 
 **Goal.** Beside each of delib's ten `<Name>_DE_S` models, a `<Name>_DE_SEC` that adds two
 things and changes nothing else:
@@ -1532,7 +1533,8 @@ full pass, and `Pflege_DE_SEC`'s would have stood beside the next model's, 6.2 G
 where macOS's runners have 7.
 
 **Gates.** The ten models and the shared files were final at `3768383`. What came after are
-tests, pages and this plan, and each run below is of that commit or a later one.
+tests, pages and this plan, and each run below is of that commit or a later one, but for the
+sister libraries', whose row says when.
 
 | What | Result |
 |---|---|
@@ -1541,7 +1543,7 @@ tests, pages and this plan, and each run below is of that commit or a later one.
 | the same on the stand-in libm | 1,880 passed, and the three above, once mended |
 | the compile tests, a shard at a time, no skip allowed, as `cython_de` runs them | 117 passed on the full grid, as on Linux, two of them once mended, below; 116 on the core, as on Windows, the `toolchain` shard having one form |
 | delib's part of the `test` job, on Python 3.11, 3.13 and 3.14 | 1,852 passed on each |
-| the tests of uslib, uklib, jplib and krlib that read a merged file | 94, 203, 266 and 782 passed |
+| the tests of uslib, uklib, jplib and krlib that read a merged file | 94, 203, 266 and 782 passed at `7f9c2cc`, and not run again when `3768383` changed one: see *The first run on GitHub* |
 | `tools/gen_sec_points.py --check` for the ten, `tools/check_sec_harness.py`, `tools/select_libraries.py`'s examples | current; agree; pass |
 | `tools/doccheck.py`, `tools/check_anchors.py` | 665 pages without a warning; 114,315 internal links, none broken, and no citation of delib's left as text |
 
@@ -1552,11 +1554,19 @@ skipped, on the models whose assumptions all lie in tables, and would have faile
 passed them: `tools/gen_citation_links.py` has written their definitions (`fcdcc75`). It
 names one page more, uklib's `income_protection/model-sec.md`, which is uklib's to mend.
 
-**What is open.** The Tests workflow has not run on this branch. It starts on a pull
-request, on a push to main or by hand, and none of the three was asked for: no delib SEC
-module has run on Windows or macOS, and no delib model has been built by Windows' compiler.
-One other branch, `claude/frlib-sec-models-3b4948`, adds its library to the same shared
-files, and will meet this one there as this one met krlib's.
+**The first run on GitHub** (52120312714, of `7203493`) failed on one test in its first
+`test` leg, where 9,467 others passed: krlib's
+`test_krlib_s_one_divergence_is_its_fingerprint_tolerance`. It held that the tool's table of
+divergences enters `FINGERPRINT_RTOL` for krlib alone, and `3768383` had entered delib there
+beside it (G3). The sister libraries' tests had been run before that commit and not after
+it, so the gates above missed it. krlib's test now holds krlib's own entry whatever other
+library has one, and delib's suite holds delib's three.
+
+**What is open.** What else GitHub finds is on pull request 58. One other branch,
+`claude/frlib-sec-models-3b4948`, adds its library to the same shared files, and will meet
+this one there as this one met krlib's. Pull request 59 changes the build tool and the
+harness of the four libraries on main. Whichever of the two lands second gives delib's
+copies the same change, which `tools/check_sec_harness.py` asks for.
 
 ---
 
