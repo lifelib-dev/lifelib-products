@@ -1,10 +1,9 @@
 # delib SEC models — the plan, and its record
 
-**Status:** paused 2026-12-23. M0 to M20 are done: all ten models run in force and compile,
-each with its tests, its page and its runner, and each was reviewed by a reader who had not
-built it (§6). What nine of the reviews found is mended or on the page; what Pflege's found
-is not yet (§6.10). M21, the close, is begun: §7, *Where the work was paused*, says what is
-left. The Tests workflow has not run on this branch.
+**Status:** closed 2026-12-27. All ten models run in force and compile, each with its
+tests, its page and its runner. Each was reviewed by a reader who had not built it (§6), and
+what the reviews found is mended or on the page. The close is done (§7, *Record — M21*). The
+Tests workflow has not run on this branch: every gate below is one Linux machine's.
 
 **Goal.** Beside each of delib's ten `<Name>_DE_S` models, a `<Name>_DE_SEC` that adds two
 things and changes nothing else:
@@ -1480,42 +1479,84 @@ own.
 
 | Milestones | What | Landed | After its review |
 |---|---|---|---|
-| M0 | the shared files | `cd03ff7`, `9fd81bf`, `6dcca2b` | `b94e334`, `c837d2f`, `25d1e06`, `e790612`, `6ee273f` |
-| M1, M2 | `RLV_DE_SEC` | `3fce85e` | `0301595`, `17c5d78`, `65e07e5` |
-| M3, M4 | `KLV_DE_SEC` | `2c3bfbf` | the same merge; `e4ed8f1` |
+| M0 | the shared files | `cd03ff7`, `9fd81bf`, `6dcca2b` | `b94e334`, `c837d2f`, `25d1e06`, `e790612`, `6ee273f`, `3768383`, `f88854d` |
+| M1, M2 | `RLV_DE_SEC` | `3fce85e` | `0301595`, `17c5d78`, `65e07e5`, `4dd9170` |
+| M3, M4 | `KLV_DE_SEC` | `2c3bfbf` | the same merge; `e4ed8f1`, `4dd9170` |
 | M5, M6 | `RV_DE_SEC` | `f5af938` | the same merge |
 | M7, M8 | `FRV_DE_SEC` | `32e3a52` | `69c5ce6`, `6c7e679` |
 | M9, M10 | `Index_DE_SEC` | `c72e154` | `c4b8c94`, `7f4471b` |
 | M11, M12 | `Basis_DE_SEC` | `3e0d870` | `c8503f4`, `43d3fc4`, `8c01e0e` |
 | M13, M14 | `Riester_DE_SEC` | `d0fad27` | `ff80585` |
 | M15, M16 | `Sofort_DE_SEC` | `753dc89` to `a581e7e` | `4379b55` |
-| M17, M18 | `BU_DE_SEC` | `a1accad` | `4d7d2d6`, `46d8a1c` |
-| M19, M20 | `Pflege_DE_SEC` | `89a7111` | open |
+| M17, M18 | `BU_DE_SEC` | `a1accad` | `4d7d2d6`, `46d8a1c`, `f3c021d`, `9029583` |
+| M19, M20 | `Pflege_DE_SEC` | `89a7111` | `4dd9170` |
+| M21 | main, with krlib's SEC models; the close | `7f9c2cc`; the commit of this record | |
 
-**Where the work was paused, 2026-12-23.** The library's index and `README.md` name the ten
-models, and `tools/gen_scaffolding.py` has written their pages. Left, in the order to take
-it:
+### Record — M21, done 2026-12-27
 
-1. *Pflege's review*: its nine findings (§6.10).
-2. *The speeds* (C6): `tools/bench_sec_cy.py` for all ten, one at a time, on a machine with
-   nothing else running. `SPEED-TABLE-PENDING` marks the place on nine pages. RLV's table
-   was taken before its review changed the model, and is due again. The table of the ten
-   then goes into `index.md`, at the end of *The in-force models*.
-3. *The full grid* of each product (`DELIB_SEC_FULL=1`), which has not been run since the
-   reviews changed FRV, RV, Index, Basis, Riester and BU; and BU's 29 faults that have not
-   been put in (§6.9).
-4. *The whole of delib's suite* on the final tree, on 3.11 and 3.14 beside 3.13, with the
-   sister libraries' suites that read a changed file, and the docs build after the last page
-   is written. It built 625 pages without a warning with the ten models in it, at `43d3fc4`.
-5. *The Tests workflow*, which starts on a pull request, on a push to main or by hand. Its
-   `test` job runs every library in one process and is stopped at 90 minutes. main's legs
-   have taken 36 to 63 of them, and those of krlib's branch, which adds ten such models as
-   this one does, 65 to 76. delib's part has not been measured whole; with both branches in,
-   the limit is likely to be reached, and wants raising or the job splitting.
-6. *The merge*. `claude/frlib-sec-models-3b4948` and krlib's `claude/dreamy-newton-23mpnk`
-   add their library to the same shared files: the four tools' tables of libraries,
-   `build_sec_cy.py`, `tools/select_libraries.py` and the workflow. Whichever lands second
-   meets conflicts there, each side adding its own library's lines.
+**The merge with main** (`7f9c2cc`). krlib's SEC models had landed there with their own
+lines in the four tools' tables, the build tool, the workflow, `README.md` and two of
+jplib's test files, where delib's stood on this branch. Both are kept, and the build tool is
+one file in five libraries. krlib's suite goes on holding every node id of the Python 3.11
+step to a library's tests, so delib's gave that check up.
+
+**The platform's last bits.** delib's tests have run on Linux alone. krlib's first run on
+GitHub had failed on macOS where a number is the rounding of a power, so the ten modules
+were run here on a stand-in for another platform's libm: a library loaded before the
+system's which, where the true value of a power, an exponential or a logarithm lies a
+quarter of an ulp or more from the nearer of the two doubles around it, returns one of the
+two by a hash of the arguments. It asks more than a platform does: krlib's
+`Immediate_KR_SEC` fails on it the test that failed on macOS, and one that passed there, and
+three of jplib's Term tests fail on it that pass on macOS. In delib three tests failed: the
+fingerprints of `RLV_DE_SEC` and `RV_DE_SEC`, by 4e-12 and 3e-12, for which C2 compares at
+1e-10 now (G3), and one that held `KLV_DE_SEC`'s paid-up sum to the committed one to the
+last bit. The three pass on it since.
+
+**The stack** was measured for the ten: 116 to 316 KiB, inside the 320 of §4.
+
+**Speed.** C6 was taken for all ten one after another on this machine, with nothing else
+running, and each page has its table; the index restates them, and a test holds the one to
+the other. On `net_cf` the compiled models run 9.4 to 24.7 times their exports and 261 to
+472 times modelx.
+
+**The `test` job.** It runs every library's conventions in one process, so delib's ten
+models lengthen it. Their cases took 915 s here, all of it processor time, at a peak of
+4.2 GB. krlib's took 1,507 s so, and added about 25 minutes to a leg on GitHub; delib's
+should add about 15. With krlib's in, main's legs have taken 63 to 92 minutes (run
+51884587613), so the slowest would come to about 107 of the job's 120. Whether to raise the
+limit again is the owner's to settle, as it was at 85 of 90 (`0f504ce`).
+
+A conventions fixture releases a model's points before it closes the model, and collects
+(`e790612`): modelx's cyclic references keep a closed model until Python's collector makes a
+full pass, and `Pflege_DE_SEC`'s would have stood beside the next model's, 6.2 GB together,
+where macOS's runners have 7.
+
+**Gates.** The ten models and the shared files were final at `3768383`. What came after are
+tests, pages and this plan, and each run below is of that commit or a later one.
+
+| What | Result |
+|---|---|
+| the ten modules on their full grids, docutils required, as `sec_de` runs them on Linux | 2,243 passed; four and a half to twenty-one minutes a module, four at once |
+| the ten modules by default, in an environment made as CI makes its own | 1,883 passed; a minute and a half to fourteen, peak 4.3 GB, inside the 4.5 GiB jplib set for macOS's runners |
+| the same on the stand-in libm | 1,880 passed, and the three above, once mended |
+| the compile tests, a shard at a time, no skip allowed, as `cython_de` runs them | 117 passed on the full grid, as on Linux, two of them once mended, below; 116 on the core, as on Windows, the `toolchain` shard having one form |
+| delib's part of the `test` job, on Python 3.11, 3.13 and 3.14 | 1,852 passed on each |
+| the tests of uslib, uklib, jplib and krlib that read a merged file | 94, 203, 266 and 782 passed |
+| `tools/gen_sec_points.py --check` for the ten, `tools/check_sec_harness.py`, `tools/select_libraries.py`'s examples | current; agree; pass |
+| `tools/doccheck.py`, `tools/check_anchors.py` | 665 pages without a warning; 114,315 internal links, none broken, and no citation of delib's left as text |
+
+The compile tests had run until then without the setting under which a skip fails. Two
+skipped, on the models whose assumptions all lie in tables, and would have failed in
+`cython_de`: the test now holds that they have no Reference to set (`f88854d`). And
+`check_anchors.py` found the `[std]` of all ten pages left as text, where doccheck had
+passed them: `tools/gen_citation_links.py` has written their definitions (`fcdcc75`). It
+names one page more, uklib's `income_protection/model-sec.md`, which is uklib's to mend.
+
+**What is open.** The Tests workflow has not run on this branch. It starts on a pull
+request, on a push to main or by hand, and none of the three was asked for: no delib SEC
+module has run on Windows or macOS, and no delib model has been built by Windows' compiler.
+One other branch, `claude/frlib-sec-models-3b4948`, adds its library to the same shared
+files, and will meet this one there as this one met krlib's.
 
 ---
 
