@@ -1285,7 +1285,7 @@ force; nine restated in force; two issued later. Bit for bit with modelx compile
 committed points, the splice grid, the contract's longest frames and where the caps bind. A
 simulation by month and claim duration, written from `technical-notes.md` alone, gives the
 cash flows of sixty-four random contracts to 4e-13, forty-eight of them in force with up to
-forty claims, each on an amount of its own. The module: 195 tests in its default run and 9
+forty claims, each on an amount of its own. The module: 196 tests in its default run and 9
 compile tests, and 31 more on the full grid. Of 110 faults put into the model one at a time,
 it sees 106. The other four move no number and no verdict: claims past the ultimate year
 counted at another month of it, which all have the same rates; two checks' tolerances that
@@ -1431,6 +1431,10 @@ was wrong lay on the page, in the input checks and in the runner:
   administer in its first month, and its tariff has 2.00 €;
 - and the docstring of `cum_prem_max_pp_init` counted policy months begun, where the column
   holds the instalments fallen due.
+
+Each is mended in the model, in the runner or on the page, and what the model does is held
+by a test. The module now runs 194 tests by default, 8 compile tests, and 36 more on the
+full grid.
 
 The reader's two suspicions: a *Leistungsdynamik* limited to its first ten years, as the
 retrieved tariff has it, needs a row of its own once it has ended, and the page now says so;

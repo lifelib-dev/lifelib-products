@@ -827,7 +827,9 @@ jobs:
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.delib == 'true'
     runs-on: ${{ matrix.os }}
-    # Measured locally, RLV_DE_SEC's module takes about a minute and a half over its core.
+    # Measured on a 4-CPU machine that ran four of them at once (DELIB-SEC-PLAN.md §7), a
+    # module takes from a minute and a half, RLV_DE_SEC's, to fourteen over its core, and
+    # from four and a half to twenty-one over its full grid, Pflege_DE_SEC's the longest.
     # The hour is the `sec_us` job's, and fails a hung leg long before the six-hour default.
     timeout-minutes: 60
     strategy:
