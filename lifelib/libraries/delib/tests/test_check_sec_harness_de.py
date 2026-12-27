@@ -516,7 +516,7 @@ def test_a_copy_whose_name_gives_no_library_is_refused(check, capsys, tmp_path):
     delib's; a copy named otherwise gives no library, and is not compared, exit 2, the
     refusal naming the names that do."""
     us, de = _pair(tmp_path)
-    other = de.with_name("kr_sec_support.py")
+    other = de.with_name("xx_sec_support.py")
     de.rename(other)
     code, out = _run(check, capsys, (us, other))
     assert code == 2, out
@@ -524,7 +524,7 @@ def test_a_copy_whose_name_gives_no_library_is_refused(check, capsys, tmp_path):
                         for copy in check.COPIES.values())
     assert "de_sec_support.py, delib's" in names, names
     assert out.startswith("check_sec_harness: refused: ") and (
-        f"kr_sec_support.py: its name gives no library; a copy of uslib's harness is named "
+        f"xx_sec_support.py: its name gives no library; a copy of uslib's harness is named "
         f"as its library names it, {names}") in out, out
 
 
