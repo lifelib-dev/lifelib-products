@@ -110,14 +110,14 @@ entry goes straight to stage `"EC"`.
 
 `de_sec_support.py` is uslib's `sec_support.py` under a name of delib's own, with delib's
 product specs between two marker lines. `tools/check_sec_harness.py`, a step of CI's `test`
-job, holds the four copies to one another outside those lines. No test of delib reads
+job, holds each library's copy to uslib's outside those lines. No test of delib reads
 another library's file (CLAUDE.md).
 
 Two names differ, and `DIVERGENCES` in the tool says why. A fingerprint freezes the cash
-flows and the counts behind them, `result_cf` and `result_pols`, which every SEC model of the
-other libraries has by month. delib's S models name their second report after what it holds,
-and half set it out by policy year: `FINGERPRINT_REPORTS` names delib's, and `_point_frames`
-takes of them those a model has by month.
+flows and the counts behind them, `result_cf` and `result_pols`, which every SEC model of
+the other libraries has by month. delib's S models name their second report after what it
+holds, and half set it out by policy year: `FINGERPRINT_REPORTS` names delib's, and
+`_point_frames` takes of them those a model has by month.
 
 ### G4 — One set of tools
 
@@ -150,8 +150,8 @@ bits.
 Each product's `model-sec.md` says what running in force changes and how the model compiles,
 in `RLV_DE_SEC`'s sections. delib's `index.md` and `README.md` name the SEC models at the
 close, and `tools/gen_scaffolding.py` writes their pages. `MERGE.md` covers uslib, uklib and
-jplib, and `README.md` says that it has not been revised for delib: its revision for delib
-is to name both of a product's models.
+jplib, and `README.md` says that it has not been revised for delib, but for §4, where it
+names both of a product's models, as it does krlib's.
 
 ---
 
@@ -467,10 +467,10 @@ today's basis:
 - and four statements of the page were not exact.
 
 Each is mended in the model, held by a test, and a rule of §4. The module now runs 142 tests
-by default, 8 compile tests, and 22 more on the full grid. Of the twenty-three faults put into
-the model one at a time, twelve before the review and eleven after it, twenty-two fail a test.
-The other changes no number: without its test for `is_opening_year(t)`, `shock_lapse_factor`
-compares the bill under way with itself, and is 1.0 all the same.
+by default, 8 compile tests, and 22 more on the full grid. Of the twenty-three faults put
+into the model one at a time, twelve before the review and eleven after it, twenty-two fail
+a test. The other changes no number: without its test for `is_opening_year(t)`,
+`shock_lapse_factor` compares the bill under way with itself, and is 1.0 all the same.
 
 What the reviews of the other products found was looked for here as well. A
 `rating_factor`, a *Rechnungszins* and three multiples given in per cent passed, and are
@@ -1370,46 +1370,52 @@ multiples have bounds; and a number no cash flow reads is handed on, not set to 
 
 **S's own.** S takes every instalment since issue at today's *Beitrag*, so on a contract
 whose *Beitrag* has changed its *Rückkaufswert* and its refund are wrong. Where the loadings
-and the refund take the whole premium it strikes one below 0, −24,793.63 € on point 13 at an
-`admin_prem_pct` of 0.97, and `check_prem_equiv` passes. On a first-order recovery rate of 1
-it stops with the logarithm's own error. And a group opened in its last month leaves a tenth
-of itself past the frame, counted by nothing, while every check passes. SEC has a column for
+and the refund take the whole premium it strikes one below 0, and `check_prem_equiv` can
+pass. With a *Beitragsrückgewähr* an ordinary contract gets there on the shipped
+assumptions: point 9's, paid for twenty years, costs 622.92 € a month from an entry age of
+45, 2,682.29 € from 55, and −2,947.73 € from 60. On a first-order recovery rate of 1 it
+stops with the logarithm's own error. And a group opened in its last month leaves a tenth of
+itself past the frame, counted by nothing, while every check passes. SEC has a column for
 the first, refuses the second and third by name, and counts the last. No shipped number of
 S's is wrong.
 
-**Review, not yet acted on.** The reader found no wrong number in the projection: one of the
-reader's own agrees with modelx on 93 points to 1e-9, and with the compiled model on 660
-random policies in force to 1e-14. What is wrong lies on the page, in the input checks and
-in the runner, worst first:
+**Review.** The model was then reviewed by a reader who had not built it, and the reader
+found no wrong number in the projection: one of the reader's own agrees with modelx on 93
+points to 1e-9, and with the compiled model on 660 random policies in force to 1e-14. What
+was wrong lay on the page, in the input checks and in the runner:
 
-1. the page does not say what `prem_end_age` does to an *Einmalbeitrag*: it ends the lapses.
-   Point 19 at 61 pays 17,093.21 € of annuities and no surrender, and at its own 110,
-   14,041.57 € and 1,542.41 €;
-2. `run_sec.py --block` adds the head counts of twelve months: year 1 shows `pols_act`
-   212.12, `pols_care` 14.39 and `pols_prem` 201.95, for 16.81, 1.27 and 15.95. Every
-   `pols_` column is to be read at the year's first month, as BU's runner reads it;
-3. a `rating_factor` below 1 is taken, so a *Zuschlag* of 50 % given as 0.5 passes: point 13
-   then draws 11,742.95 € of premiums for 35,228.84 €. It is to be refused;
-4. the units of a grade that pays nothing escalate too, as S's notes have it and its product
-   spec does not, and the page says an annuity rises from its own beginning. For a life ten
-   years at *Pflegegrad* 1 with 2 %, units of 1.0, as the column asks, give 10,413.01 €, and
-   the generator's 1.02 ** 10 give 12,570.35 €. The page is to say what to enter;
-5. blanks the page allows are refused: `prem_mode` on a paid-up contract, and
-   `wartezeit_months` once the *Wartezeit* is over;
-6. a contract made *beitragsfrei* in its first policy year cannot be given, for its attained
-   age is its entry age, and `prem_end_age` may not equal it;
-7. the page's 140 MB a point is too low: 164 MB on point 1, and 293 MB on point 25;
-8. the tariff's costs are in the valuation date's euros, and the page and two docstrings
-   have them in the issue month's: point 1 issued 120 months on costs 2.32 € of
-   administration in its first month, and its tariff has 2.00 €;
-9. the docstring of `cum_prem_max_pp_init` counts policy months begun, and the column holds
-   the instalments fallen due: 156 months' premium for point 18 at month 150.
+- the page did not say what `prem_end_age` does to an *Einmalbeitrag*: it ends the lapses.
+  Point 19 at 61 pays 17,093.21 € of annuities and no surrender, and at its own 110,
+  14,041.57 € and 1,542.41 €. It says so now, and a test holds the four sums;
+- `run_sec.py --block` added the head counts of twelve months: year 1 showed `pols_act`
+  212.12, `pols_care` 14.39 and `pols_prem` 201.95, for 16.81, 1.27 and 15.95. Every
+  `pols_` column is now read at the year's first month. No other runner had the fault, and
+  the shared tests now read the yearly table every runner prints;
+- a `rating_factor` below 1 was taken, so a *Zuschlag* of 50 % given as 0.5 passed: point 13
+  then drew 11,742.95 € of premiums for 35,228.84 €. It is refused, and so it is now in
+  `RLV_DE_SEC` and `KLV_DE_SEC`, which took it too, as `BU_DE_SEC` had it from the start;
+- the units of a grade that pays nothing escalate too, as S's notes have it and its product
+  spec does not, and the page said that an annuity rises from its own beginning. It now says
+  what both models do, and what to enter where the contract does otherwise;
+- blanks the page allowed were refused. A blank `prem_mode` is taken on a contract paid up,
+  where no cash flow reads it; and the page asks for `wartezeit_months` on every point, for
+  nothing else says whether the *Wartezeit* is over;
+- a contract made *beitragsfrei* in its first policy year could not be given, for its
+  attained age is its entry age. It can;
+- the page's 140 MB a point was too low: point 25 holds 274 MB once its cash flows are read,
+  and 311 MB with every report and check. The page says 320;
+- the page and two docstrings had the tariff's costs in the euros of the issue month. They
+  are the table's, whatever the issue month: point 1 issued 120 months on costs 2.32 € to
+  administer in its first month, and its tariff has 2.00 €;
+- and the docstring of `cum_prem_max_pp_init` counted policy months begun, where the column
+  holds the instalments fallen due.
 
-Two suspicions were left unmeasured: with a refund, the tenth of the active lives that
-outlives the last month draws neither refund nor annuity, which the page says; and a
-*Dynamik* limited to ten years needs a row of its own once it has ended, which the page does
-not. The reader had not compared S with SEC on invented new business, nor read the test
-module past its line 1,200.
+The reader's two suspicions: a *Leistungsdynamik* limited to its first ten years, as the
+retrieved tariff has it, needs a row of its own once it has ended, and the page now says so;
+and the tenth of the active lives that outlives the last month draws nothing, which the page
+said already. What the reader had not reached, S against SEC on invented new business, was
+done since: on 45 of 46 invented contracts every cell the two share agrees to 1e-9, and the
+last, a refund on a woman of 70, is one S prices below 0 and SEC refuses by name.
 
 ---
 
@@ -1513,8 +1519,9 @@ The request was one line, so these were decided here, and are the owner's to reo
 - the models are written compilable from the start, with no commit at stage `"E"` (G2);
 - a declared or market path keyed by policy year in S is read on the valuation clock in SEC
   (§4, *The valuation clock*);
-- three of S's model point tables gained a column at M0: BU's `policy_id` and `pols_if_init`,
-  Riester's `policy_id` and RLV's `pols_if_init`, each at the value the model already assumed.
+- three of S's model point tables gained a column at M0: BU's `policy_id` and
+  `pols_if_init`, Riester's `policy_id` and RLV's `pols_if_init`, each at the value the
+  model already assumed.
 
 ---
 
@@ -1570,7 +1577,8 @@ part. Every figure is the S model's own, and §6 has the detail.
 | `Sofort_DE_S` | A tariff whose loadings and refund leave nothing strikes an annuity of about 0; one with no instalment ever due divides by zero | | refused |
 | `Sofort_DE_S` | A survivor's payment run costs `surv_pct` of `expense_pay_pp`; `pols_if` is 0 before the first instalment of a yearly annuity in arrears whose annuitant is dead, though its guarantee is owed | | same |
 | `BU_DE_S` | A `benefit_end_age` past `cover_end_age` is cut to it silently; `runoff_months` 0 raises an `IndexError`; loadings that take the whole premium strike one below 0 | | refused |
-| `Pflege_DE_S` | Loadings that take the whole premium strike one below 0, and `check_prem_equiv` passes; a recovery rate of 1 stops with the logarithm's own error | point 13 at an `admin_prem_pct` of 0.97: −24,793.63 € | refused |
+| `Pflege_DE_S` | Where the refund of a *Beitragsrückgewähr* and the loadings take the whole premium, it strikes one below 0, and `check_prem_equiv` can pass | point 9's contract, paid for twenty years, from an entry age of 60: −2,947.73 € a month, where it is 622.92 € from 45 and 2,682.29 € from 55 | refused |
+| `Pflege_DE_S` | A first-order recovery rate of 1 stops with the logarithm's own error | | refused |
 | `Pflege_DE_S` | A contract whose *Beitrag* has changed has its *Rückkaufswert* and refund struck on every instalment at today's | | a column |
 | `Pflege_DE_S` | A group opened in the last month of its cover leaves a tenth of itself past the frame, and `check_pols_roll_fwd` passes | point 13 opened at month 539 for 1,000 policies: 99.87 | counted |
 | `Pflege_DE_S` | `premium_pp`'s docstring has a quarterly contract pay three times a year; the cell pays four | | right |

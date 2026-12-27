@@ -221,7 +221,8 @@ def model_point_table():
     3. every number that is read is one its column can hold, whole where it is a count of
        months or years, below ``2**53`` in size, and finite;
     4. no ``point_id`` appears twice;
-    5. ``prem_end_age`` is above ``age_at_entry``;
+    5. ``prem_end_age`` is above ``age_at_entry``, or equal to it on a policy in force, one
+       made *beitragsfrei* in its first policy year;
     6. a policy in force, ``duration_mth`` above 0, brings a premium above 0 where an
        instalment is still to fall due, and above 0 the premiums it has paid where its
        premium term runs or it has a *Beitragsrückgewähr*;
@@ -252,7 +253,7 @@ def model_point_table():
         ("prem_end_age", 1.0, big, True, years + "1 or more"),
         ("premium_mth", 0.0, inf, False, "a number, 0 or more"),
         ("cum_prem_max_pp_init", 0.0, inf, False, "a number, 0 or more"),
-        ("rating_factor", above_0, 10.0, False, "a number above 0 and at most 10"),
+        ("rating_factor", 1.0, 10.0, False, "a number from 1 to 10"),
         ("wartezeit_months", 0.0, big, True, months),
         ("karenz_months", 0.0, big, True, months),
         ("leistungsdynamik", 0.0, 0.2, False, "a number from 0 to 0.2"),
@@ -294,7 +295,8 @@ def model_point_table():
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
     wait, rise = values["karenz_months"], 1.0 + values["leistungsdynamik"]
     rules = [
-        (term > 0, "prem_end_age must be above age_at_entry"),
+        ((term > 0) | (held & (term == 0)),
+         "prem_end_age must be above age_at_entry, or equal to it on a policy in force"),
         (~bills | (values["premium_mth"] > 0),
          "premium_mth must be above 0 on a policy in force with an instalment still to "
          "fall due"),
@@ -741,16 +743,21 @@ def prem_mode_months():
     """The months between two instalments of every point's ``prem_mode``: int64 [point].
 
     1 for ``monthly``, 3 for ``quarterly``, 6 for ``half_yearly``, 12 for ``annual``, and 0
-    for ``single``, the *Einmalbeitrag* paid at issue and never again.  Any other mode is
-    refused, naming every point that carries it.
+    for ``single``, the *Einmalbeitrag* paid at issue and never again.  0 too where the
+    column is blank on a policy in force whose premium term is over: no instalment is left
+    to fall due, and no cash flow reads it.  Any other mode is refused, naming every point
+    that carries it.
     """
     table = model_point_table()
     months = {"monthly": 1, "quarterly": 3, "half_yearly": 6, "annual": 12, "single": 0}
-    bad = table.index[~table["prem_mode"].isin(list(months))].tolist()
+    mth, term = table["duration_mth"], 12 * (table["prem_end_age"] - table["age_at_entry"])
+    mode = table["prem_mode"].mask(
+        (mth > 0) & (mth >= term) & table["prem_mode"].isna(), "single")
+    bad = table.index[~mode.isin(list(months))].tolist()
     if bad:
         raise ValueError(f"{model_point_file}: prem_mode must be monthly, quarterly, "
                          f"half_yearly, annual or single; it is not at point_id {bad}")
-    return table["prem_mode"].map(months).to_numpy(dtype="int64")
+    return mode.map(months).to_numpy(dtype="int64")
 
 
 def cum_prem_max_pp_init():

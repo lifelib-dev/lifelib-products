@@ -1175,7 +1175,10 @@ class SecTests:
                                                                         tmp_path):
         """T5: every numeric column refuses a blank, a text, an infinity, a whole number
         too big for a double where it must be whole, and what its rule excludes; and the
-        message states the rule and names every point at fault."""
+        message states the rule and names every point at fault.
+
+        The table is written with plain ``to_csv``, so a value here is no neighbour of its
+        bound: pandas' parser read a text of 17 digits an ulp off before 3.1."""
         table = cases.committed()
         found = []
         with reading(model_path(cases.sec), "table") as model:
@@ -1501,7 +1504,8 @@ class SecTests:
 
     def test_run_sec_prints_a_point_and_the_block(self, cases, sec_model):
         """The runner prints a point, saying where it came from, and the block, the
-        committed points' frames summed row by row."""
+        committed points' frames summed row by row, and summed into years, where a count of
+        policies is its first month's: twelve months of one are not a year's."""
         label = cases.in_force()
         row = cases.committed().loc[label]
         out = run_sec(cases.folder / "run_sec.py", str(label))
@@ -1513,6 +1517,11 @@ class SecTests:
         block = pd.concat([projection(sec_model, key).result_cf()
                            for key in point_keys(sec_model)]).groupby(level="t").sum()
         assert block.head(12).round(2).to_string() in out
+        years = pd.Index(block.index // 12 + 1, name="proj_year")
+        counts = [column for column in block.columns if column.startswith("pols_")]
+        annual = pd.concat([block[counts].groupby(years).first(),
+                            block.drop(columns=counts).groupby(years).sum()], axis=1)
+        assert annual.head(12).round(2).to_string() in out
         assert all(policy in out for policy in cases.committed()["policy_id"])
 
     def test_run_sec_says_a_product_outside_a_library_cannot_build(self, cases, tmp_path):

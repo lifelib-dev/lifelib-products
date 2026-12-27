@@ -175,10 +175,13 @@ def product(proj):
         (proj.leistungsdynamik(), "Leistungsdynamik {:.1%}"),
         (proj.beitragsrueckgewaehr(), "Beitragsrueckgewaehr"),
         (proj.stornoabzug_rate(), "Stornoabzug {:.0%}")) if value]
+    # A table may leave the Zahlweise out once the premium term is over.
+    over = proj.duration_mth_init() > 0 and proj.age(0) >= proj.prem_end_age()
     return ("{}{} - Pflegerente {:,.0f} EUR/month at Pflegegrad 5 on {}, for life, "
             "premiums {} to age {}{}".format(proj.sex(), proj.age_at_entry(),
                                              proj.rente_mth(), proj.staffel_id(),
-                                             proj.prem_mode(), proj.prem_end_age(),
+                                             "paid" if over else proj.prem_mode(),
+                                             proj.prem_end_age(),
                                              "".join(", " + text for text in options)))
 
 
@@ -239,8 +242,9 @@ if point_id is None:
     print()
     print("the block summed into projection years 1-12, year = t // 12 + 1:")
     years = pd.Index(block.index // 12 + 1, name="proj_year")
-    annual = block.drop(columns="pols_if").groupby(years).sum()
-    annual.insert(0, "pols_if", block["pols_if"].groupby(years).first())
+    counts = [column for column in columns if column.startswith("pols_")]
+    annual = pd.concat([block[counts].groupby(years).first(),
+                        block.drop(columns=counts).groupby(years).sum()], axis=1)
     print(annual.head(12).round(2).to_string())
 else:
     if point_id not in key:

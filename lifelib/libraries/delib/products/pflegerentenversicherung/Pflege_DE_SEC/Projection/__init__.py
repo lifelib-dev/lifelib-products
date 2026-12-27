@@ -83,9 +83,10 @@ years ``y``, for no rate moves inside a policy year.
 One input reads the valuation clock instead: expense inflation, :func:`expense_infl_factor`,
 ``(1 + expense_infl)**(t/12)``, so that the administration and the claims cost are in
 valuation-date euros for every point alike. :mod:`~.Pflege_DE_S` inflates them from issue,
-and so does the tariff here, :func:`tar_expense_infl_factor`: the premium of a policy is
-struck once, in the euros of its issue. On a point issued at ``t = 0`` the clocks are the
-same, and there every cell the two models share agrees.
+and so does the tariff here, :func:`tar_expense_infl_factor`: it knows the policy's clock
+alone, and takes both costs as the table has them for the issue month, whichever that is. On
+a point issued at ``t = 0`` the clocks are the same, and there every cell the two models
+share agrees.
 
 .. rubric:: Counts
 
@@ -417,8 +418,8 @@ def premium_mth():
 def cum_prem_max_pp_init():
     """The *Beiträge* paid before the valuation date, per policy; 0 on a point not in force.
 
-    Those of the policy months begun before it, each at the *Beitrag* of its day, a waived
-    one counted as paid.  So a contract whose premium has changed since issue has the
+    Every instalment fallen due before it, each at the *Beitrag* of its day, a waived one
+    counted as paid.  So a contract whose premium has changed since issue has the
     *Rückkaufswert* and the *Beitragsrückgewähr* of what it has paid.
     """
     return float(data.cum_prem_max_pp_init()[idx])                   # noqa: F821
@@ -1122,9 +1123,10 @@ def pols_pg(t, g):
 def esc_pg(t, g):
     """E_g(t): the **escalation-weighted** counterpart of :func:`pols_pg`.
 
-    The same lives, each weighted by its own escalation since its annuity began: the
-    identical recursion with a factor of ``(1 + d)**(1/12)`` on the survivors, entrants
-    joining at weight 1.  A point in force opens with ``pols_if_init() * esc_pg_init(g)``.
+    The same lives, each weighted by its own escalation since its *Karenzzeit* ended, at a
+    grade that pays nothing too: the identical recursion with a factor of
+    ``(1 + d)**(1/12)`` on the survivors, entrants joining at weight 1.  A point in force
+    opens with ``pols_if_init() * esc_pg_init(g)``.
     The annuity is weighted on **this** ledger and never on :func:`pols_pg`.
     """
     if not is_active(t):
@@ -1516,7 +1518,8 @@ def disc_factor(s):
 def tar_expense_infl_factor(s):
     """The inflation of the two euro costs in the tariff, ``(1 + expense_infl)**(s/12)``.
 
-    From **issue**: the premium is struck once, in the euros of the issue month.
+    From **issue**, whichever month that is: a policy issued after the valuation date is
+    priced as one issued on it, on the costs the table has.
     """
     return (1.0 + expense_infl()) ** (s / 12.0)
 

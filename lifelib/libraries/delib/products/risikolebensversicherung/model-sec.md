@@ -134,11 +134,12 @@ fault: a column missing, a number that is not one its column can hold, a paying 
 than the cover, an opening state on a policy that is not in force, and one that contradicts
 itself. A bill above the premium it is part of is a premium given per instalment, or a
 surcharge given as 0.05; a bill below it needs a margin to come from, and a policy that
-participates; a margin is a share, not a number of per cent, and `rating_factor` a multiple
-of at most 10, so 150 for one and a half is refused. Amounts are compared to 1 %, so an
-extract may round them to the cent. A single life's `issue_age2` and `smoker2` may hold
-anything, a blank included. An administration extract needs none of the three columns the
-generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
+participates; a margin is a share, not a number of per cent, and `rating_factor` the whole
+multiple, from 1 to 10: 1.5 for a *Risikozuschlag* of 50 %, for which neither 0.5 nor 150 is
+taken. Amounts are compared to 1 %, so an extract may round them to the cent. A single
+life's `issue_age2` and `smoker2` may hold anything, a blank included. An administration
+extract needs none of the three columns the generator adds, `row_kind`, `source_policy_id`
+and `source_mth`, which no formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 

@@ -218,7 +218,7 @@ def model_point_table():
         ("prem_term", 1.0, big, True, "a whole number of years, 1 or more"),
         ("lives", 1.0, 2.0, True, "1 or 2"),
         ("issue_age2", 0.0, big, True, "a whole number of years, 0 or more"),
-        ("rating_factor", above_0, 10.0, False, "a number above 0, at most 10"),
+        ("rating_factor", 1.0, 10.0, False, "a number from 1 to 10"),
         (state[0], 0.0, inf, False, "a number, 0 or more"),
         (state[1], 0.0, 2.0 - 2.0 ** -52, False, "a number from 0 to below 2"),
         (state[2], 0.0, 1.0 - 2.0 ** -53, False, "a number from 0 to below 1"),

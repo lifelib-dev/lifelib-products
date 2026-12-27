@@ -294,7 +294,7 @@ def model_point_table():
         ("death_ratio", above_0, 10.0, False, "a number above 0, at most 10"),
         ("rechnungszins", 0.0, 0.1, False, "a number from 0 to 0.1"),
         ("zillmer_on", 0.0, 1.0, True, "0 or 1"),
-        ("rating_factor", above_0, 10.0, False, "a number above 0, at most 10"),
+        ("rating_factor", 1.0, 10.0, False, "a number from 1 to 10"),
         ("bfz_year", 0.0, big, True, "a whole number of years, 0 or more"),
     )
     state = ("prem_gross_pp_init", "prem_freq_load_init", "unisex_share_1st_init",

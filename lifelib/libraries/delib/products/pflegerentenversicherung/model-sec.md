@@ -73,12 +73,14 @@ The *Karenzzeit* has a clock of its own, the months since a life came into care.
 Expense inflation alone runs on `t`, so the administration cost and the cost of handling an
 annuity payment are in valuation-date euros for every point alike; `Pflege_DE_S` inflates
 them from issue. Point 12's first payment costs 1.50 € to handle here and 2.28 € there. The
-tariff is struck once, in the euros of the issue month, and so keeps an inflation of its
-own, `tar_expense_infl_factor(s)`.
+tariff knows the policy clock alone: it takes the two costs as the table has them for the
+issue month, whichever that is, and inflates them from there, `tar_expense_infl_factor(s)`.
+So point 1 issued 120 months after the valuation date costs 2.32 € to administer in its
+first month, and its tariff has 2.00 €.
 
 Because row `t` is the same month for every point, the frames of a block line up and sum row
 by row, which is what `run_sec.py --block` prints for the whole table. In modelx a point
-holds up to 140 MB until it is released, so release each as you go:
+holds up to 320 MB until it is released, so release each as you go:
 
 ```python
 import pandas as pd
@@ -132,11 +134,24 @@ known is a share of 1: point 12 is `pols_pg3_init` 1, and 1 again in `esc_pg3_in
 contract has no *Leistungsdynamik*. Had that raised its annuity to 1,104 € for every
 1,000 €, `esc_pg3_init` would be 1.104.
 
+**The units of a grade that pays nothing.** Both models raise the units of a life from the
+end of its *Karenzzeit*, at a *Pflegegrad* its *Leistungsstaffel* pays nothing at as at one
+it pays at. A life ten years at *Pflegegrad* 1, on a *Leistungsdynamik* of 2 %, is 1.219
+units, which the generator writes, and the month it is worse it is paid 1.219 times what
+that grade pays. Where the contract raises an annuity only from its first payment, that life
+has had no rise: enter its share itself. The model raises it from month 0 on all the same,
+so what it is paid once it is worse is too large by the rises from the valuation date until
+then.
+
 They replace `Pflege_DE_S`'s `status`, which put the whole of a point in one state, active
 or paid at one *Pflegegrad*, and on an annuity that had never risen. Its `pols_if_init` is
 `policy_count` here, and its `duration_mth_init` `duration_mth`. For a policy in force the
 columns carried over mean what they mean there: `age_at_entry` is the age at **issue**, and
-`rente_mth` the *Pflegerente* agreed, as it stands at the valuation date.
+`rente_mth` the *Pflegerente* agreed, as it stands at the valuation date. `prem_end_age`
+ends the *Beitrag*, and the lapses with it. An *Einmalbeitrag* has no *Beitrag* to end, and
+there it ends the lapses alone: 110 where the contract may be surrendered for as long as it
+runs, as on point 19, whose annuities come to 14,041.57 € and whose surrenders to
+1,542.41 €. At 61, a year after its entry, they would be 17,093.21 € and nothing.
 
 **The lives in care are those whose claim is accepted.** The projection pays what falls due
 from month 0 on, and nothing of the time before it. A claim reported and not yet decided is
@@ -150,15 +165,16 @@ extract: move the share expected of those from `pols_act_init` to the state they
 or every line, at fault: a column missing, a number that is not one its column can hold, a
 key given twice, an opening state on a policy that is not in force, and one that contradicts
 itself. The bounds of a rate and of a multiple are wide: they stop most of those given in
-per cent. A policy in force has a *Beitrag* above 0 where an instalment is still to fall
-due, and has paid premiums above 0 where a *Rückkaufswert* or a refund is struck on them.
-The shares of a policy in force must sum to 1, within 5e-11. No annuity is in payment before
-the first *Karenzzeit* can have ended, and no *Karenzzeit* is longer than the contract's or
-older than the policy; a *Wartezeit* still running is no contradiction, for one is usually
-waived for an accident. The escalated units are no less than the lives, and no more than the
-lives raised by the *Leistungsdynamik* once for each year begun since the first annuity can
-have begun; so units given in euros are refused. They are compared to 1 %, so an extract may
-round them.
+per cent. `rating_factor` is the whole multiple, 1.5 for a *Zuschlag* of 50 %, so neither
+0.5 nor 150 is taken for it. A policy in force has a *Beitrag* above 0 where an instalment
+is still to fall due, and has paid premiums above 0 where a *Rückkaufswert* or a refund is
+struck on them. The shares of a policy in force must sum to 1, within 5e-11. No annuity is
+in payment before the first *Karenzzeit* can have ended, and no *Karenzzeit* is longer than
+the contract's or older than the policy; a *Wartezeit* still running is no contradiction,
+for one is usually waived for an accident. The escalated units are no less than the lives,
+and no more than the lives raised by the *Leistungsdynamik* once for each year begun since
+the first annuity can have begun; so units given in euros are refused. They are compared to
+1 %, so an extract may round them.
 
 What is wrong but inside its range is taken as it stands. The model has no basis of the
 contract's own to strike its premium on, and today's tariff is no measure of an old one, so
@@ -168,9 +184,11 @@ instalments have covered, on point 16, quarterly and 100 months in, 102 times.
 
 What no cash flow of a point reads is not asked of it: it may be blank, and a number there
 is handed on as it is given. Such are `premium_mth` where no instalment is left to fall due;
-`stornoabzug_rate` once the premium term is over, for no lapse is left;
-`cum_prem_max_pp_init` then too, where no *Beitragsrückgewähr* pays the premiums back; and
-`rating_factor` where the point gives its premium, which has the *Risikozuschlag* in it. An
+`prem_mode` and `stornoabzug_rate` once the premium term is over, for no instalment and no
+lapse is left; `cum_prem_max_pp_init` then too, where no *Beitragsrückgewähr* pays the
+premiums back; and `rating_factor` where the point gives its premium, which has the
+*Risikozuschlag* in it. Every other column is asked of every point. `wartezeit_months` is
+one, for nothing else says whether the *Wartezeit* is over: 0 will do where it is. An
 administration extract needs none of the three columns the generator adds, `row_kind`,
 `source_policy_id` and `source_mth`, which no formula reads.
 
@@ -183,12 +201,14 @@ A contract that has changed since issue is stated as it stands, in one row: `ren
 An increase goes in with the rest, and its *Rückkaufswert* is struck on the contract's
 policy year; a row of its own would bear the costs of a second policy. A contract made
 *beitragsfrei* has the *Pflegerente* it was left with, and its age at the valuation date as
-its `prem_end_age`.
+its `prem_end_age`, which in its first policy year is its `age_at_entry`.
 
 The escalated units hold the *Leistungsdynamik* alone. An annuity in payment that a *Bonus*
 of the surplus has raised besides, or one of a contract of another size than the row's,
 takes a row of its own: the lives in payment, their share again as their units, and the
-`rente_mth` that gives what they draw.
+`rente_mth` that gives what they draw. So does one whose *Leistungsdynamik* has ended, with
+0 as its `leistungsdynamik`: the retrieved tariff raises an annuity for its first ten years
+alone, and neither model knows such a limit.
 
 The entry ages are bounded for what is issued. A policy in force that an older tariff wrote
 on a younger or an older life runs like any other, once the life has reached 18. These are
@@ -328,7 +348,7 @@ ledgers still hold the lives above, and here they are 0. What differs besides, a
 | `pols_act(t)`, `pols_karenz(t, g, z)`, `pols_pg(t, g)`, `esc_pg(t, g)` | open on the shares of the policies in force | S's `status_init()` opened a point in one state |
 | `pols_prem(t)` | the sum of the policies that pay, which `check_waiver()` holds to the in-term less the waived | S took that difference, which is the rounding of the two where few pay, and which its check could not fail |
 | `cum_prem_max_pp(t)` | in force, opens on what the policy has paid, `cum_prem_max_pp_init` | S took every instalment since issue at today's *Beitrag* |
-| `premium_mth_pp()` | the policy's own in force, whether or not today's tariff could strike one; refuses a tariff whose loadings take the whole premium, and one that comes to 0, naming the point | S struck a premium below 0, or of 0 |
+| `premium_mth_pp()` | the policy's own in force, whether or not today's tariff could strike one; refuses a tariff whose loadings take the whole premium, and one that comes to 0, naming the point | S struck a premium below 0, or of 0. A *Beitragsrückgewähr* brings that about on an older life: point 9's contract, paid for twenty years, costs 622.92 € a month from 45 and 2,682.29 € from 55, and from 60 no premium covers it |
 | `expense_infl_factor(t)` | on `t` | the valuation clock |
 | `expenses(t)` | acquisition on `pols_new_biz(t)` | S charged it at `t = 0` |
 | `mort_rate(t)`, `inc_rate(t)` | refuse an age their table lacks, naming the point | S raised a `KeyError` |

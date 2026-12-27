@@ -6,11 +6,12 @@ splice restates in force, and which cells count policies.  Below them are the te
 this product needs: the opening state, a share of the policies in force in each of three
 ledgers, and what each share brings; the lives inside the Karenzzeit at the valuation date
 and when their annuity begins; the premiums a policy has paid, whatever its Beitrag is now;
-the guaranteed premium, for which no policy in force consults today's tariff; each check on
-the fault it is for; the lives that outlast the last month of cover; the caps, against
-``Pflege_DE_S`` on the same tables; the tariff no premium can be struck on; and C4, the
-compiled model against modelx, on the splice grid, at the contract's extremes and where the
-caps bind (DELIB-SEC-PLAN.md §5, §6.10).
+a contract paid up, in its first policy year too, and an Einmalbeitrag, whose premium term
+ends its lapses alone; the guaranteed premium, for which no policy in force consults today's
+tariff; each check on the fault it is for; the lives that outlast the last month of cover;
+the caps, against ``Pflege_DE_S`` on the same tables; the tariff no premium can be struck
+on; and C4, the compiled model against modelx, on the splice grid, at the contract's
+extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.10).
 
 T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
@@ -23,6 +24,7 @@ which projects most of the points of a table.
 """
 import gc
 import math
+import shutil
 import types
 
 import pandas as pd
@@ -30,7 +32,7 @@ import pytest
 
 from de_registry import model_path, point_keys, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
-    Cases, SecTests, Spliced, cases, close, point, put, raised, reading, s_model,
+    Cases, SecTests, Spliced, cases, close, point, put, raised, reading, run_sec, s_model,
     sec_model)
 from de_sec_support import (
     _pflege_c4_also, codes, compiled_case, compiled_mismatches, full_sweep, sweep,
@@ -98,6 +100,10 @@ BEHIND = ("cum_prem_max_pp_init must be above 0 on a policy in force whose premi
 SUM = (f"{FILE}: pols_act_init, pols_pg1_init to pols_pg5_init and the shares of {KARENZ} "
        "must sum to 1 on a policy in force; they do not at point_id ")
 NEW = "must be 0 on a policy not in force, duration_mth 0 or less; it is not at point_id"
+TERM = ("prem_end_age must be above age_at_entry, or equal to it on a policy in force; it "
+        "is not at point_id ")
+MODE = ("prem_mode must be monthly, quarterly, half_yearly, annual or single; it is not at "
+        "point_id ")
 AGES = "must run from 18 to 109 without a gap or a repeat"
 
 CASES = Cases(
@@ -162,7 +168,7 @@ CASES = Cases(
         "prem_end_age": ("a whole number of years, 1 or more", (0,)),
         "premium_mth": (NUMBER, (-1.0,)),
         "cum_prem_max_pp_init": (NUMBER, (-1.0,)),
-        "rating_factor": ("a number above 0 and at most 10", (0.0, -1.0, 150.0)),
+        "rating_factor": ("a number from 1 to 10", (0.0, 0.5, 0.999, 10.001, 150.0)),
         "wartezeit_months": (MONTHS, (-1,)),
         "karenz_months": (MONTHS, (-1,)),
         "leistungsdynamik": ("a number from 0 to 0.2", (-0.01, 0.5, 2.0)),
@@ -179,7 +185,9 @@ CASES = Cases(
         ("a point_id that is no whole number", lambda t: t.rename(index={3: 3.5}),
          f"{FILE}: point_id must be a whole number; it is not at point_id [3.5]"),
         ("a premium term that ends at entry", put(9, prem_end_age=45),
-         f"{FILE}: prem_end_age must be above age_at_entry; it is not at point_id [9]"),
+         f"{FILE}: {TERM}[9]"),
+        ("a premium term over before entry", put(15, prem_end_age=44),
+         f"{FILE}: {TERM}[15]"),
         ("in force without its premium", put(15, premium_mth=0.0),
          f"{FILE}: {DUE}; it is not at point_id [15]"),
         ("in force without the premiums it has paid", put(15, cum_prem_max_pp_init=0.0),
@@ -214,8 +222,11 @@ CASES = Cases(
         ("a blank Leistungsstaffel", put(5, staffel_id=None),
          "benefit_scale_table.csv has no schedule for the staffel_id of point_id [5]"),
         ("a Zahlweise that is none", put(5, prem_mode="weekly"),
-         f"{FILE}: prem_mode must be monthly, quarterly, half_yearly, annual or single; it "
-         "is not at point_id [5]"),
+         f"{FILE}: {MODE}[5]"),
+        ("a blank Zahlweise on a policy that still pays", put(15, prem_mode=None),
+         f"{FILE}: {MODE}[15]"),
+        ("a Zahlweise that is none on a policy paid up", put(17, prem_mode="weekly"),
+         f"{FILE}: {MODE}[17]"),
         ("a refund that is neither", put(5, beitragsrueckgewaehr="ja"),
          f"{FILE}: beitragsrueckgewaehr must be True or False; it is not at point_id [5]"),
         ("a blank refund", put(5, beitragsrueckgewaehr=None),
@@ -682,6 +693,59 @@ def test_a_number_no_cash_flow_reads_is_handed_on_as_it_is_given(tmp_path):
                 assert p.cells[column]() == (0.0 if value is None else value), column
             frames.append(p.result_cf())
     assert frames[0].equals(frames[1])
+
+
+def test_a_contract_paid_up_needs_no_zahlweise(tmp_path):
+    """No instalment falls due once the premium term is over, so point 17's cash flows are
+    the same on any *Zahlweise* and on none, and the runner prints it without one."""
+    frames = []
+    for mode in ("half_yearly", "monthly", "single", None):
+        row = put(17, prem_mode=mode)(CASES.committed()).loc[[17]]
+        folder = CASES.inputs(tmp_path / str(mode), row)
+        with reading(folder, "zahlweise") as model:
+            frames.append(point(model, 17).result_cf())
+    assert all(frame.equals(frames[0]) for frame in frames)
+    runner = folder.parent / "run_sec.py"
+    shutil.copy(CASES.folder / "run_sec.py", runner)
+    assert "premiums paid to age 65" in run_sec(runner, "17")
+
+
+def test_a_contract_can_be_made_beitragsfrei_in_its_first_policy_year(tmp_path):
+    """Six months in force, it has its age at issue as its ``prem_end_age``.  It pays
+    nothing and nobody surrenders it, and its annuities are those of the same contract
+    paying on where nobody lapses."""
+    paying = put(15, duration_mth=6, cum_prem_max_pp_init=385.0)(
+        CASES.committed()).loc[[15]]
+    free = put(15, prem_end_age=45, premium_mth=None, cum_prem_max_pp_init=None)(paying)
+    frames = []
+    for row, edits in ((free, None),
+                       (paying, {"lapse_table.csv": lambda t: t.assign(lapse_rate=0.0)})):
+        folder = CASES.inputs(tmp_path / str(len(frames)), row, edits)
+        with reading(folder, "beitragsfrei") as model:
+            p = point(model, 15)
+            frames.append(p.result_cf())
+            assert all(value is True for name, value in sweep(p).items()
+                       if name.startswith("check_"))
+    free, paying = frames
+    assert (free[["premiums", "claims_lapse", "pols_prem"]] == 0.0).all(axis=None)
+    assert paying["premiums"].iloc[0] > 0.0 and free["claims_annuity"].sum() > 0.0
+    assert free["claims_annuity"].equals(paying["claims_annuity"])
+
+
+def test_the_prem_end_age_of_an_einmalbeitrag_ends_its_lapses(tmp_path):
+    """Point 19 has paid its *Einmalbeitrag* and can be surrendered for life, at 110.  At
+    61, which it was four years before the valuation date, nobody surrenders it, and more
+    lives draw the annuity.  The four sums are the page's."""
+    page = (CASES.folder / "model-sec.md").read_text(encoding="utf-8")
+    for age, annuities, surrenders in ((110, 14041.57, 1542.41), (61, 17093.21, 0.0)):
+        row = put(19, prem_end_age=age)(CASES.committed()).loc[[19]]
+        with reading(CASES.inputs(tmp_path / str(age), row), "single") as model:
+            cf = point(model, 19).result_cf()
+            assert round(cf["claims_annuity"].sum(), 2) == annuities, age
+            assert round(cf["claims_lapse"].sum(), 2) == surrenders, age
+            assert (cf["premiums"] == 0.0).all()
+        assert f"{annuities:,.2f} €" in page and (not surrenders or
+                                                  f"{surrenders:,.2f} €" in page)
 
 
 @pytest.mark.parametrize("entry, mth", ((80, 100), (8, 120)), ids=("at 80", "at 8"))

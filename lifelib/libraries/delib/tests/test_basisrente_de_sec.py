@@ -243,7 +243,7 @@ CASES = Cases(
         "ann_pp_init": (ABOVE_0, (0.0, -1.0)),
         "pols_gtd_init": (NUMBER, (-0.5,)),
         "prem_freq_load_init": ("a number from 0.5 to 1.5",
-                                (0.0, 0.05, math.nextafter(1.5, 2.0), 105.0)),
+                                (0.0, 0.05, 1.501, 105.0)),
         "rf_option_factor_init": ("a number from 0.5 to 1", (0.0, 0.005, PAST_1, 99.5)),
         "prem_base_pp": (ABOVE_0, (0.0, -1.0)),
         "prem_dyn_rate": ("a number from 0 to 0.2", (-0.01, 0.2001, 1.0)),

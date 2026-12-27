@@ -222,12 +222,13 @@ hold the present one, and a balance of the former stands beside it.
 fault: a column missing, a number that is not one its column can hold, a paying term or an
 election past the cover, an opening state on a policy that is not in force, and one that
 contradicts itself. A `rechnungszins` of 0.25 was given in per cent, and so was a
-`rating_factor` of 150. An annual payer, or an *echt* one, pays no surcharge; no man was
-written on women's rates alone, nor anyone since 2013; nothing is credited before the first
-anniversary; and a paid-up sum needs an election behind it, and is no larger than the sum it
-replaces, to 1 %, so that an extract may round it to the cent. It needs none of the three
-columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
-formula reads.
+`rating_factor` of 150; it is the whole multiple, from 1 to 10, so 0.5 for a
+*Risikozuschlag* of 50 % is refused too. An annual payer, or an *echt* one, pays no
+surcharge; no man was written on women's rates alone, nor anyone since 2013; nothing is
+credited before the first anniversary; and a paid-up sum needs an election behind it, and is
+no larger than the sum it replaces, to 1 %, so that an extract may round it to the cent. It
+needs none of the three columns the generator adds, `row_kind`, `source_policy_id` and
+`source_mth`, which no formula reads.
 
 **A premium that runs is held to the contract's own net premium.** `proj_len()`, which every
 report and every check reads first, refuses a `prem_gross_pp_init` below

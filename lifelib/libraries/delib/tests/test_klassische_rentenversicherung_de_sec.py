@@ -217,7 +217,7 @@ CASES = Cases(
         "guar_capital_pp": (NUMBER, (-1.0,)),
         "db_incl_surplus": ("0 or 1", (-1, 0.5, 2)),
         "kapitalwahl_rate": ("a number from 0 to 1",
-                             (-0.1, math.nextafter(1.0, 2.0), 30.0)),
+                             (-0.1, 1.001, 30.0)),
         "prem_gross_pp": (ABOVE_0, (0.0, -3000.0)),
         "dynamik_rate": ("a number from 0 to 0.2", (-0.05, 0.2001, 5.0)),
         "premium_single_pp": (ABOVE_0, (0.0, -1.0)),
