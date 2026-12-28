@@ -2676,7 +2676,7 @@ def test_the_block_sum_check_holds_a_runner_to_groupby_bit_for_bit(tmp_path):
     of unequal lengths to ``groupby``'s sum, bit for bit, and a plain running sum, which
     departs by an ulp, is a fault; so are a frame not finite, where ``groupby`` skips a
     NaN, and one not indexed from 0.  :func:`runner_add` reads ``add`` from a runner
-    without running it: here a toy's, since krlib has no runner yet."""
+    without running it: here a toy's, written before krlib had a runner."""
     from kr_sec_support import block_sum_faults, runner_add
 
     def plain(total, compensation, frame):
