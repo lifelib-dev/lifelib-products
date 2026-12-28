@@ -4,8 +4,8 @@
 ``uk_sec_support.py`` is, and the check is what keeps each copy a copy (FRLIB-SEC-PLAN.md
 V3, K10): it compares a copy with uslib's file statement by statement outside their
 product specs, the copy's three spellings read as uslib's, and holds each file's product
-specs, which it does not compare, to what they may hold.  uklib's and jplib's suites test
-the check on their own spellings.  These are their cases carried to frlib's,
+specs, which it does not compare, to what they may hold.  Each other copy's suite tests
+the check on its own spellings.  These are uklib's and jplib's cases carried to frlib's,
 ``fr_registry``, ``FRLIB_`` and ``_fr_sec``, each on a small pair of synthetic files written
 to ``tmp_path``, shaped as the real ones are, shared code around a block of product specs,
 the copy under the name that makes it frlib's, ``fr_sec_support.py``:
@@ -17,7 +17,7 @@ the copy under the name that makes it frlib's, ``fr_sec_support.py``:
   comment passes, and so does another library's spelling in frlib's prose, and a change to
   the code of one copy's product specs;
 * uslib's spellings in frlib's code fail, outside the product specs and inside them, and so
-  do uklib's and jplib's: frlib's copy was made from uklib's, and a ``uk_registry`` left in
+  does every other copy's: frlib's copy was made from uklib's, and a ``uk_registry`` left in
   it would hand frlib's tests uklib's registry;
 * each rule of the product specs, in either file: a statement there that is not a
   definition, an assignment to plain names or an assignment's documentation fails, with
@@ -30,13 +30,13 @@ the copy under the name that makes it frlib's, ``fr_sec_support.py``:
   copies it holds for, ``{name: {library: reason}}``, reaches frlib's where it names
   frlib's and not where it names another's.
 
-And what frlib's being one copy of three adds: the copy the check holds as frlib's is this
+And what frlib's being one copy of five adds: the copy the check holds as frlib's is this
 library's own ``fr_sec_support.py``, read with frlib's three spellings; and with no argument
-the check compares uklib's, jplib's and frlib's in turn, each reported on its own, so that a
-finding in one, a copy refused or a copy missing hides nothing found in the others, and it
-exits 2 where one cannot be compared, else 1 on any finding.  The no-argument runs read
-synthetic copies, through the tool's ``USLIB`` and ``COPIES``.  A malformed command line
-exits 2.
+the check compares uklib's, jplib's, krlib's, delib's and frlib's in turn, each reported on
+its own, so that a finding in one, a copy refused or a copy missing hides nothing found in
+the others, and it exits 2 where one cannot be compared, else 1 on any finding.  The
+no-argument runs read synthetic copies, through the tool's ``USLIB`` and ``COPIES``.  A
+malformed command line exits 2.
 
 No test runs the check on the repository's files, uslib's harness and frlib's: a library's
 tests read none of another library's files (CLAUDE.md).  CI's ``test`` job runs it as a
@@ -114,6 +114,26 @@ SEC_SPECS: dict = {"Medical_JP_SEC": SecSpec()}
 
 ''' + END
 
+KR_SPECS = BEGIN + '''
+def _ci_state(row):
+    """CI's opening state."""
+    return row["sum_assured"]
+
+
+SEC_SPECS: dict = {"CI_KR_SEC": SecSpec()}
+
+''' + END
+
+DE_SPECS = BEGIN + '''
+def _rlv_state(row):
+    """RLV's opening state."""
+    return row["sum_insured"]
+
+
+SEC_SPECS: dict = {"RLV_DE_SEC": SecSpec()}
+
+''' + END
+
 FR_SPECS = BEGIN + '''
 def _td_state(row):
     """TD's opening state."""
@@ -140,6 +160,8 @@ def cython_shard(name):
 SPELLINGS = {"uslib": ("us_registry", "USLIB_", "_us_sec"),
              "uklib": ("uk_registry", "UKLIB_", "_uk_sec"),
              "jplib": ("jp_registry", "JPLIB_", "_jp_sec"),
+             "krlib": ("kr_registry", "KRLIB_", "_kr_sec"),
+             "delib": ("de_registry", "DELIB_", "_de_sec"),
              "frlib": ("fr_registry", "FRLIB_", "_fr_sec")}
 
 
@@ -153,13 +175,16 @@ def spelt(text, lib):
 FILES = {"uslib": TOP + US_SPECS + BOTTOM,
          "uklib": spelt(TOP, "uklib") + UK_SPECS + spelt(BOTTOM, "uklib"),
          "jplib": spelt(TOP, "jplib") + JP_SPECS + spelt(BOTTOM, "jplib"),
+         "krlib": spelt(TOP, "krlib") + KR_SPECS + spelt(BOTTOM, "krlib"),
+         "delib": spelt(TOP, "delib") + DE_SPECS + spelt(BOTTOM, "delib"),
          "frlib": spelt(TOP, "frlib") + FR_SPECS + spelt(BOTTOM, "frlib")}
 
 # Each library's harness by its file name, which tells the tool whose copy a file is; and
 # the copies, in the order the tool compares them.
 NAMES = {"uslib": "sec_support.py", "uklib": "uk_sec_support.py",
-         "jplib": "jp_sec_support.py", "frlib": "fr_sec_support.py"}
-COPIES = ("uklib", "jplib", "frlib")
+         "jplib": "jp_sec_support.py", "krlib": "kr_sec_support.py",
+         "delib": "de_sec_support.py", "frlib": "fr_sec_support.py"}
+COPIES = ("uklib", "jplib", "krlib", "delib", "frlib")
 
 # A code line the tests change, and the change: twin_mismatches drops its limit.
 LIMITED = "return [s_proj, sec_proj, limit, MODELS]"
@@ -175,11 +200,16 @@ def check():
     spec = importlib.util.spec_from_file_location("check_sec_harness_fr", TOOL)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # The repository's deliberate divergences are krlib's and delib's, and name what their
+    # harnesses hold, which no synthetic file does: each would read as stale where the check
+    # is given no file and compares every copy.  So the tests run on none, each that needs
+    # one setting its own.
+    module.DIVERGENCES = {}
     return module
 
 
 def _write(tmp_path, edits=()):
-    """The four synthetic files written to ``tmp_path``, ``{library: path}``, with each
+    """The six synthetic files written to ``tmp_path``, ``{library: path}``, with each
     ``(library, old, new)`` of ``edits`` replacing ``old`` by ``new`` in that file."""
     texts = dict(FILES)
     for lib, old, new in edits:
@@ -333,14 +363,14 @@ FOREIGN = {
 }
 
 
-@pytest.mark.parametrize("other", ["uslib", "uklib", "jplib"])
+@pytest.mark.parametrize("other", ["uslib", "uklib", "jplib", "krlib", "delib"])
 @pytest.mark.parametrize("case", sorted(FOREIGN))
 def test_another_library_s_spelling_in_frlib_s_code_fails(check, capsys, tmp_path, other,
                                                            case):
     """Read as uslib's, frlib's ``from us_registry import`` compares equal to uslib's own
     import, so the check refuses a uslib spelling in frlib's code by itself; and frlib's
     copy, made from uklib's, may keep uklib's, which hands frlib's tests uklib's registry,
-    as a product spec written from jplib's may keep jplib's.
+    as a product spec written from another library's may keep that library's.
     Each is refused outside the product specs and inside them, which are not compared at
     all, and only the spelling put there is reported."""
     old, new, start, where = FOREIGN[case]
@@ -637,11 +667,11 @@ def test_the_check_holds_frlib_s_own_copy_with_its_spellings(check):
 
 
 # ---------------------------------------------------------------------------
-# One copy of three: the check with no argument
+# One copy of five: the check with no argument
 
 
 def _repository(check, monkeypatch, tmp_path, edits=(), absent=()):
-    """The four synthetic files written to ``tmp_path``, with ``edits``, and the tool's
+    """The six synthetic files written to ``tmp_path``, with ``edits``, and the tool's
     ``USLIB`` and ``COPIES`` pointed at them, as the repository's files it reads where it is
     given none; a library of ``absent`` has no file."""
     paths = _write(tmp_path, edits)
@@ -672,14 +702,14 @@ def _told(out):
 
 
 def test_with_no_file_every_copy_is_compared_in_turn(check, capsys, tmp_path, monkeypatch):
-    """With no argument the check reads uslib's harness and each copy, uklib's, jplib's and
-    frlib's, and reports each comparison: seven statements, and two of each copy's set
-    aside."""
+    """With no argument the check reads uslib's harness and each copy, in the order of the
+    tool's ``COPIES``, and reports each comparison: seven statements, and two of each copy's
+    set aside."""
     _repository(check, monkeypatch, tmp_path)
     code, out = _run(check, capsys, [])
     assert code == 0, out
     assert list(_told(out).items()) == [(lib, "agrees") for lib in COPIES], out
-    assert out.count("7 statements compared, and 3 and 2 set aside") == 3, out
+    assert out.count("7 statements compared, and 3 and 2 set aside") == len(COPIES), out
 
 
 @pytest.mark.parametrize("faulted", [("frlib",), ("uklib",), ("jplib", "frlib"), COPIES],
@@ -710,7 +740,8 @@ def test_with_no_file_a_copy_that_cannot_be_compared_exits_2(check, capsys, tmp_
                 absent=("frlib",) if lost == "file" else ())
     code, out = _run(check, capsys, [])
     assert code == 2, out
-    assert _told(out) == {"uklib": 1, "jplib": "agrees", "frlib": "refused"}, out
+    assert _told(out) == {"uklib": 1, "jplib": "agrees", "krlib": "agrees",
+                          "delib": "agrees", "frlib": "refused"}, out
     said = ("no line begins '# >>> product specs'" if lost == "markers"
             else "frlib's copy as COPIES names it, is no file")
     assert said in out, out

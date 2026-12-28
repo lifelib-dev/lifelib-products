@@ -1448,11 +1448,11 @@ def test_the_test_job_runs_the_build_tool_check():
     """CI's ``test`` job has a step that runs ``python tools/check_build_sec_cy.py``, on no
     condition (FRLIB-SEC-PLAN.md V4, §9 item 9).
 
-    The check holds the three libraries' ``build_sec_cy.py`` to one file, byte for byte,
+    The check holds every library's ``build_sec_cy.py`` to one file, byte for byte,
     which no library's suite may do, since none reads another library's files (CLAUDE.md):
     this suite holds its own copy's ``MODELX_CYTHON`` to the requirements, and nothing else
-    holds the copies to each other.  So without the step three drifted copies are green,
-    and so they are with a step that runs it only under ``if:``, unless the condition is
+    holds the copies to each other.  So without the step drifted copies are green, and so
+    they are with a step that runs it only under ``if:``, unless the condition is
     ``always()``, or that may fail under ``continue-on-error``.  It reads the workflow
     alone, and skips where the workflow or ``tools/`` is absent, as from a
     ``lifelib.create()`` copy; a step naming a tool that ``tools/`` lacks fails in CI.
@@ -1641,9 +1641,10 @@ def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     so that on 3.11 it holds what rests on no ``sum``, as its skip says, and does not skip
     having held less.
 
-    The step is shared with uklib and jplib, and its node ids under another library's
+    The step is shared with uklib, jplib and krlib, and its node ids under another library's
     folder are that library's to hold: its copy of this test holds them, as this holds
-    frlib's.  It skips where the workflow is absent, as from a ``lifelib.create()`` copy.
+    frlib's, and krlib's holds every node id of the step to one of the four libraries.  It
+    skips where the workflow is absent, as from a ``lifelib.create()`` copy.
     """
     if not WORKFLOW.is_file():
         pytest.skip("the test job's workflow is this repository's, and it is absent")

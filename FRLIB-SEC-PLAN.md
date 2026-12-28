@@ -770,6 +770,44 @@ CI's `test` job collects, in one process; `doccheck.py`, 589 pages and no warnin
 and jplib's toolchain compiles; and both `--check` tools on one model of each library. In
 CI, run 76 on the merge passed all 164 jobs (§6.1, *Record — M1*).
 
+### Record — `main` merged, with krlib's and delib's SEC models, 2026-12-28
+
+Since the merge above, `main` has gained krlib's ten SEC models (`caf9b28`,
+KRLIB-SEC-PLAN.md) and delib's ten (`d79ea34`, DELIB-SEC-PLAN.md), whose M0s taught the
+shared tools their libraries. The owner had `main` merged into this branch once its pull
+request was open, since GitHub runs no tests on one that conflicts. Thirteen files
+conflicted, in lists and prose, which now name six libraries: `main`'s entries stand as they
+were and frlib's are added. What was more:
+- `tools/check_sec_harness.py` holds five copies. krlib's and delib's product specs keep the
+  rule of `PRESET` as they stand. `test_check_sec_harness_fr.py` runs over the five, 133
+  tests, on none of the repository's divergences, which are krlib's and delib's.
+- krlib's suite, which holds every node id of the step on Python 3.11 to a library whose
+  suite holds it, takes frlib's; jplib's suite leaves that to krlib's, as on `main`.
+- uklib's test of the check on the repository's own harnesses, which `main` had kept and
+  changed, stays removed (`84d9f1b`, CLAUDE.md).
+- `build_sec_cy.py` is one file in six libraries, `main`'s code under a docstring that names
+  the six, and `tools/check_build_sec_cy.py` holds them.
+- The workflow holds `main`'s jobs, with its 120 minutes for the `test` job, and frlib's as
+  M11 left them: 273 jobs. K6's 206 at this plan's close become 310, with krlib's 52 and
+  delib's 52.
+- `README.md` and `MERGE.md` said that frlib has no SEC model and that nothing holds the
+  build tool's copies to each other. They now say what is so; the lines V8 asks for wait on
+  M19 for the other seven models.
+
+Checked on this machine, on the merged tree: the conventions of all six libraries, 3,718
+passed and 95 skipped; the tests of their conftests, harnesses and shared checks, 1,194
+passed; frlib's whole suite, its share of those included and both SEC modules at their
+default grids, 2,419 passed; its 16 compile tests, and the toolchain compile of each of the
+other five libraries, whose build tool's text had changed; `doccheck.py`, 673 pages and no
+warning; and both `--check` tools on one model of each library and on both of frlib's. CI's
+`test` job collects 10,144 tests: all of `main`'s but uklib's removed one and ten that frlib
+had replaced before the merge, and 442 more, uklib's ten and frlib's 432.
+
+The `test` job's slowest leg took 109 of its 120 minutes on `main` with both libraries in
+(run 85, Python 3.11 on Linux). frlib's SEC tests add two minutes to a leg on this machine,
+about three there, so little is left of the 35 minutes the limit was set to leave: the
+owner's to settle.
+
 ---
 
 ## 4. Per product: the recipe

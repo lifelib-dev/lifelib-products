@@ -1,12 +1,12 @@
 """Tests of ``tools/check_build_sec_cy.py``, which holds every library's build tool to one
 file.
 
-frlib carries the SEC build tool at its root, ``build_sec_cy.py``, as uslib and uklib do,
-one file in all three (FRLIB-SEC-PLAN.md V4).  No library's tests may hold their copy to
-another library's, since they read none of another library's files (CLAUDE.md), so the
-copies are held by a tool CI's ``test`` job runs as a step, and a check that passed
-everything would leave three drifted copies green.  So each thing the check must see is
-shown here on a small synthetic tree of libraries written to ``tmp_path``, the check run
+frlib carries the SEC build tool at its root, ``build_sec_cy.py``, as every library that
+holds SEC models does, one file in them all (FRLIB-SEC-PLAN.md V4).  No library's tests may
+hold their copy to another library's, since they read none of another library's files
+(CLAUDE.md), so the copies are held by a tool CI's ``test`` job runs as a step, and a check
+that passed everything would leave drifted copies green.  So each thing the check must see
+is shown here on a small synthetic tree of libraries written to ``tmp_path``, the check run
 on it through its command line:
 
 * copies that are one file agree, exit 0, and a folder holding no copy is no library to
@@ -20,8 +20,8 @@ on it through its command line:
 * fewer than two copies, a copy that cannot be read, or no folder to read, cannot be
   compared, exit 2, and so does a malformed command line.
 
-No test runs the check on the repository's own libraries, whose other copies are uslib's
-and uklib's files: CI's step does that.  The tool is the source repository's, outside the
+No test runs the check on the repository's own libraries, whose other copies are other
+libraries' files: CI's step does that.  The tool is the source repository's, outside the
 library, so it is loaded by its path, under a module name of its own, and every test
 skips, with the reason, where it is absent, as from a ``lifelib.create()`` copy.
 """

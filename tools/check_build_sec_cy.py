@@ -1,12 +1,13 @@
 """Hold the libraries' copies of the SEC build tool to one file, byte for byte.
 
 Each library that holds SEC models carries the build tool at its root,
-``lifelib/libraries/<lib>/build_sec_cy.py``: uslib's and uklib's, and jplib's and frlib's,
-each of which came before its library's first SEC model (JPLIB-SEC-PLAN.md J4,
-FRLIB-SEC-PLAN.md V4).  The tool ships in the library, and not in this repository's
-``tools/``, because lifelib takes a library and not ``tools/`` (lifelib-dev/lifelib issue
-195, USLIB-SEC-PLAN.md D12).  And the copies are one file: nothing in the tool is any one
-library's, and a fix one copy needs, every library's models need.
+``lifelib/libraries/<lib>/build_sec_cy.py``: uslib's and uklib's, and jplib's, krlib's,
+delib's and frlib's, each of which came before its library's first SEC model
+(JPLIB-SEC-PLAN.md J4, KRLIB-SEC-PLAN.md KR4, DELIB-SEC-PLAN.md G4, FRLIB-SEC-PLAN.md V4).
+The tool ships in the library, and not in this repository's ``tools/``, because lifelib
+takes a library and not ``tools/`` (lifelib-dev/lifelib issue 195, USLIB-SEC-PLAN.md D12).
+And the copies are one file: nothing in the tool is any one library's, and a fix one copy
+needs, every library's models need.
 
 Nothing else holds them so.  A library's tests read the library's own files and none of
 another library's (CLAUDE.md), because on a pull request CI runs a library's tests only

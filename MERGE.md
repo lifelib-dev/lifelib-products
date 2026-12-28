@@ -45,16 +45,16 @@ is already called by its library name — the anchors, the `automodule` paths an
 names all say `uslib`, `uklib` and `jplib` today.
 
 That takes the compiler with them. uslib, uklib and jplib each carry `build_sec_cy.py` at
-their root, the tool that compiles their `_SEC` models with modelx-cython, today one file in
-all three, byte for byte, jplib's copied from uklib's. Nothing holds the copies to each
-other. Each library's suite holds its own copy, its `MODELX_CYTHON` to
-`requirements-cython.txt`'s pin and the directives each of its builds writes, and compiles
-the library's models with it, and no library's tests read another library's copy, since a
-library's tests read no other library's files (CLAUDE.md). A tool under `tools/` that the
-`test` job runs would hold the three alike, as `tools/check_sec_harness.py` holds the SEC
-harnesses, and none does yet. Each `run_sec.py --cython` builds with it, each `model-sec.md`
-gives `python build_sec_cy.py <product>` as the build, and the compile tests load it, so a
-build works in lifelib and in a `lifelib.create()` copy as it does here. Until 2026-11-27
+their root, the tool that compiles their `_SEC` models with modelx-cython, one file in every
+library that has such models, byte for byte. Each library's suite holds its own copy, its
+`MODELX_CYTHON` to `requirements-cython.txt`'s pin and the directives each of its builds
+writes, and compiles the library's models with it, and no library's tests read another
+library's copy, since a library's tests read no other library's files (CLAUDE.md).
+`tools/check_build_sec_cy.py`, which the `test` job runs, holds the copies to one file, as
+`tools/check_sec_harness.py` holds the SEC harnesses. Each `run_sec.py --cython` builds with
+it, each `model-sec.md` gives `python build_sec_cy.py <product>` as the build, and the
+compile tests load it, so a build works in lifelib and in a `lifelib.create()` copy as it
+does here. Until 2026-11-27
 the tool lived in this repository's `tools/`, which this step does not copy, and lifelib
 was left with runners and pages naming a script it did not have (lifelib-dev/lifelib issue
 195). This repository's `tools/build_sec_cy.py` is now a command line over the libraries'
@@ -138,10 +138,13 @@ Those trees also carry the autodoc pages — `<Model>/<Model>.rst` and one
 `<Model>/<Space>.rst` per Space, following `annuallife/TradLife_A.rst` — which deliberately
 do **not** live in the libraries: they are Sphinx plumbing, and a `lifelib.create()` copy is
 better without them. Each model has a folder of its own, in every library, because a
-uslib, uklib or jplib product can hold two models whose Spaces share their names: its
-`<Name>_US_S` and the `<Name>_US_SEC` beside it (USLIB-SEC-PLAN.md D9), its `<Name>_UK_S`
-and the `<Name>_UK_SEC` beside it (UKLIB-SEC-PLAN.md U1), or its `<Name>_JP_S` and the
-`<Name>_JP_SEC` beside it (JPLIB-SEC-PLAN.md J1). A model page's URL is therefore
+product can hold two models whose Spaces share their
+names: its `<Name>_US_S` and the `<Name>_US_SEC` beside it (USLIB-SEC-PLAN.md D9), its
+`<Name>_UK_S` and the `<Name>_UK_SEC` beside it (UKLIB-SEC-PLAN.md U1), its `<Name>_JP_S`
+and the `<Name>_JP_SEC` beside it (JPLIB-SEC-PLAN.md J1), its `<Name>_DE_S` and the
+`<Name>_DE_SEC` beside it (DELIB-SEC-PLAN.md G1), its `<Name>_FR_S` and the
+`<Name>_FR_SEC` beside it (FRLIB-SEC-PLAN.md V1), or its `<Name>_KR_S` and the
+`<Name>_KR_SEC` beside it (KRLIB-SEC-PLAN.md KR1). A model page's URL is therefore
 `libraries/<lib>/products/<slug>/<Model>/<Model>.html`.
 
 `_research/` is excluded by simply having no pages, so there is no `exclude_patterns` entry
