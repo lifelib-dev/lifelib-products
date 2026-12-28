@@ -532,7 +532,7 @@ a year in which a vintage falls due, whose release is then credited whole.
 
 ## Departures from Euro_FR_S
 
-Of `Euro_FR_S`'s 111 cells 48 have a formula of their own here, and 63 are its text.
+Of `Euro_FR_S`'s 113 cells 49 have a formula of their own here, and 64 are its text.
 Thirteen cells are new, and none is gone.
 
 | Cells | `Euro_FR_S` | `Euro_FR_SEC` | Why |
@@ -551,7 +551,7 @@ Thirteen cells are new, and none is gone.
 | `ts_stat`, `ts_raw`; `pb_unalloc_pp`, new | a rate on any base above 0 | a rate on a base above `depletion_threshold`, and 0 at or below it; what the year then allots to nobody | An emptied account is 0 or a rounding of it (above) |
 | `ts_guar` | the charge comes off the TMG on any base above 0, on the `garantie nette` | on a base above `depletion_threshold`; at or below it the TMG, as on the `garantie brute` | The same |
 | `pb_cum_pp`, `check_cliquet_resid`; `check_pb_allocation_resid` | the year's participation, whoever takes it | less `pb_unalloc_pp(y)`; with it, as an amount of the year | The same |
-| `mort_rate`, `lapse_rate_base`, `lapse_dyn_add`, `db_pp`, `cv_pp` | every month | the same, and 0 in a month not on the books, before a table is read | No age or policy year before issue |
+| `mort_rate`, `lapse_rate_base`, `lapse_dyn_add`, `pm_ytd_pp`, `db_pp`, `cv_pp` | every month | the same, and 0 in a month not on the books, before a table is read | No age or policy year before issue, and nothing to charge or to pay off the books |
 | `lapse_rate_base` | the table's largest key | `Data.lapse_last_year()` | The table is checked before it is read |
 | `proj_len` | `12 × proj_years` | the same, once the point and every Reference are in their domains | The frame every formula is written for |
 | `avance_on`; `result_cf`, `result_cf_annual` | raises; called by every report and check | the column as a flag, called by none | `Data` refuses the point, in one place |
@@ -577,6 +577,12 @@ reads of a balance at `12 y`, a valuation month in both models. So a year whose 
 cover the charge is `Euro_FR_S`'s as well ([`model.md`](model.md)): the account of a
 `garantie nette` bears what is left of it, as far as it goes, and the insurer that of a
 `garantie brute`.
+
+So is the charge a contract bears that closes before 31 December, `fee_exit_pp(t)`, the
+year's to date. It opens on nothing and takes no column of the model point table: the
+valuation date is a 31 December close, with the year's charge taken, and a contract issued
+after it comes on the books on a 1 January, so the base it is struck on, `pm_ytd_pp(t)`, is
+run up in the projection from its first month.
 
 **The two caps keep `Euro_FR_S`'s text.** `mort_rate` is `min(q, 1.0)`, whose NaN stays NaN;
 `lapse_rate` is `min(lapse_cap, …)`, bound first, which would read one as the cap, and no

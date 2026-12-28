@@ -664,9 +664,10 @@ def _sweep_s(proj):
 
     :func:`fr_sec_support.sweep` reaches S's account at a timing within the month nowhere,
     nor its claims of both kinds together, its count at ``"BEF_DECR"``, its month clock, the
-    residual of its PPB roll-forward, its policy's name, or, on a point that never draws,
-    the withdrawal it would; and a cell S never evaluates is compared nowhere.  They are
-    evaluated here over the frame, so the splice and the future comparison see them too.
+    residual of its PPB roll-forward, its policy's name, on a point that never draws the
+    withdrawal it would, or on one of the `garantie brute` the base of the charge an exit
+    would bear; and a cell S never evaluates is compared nowhere.  They are evaluated here
+    over the frame, so the splice and the future comparison see them too.
     """
     sweep(proj)
     for cells in proj.cells.values():
@@ -675,6 +676,7 @@ def _sweep_s(proj):
     for t in range(proj.proj_len()):
         proj.claims(t)
         proj.duration_mth(t)
+        proj.pm_ytd_pp(t)
         proj.pols_if_at(t, "BEF_DECR")
         for timing in AV_TIMINGS:
             proj.av_at(t, timing)
@@ -1826,8 +1828,9 @@ CHAIN_OVERHEAD = 16
 # Each chain of the model and the call that heads it, made cold on a read of its own: (the
 # cell, the timing it takes or None, the month or year it is asked at, the chain it opens
 # from a contract's first month or year).  The count, the account, the floor and the two
-# ledgers run one cell a month; the PPB, the balance and its vintages, one a year, and a
-# year of the account's months beside it, which its first statement reads.
+# ledgers run one cell a month; so does the base an exit is charged on, back to its
+# 1 January and on through the account; the PPB, the balance and its vintages, one a year,
+# and a year of the account's months beside it, which its first statement reads.
 CHAIN_HEADS = (
     ("net_cf", None, FRAME - 1, lambda entry: FRAME - 1 - entry),
     ("pols_if", None, FRAME, lambda entry: FRAME - entry),
@@ -1836,6 +1839,7 @@ CHAIN_HEADS = (
     ("guar_floor_pp", None, FRAME, lambda entry: FRAME - entry),
     ("soc_levy_cum_pp", None, FRAME, lambda entry: FRAME - entry),
     ("pb_cum_pp", None, FRAME, lambda entry: FRAME - entry),
+    ("pm_ytd_pp", None, FRAME - 1, lambda entry: FRAME - 1 - entry),
     ("ts_net", None, YEARS - 1, lambda entry: FRAME - 12 - entry),
     ("ppb_pp", None, YEARS, lambda entry: YEARS - entry // 12 + 12),
     ("ppb_ledger_pp", None, YEARS, lambda entry: YEARS - entry // 12 + 12))
@@ -4073,9 +4077,18 @@ def _written_out(pt, before, today, d, years, terms=None):
             "ppb_dotation_pp": given, "ppb_release_pp": release,
             "ppb_pp": held + given - release, "ts_net": rate, "av_pp": account,
             "int_credited_pp": interest, "soc_levy_pp": levy, "guar_floor_pp": floor}
+        new_year = account
         for k in range(12):
             closes, opened = k == 11, (account, floor, withheld, credited)
             account += (paid - drawn) / 12.0 + (interest - levy if closes else 0.0)
+            # A contract that leaves before the 31 December takes the account less the
+            # charge on its average balance since 1 January, as far as the account goes.  On
+            # the garantie brute its insurer bears that, and the 31 December's is in the
+            # rate.
+            leaver = account
+            if pt.guarantee_form == "net" and not closes:
+                run_up = (k + 1) * new_year / 12.0 + (k + 1) ** 2 * (paid - drawn) / 288.0
+                leaver = account - min(pt.fee_rate * run_up, account)
             floor += (paid - drawn) / 12.0
             if closes:
                 floor -= charge if pt.guarantee_form == "net" else 0.0
@@ -4083,8 +4096,8 @@ def _written_out(pt, before, today, d, years, terms=None):
             flows = {
                 "pols_if": share, "premiums": share * paid / 12.0,
                 "withdrawals": share * drawn / 12.0,
-                "claims_death": share * dies * account,
-                "claims_lapse": share * (1.0 - dies) * leaves * account,
+                "claims_death": share * dies * leaver,
+                "claims_lapse": share * (1.0 - dies) * leaves * leaver,
                 "expenses": share * spent / 12.0,
                 "int_credited": share * interest if closes else 0.0,
                 "soc_levy": share * levy if closes else 0.0}
@@ -4560,6 +4573,8 @@ BROKEN = [
     ("a surrender the account does not pay", "claims",
      'return claim_pp(t, "LAPSE") * pols_lapse(t)', "return 0.0", {"check_av_roll_fwd"},
      _EVERY),
+    ("a surrender that bears none of the year's charge", "cv_pp", " - fee_exit_pp(t)", "",
+     {"check_av_roll_fwd"}, _EVERY),
     ("a dotation counted twice", "ppb_pp", "+ ppb_dotation_pp(y - 1)",
      "+ 2.0 * ppb_dotation_pp(y - 1)", {"check_ppb_roll_fwd"}, _IN_FORCE),
     ("a release no vintage gives up", "ppb_vintage_release_pp",
@@ -4714,6 +4729,47 @@ def test_a_charge_passed_on_to_a_garantie_brute_contract_fails_two_checks(tmp_pa
         _close(model)
 
 
+# A contract of the garantie nette that nothing moves but what it draws and its charge: no
+# PPB, nothing paid in, and a path that returns nothing.
+_DRAWN_ONLY = {"scenario_id": "nil", "guarantee_form": "net", "soc_levy_cum_pp_init": 0.0,
+               "pb_cum_pp_init": 0.0, "ppb_pp_init": 0.0, "prem_gross_pp": 0.0,
+               "wd_start_year": 0}
+
+
+def test_a_charge_past_what_the_account_holds_fails_the_ratchet_check(tmp_path):
+    """The ratchet's check says so, where a year's withdrawals leave less than its charge.
+
+    Two contracts of the `garantie nette` draw 1,000 a year on a path that returns nothing.
+    The one that opens on 1,002 has 2.00 left at its first close, for a charge of 3.01 on
+    the year's average balance: it bears the 2.00 and its insurer the rest, and every check
+    holds.  With that limit taken out of the rate it closes 1.01 below 0, which is what the
+    ratchet's residual of the year says, and no other's: the capital floor has fallen by the
+    whole charge too.  The years after, on an account below 0, are no test of the limit.
+    The contract that opens on 9,000 never comes near it, and is charged what it was.
+    """
+    table, held = _with_rows({
+        label: (("derived", 1, 96), {**_DRAWN_ONLY, "wd_pp": 1000.0, "av_pp_init": opening,
+                                     "guar_floor_pp_init": opening}, _ALL_8)
+        for label, opening in ((31, 1002.0), (32, 9000.0))})
+    model = mx.read_model(_sec_inputs(tmp_path, table, {
+        VINTAGES: held, PATHS: _extreme_paths}), name=_name("past_the_account"))
+    try:
+        _set_refs(model, {"proj_years": NAN_YEARS})
+        closes = {label: _point(model, label).av_pp(12) for label in (31, 32)}
+        assert closes == pytest.approx({31: 0.0, 32: 7949.0}, abs=1e-9)
+        assert [_checks(_point(model, label)) for label in (31, 32)] == [[], []]
+        _break(model, "ts_net", "return max(ts_guar(y), ts_raw(y))",
+               "return max(tmg_rate() - fee_rate(), ts_raw(y))")
+        for label, close, past in ((31, -1.012, 1.012), (32, 7949.0, 0.0)):
+            p = _point(model, label)
+            assert p.av_pp(12) == pytest.approx(close, abs=1e-9), label
+            assert p.check_cliquet_resid(0) == pytest.approx(past, abs=1e-9), label
+            assert p.check_guar_floor_resid(12) == pytest.approx(0.0, abs=1e-9), label
+            assert p.check_cliquet() is (past == 0.0), label
+    finally:
+        _close(model)
+
+
 # ---------------------------------------------------------------------------
 # Where the account runs out
 
@@ -4770,6 +4826,35 @@ def test_a_cent_on_the_opening_account_moves_an_emptied_contract_by_cents(tmp_pa
         for what in RUN_OUT:
             assert apart[what, 0.005].max() < 0.05, (what, apart[what, 0.005])
             assert apart[what, 0.0]["withdrawals"] > 500.0, (what, apart[what, 0.0])
+    finally:
+        _close(model)
+
+
+def test_the_charge_on_an_exit_takes_no_more_than_the_account_holds(tmp_path):
+    """A contract closed during the year is paid 0 at the least, whatever it has run up.
+
+    The limit ``ts_guar`` sets on the year's charge, on an exit's.  It takes a charge above
+    16 % a year to reach it, so no contract does.  This one is charged 30 % and draws all of
+    its 12,000 in the year: it has run up 1,750.00 by the end of October, less than the
+    2,000.00 it still holds, and 1,787.50 by the end of November, more than the 1,000.00.
+    Without the limit the second claim would be below 0, and every check would still close.
+    """
+    table, held = _with_rows({31: (("derived", 1, 96), {
+        **_DRAWN_ONLY, "fee_rate": 0.30, "wd_pp": 12000.0, "av_pp_init": 12000.0,
+        "guar_floor_pp_init": 12000.0}, _ALL_8)})
+    model = mx.read_model(_sec_inputs(tmp_path, table, {
+        VINTAGES: held, PATHS: _extreme_paths}), name=_name("exit_charge"))
+    try:
+        _set_refs(model, {"proj_years": NAN_YEARS})
+        p = _point(model, 31)
+        for t, holds, bears in ((8, 3000.0, 1687.5), (9, 2000.0, 1750.0),
+                                (10, 1000.0, 1000.0), (11, 0.0, 0.0)):
+            assert p.av_pp(t + 1) == pytest.approx(holds, abs=1e-9), t
+            assert p.fee_exit_pp(t) == pytest.approx(bears, abs=1e-9), t
+            assert p.cv_pp(t) == p.db_pp(t) == pytest.approx(holds - bears, abs=1e-9), t
+        assert p.fee_rate() * p.pm_ytd_pp(10) == pytest.approx(1787.5, abs=1e-9)
+        assert min(p.claims(t) for t in range(p.proj_len())) > -1e-9
+        assert _checks(p) == []
     finally:
         _close(model)
 

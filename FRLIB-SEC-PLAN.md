@@ -1888,6 +1888,24 @@ are folded in, and the sixteen, put back one at a time, were each caught.
   rewritten. T2 has a fifth variant, a small account on the *nette* that bears its charge
   until its withdrawals leave less than that, and runs 23 of 223 cases by default. The
   module holds 73 functions, 789 cases, 578 by default, and its full grid passes.
+
+  *An exit during the year bears its charge too, by the owner's ruling of the same day.* S
+  paid it the whole balance, so that it left with the year's charge to date unpaid, where
+  [S1], [S3] and [S4] take that *pro rata temporis* as the contract closes and [S2] deducts
+  it in the surrender value. Two new cells, in both models: `pm_ytd_pp(t)`, the year's base
+  as it stands at the end of month `t`, a twelfth of each month's average balance, and
+  `fee_exit_pp(t)`, the charge on it, nil at 31 December and on the *brute*, and no more
+  than the account holds [std]. `db_pp` and `cv_pp` are net of it, and the fund's
+  roll-forward counts it. Unlike the first ruling this moves shipped numbers, on every
+  point of the *nette*, nine of S's eleven and 18 of the 21 rows: the claims by −0.27 %,
+  −0.36 % on the four small ones, and `liability_cf` and `net_cf` with them, by −0.25 % to
+  −1.19 % over the frame. No account, rate, PPB or count moves, nor any point of the
+  *brute*. S's worked example, its pages and its tests are restated, and the fingerprint is
+  refrozen, alone, for four columns of those 18 rows. No state is added: the valuation date
+  is a 31 December close, with the year's charge taken. `Projection` holds 126 cells, S's
+  113 and 13 new: 64 of S's text, 49 rewritten. The module holds 75 functions, 792 cases,
+  581 by default, and its full grid passes. M12 caches both cells by month; neither adds up
+  a list.
 - *A cent can still move an emptied contract* by more than cents, at this threshold as at
   any: the one that takes the base over it in a year in which a vintage falls due. The page
   says so.
@@ -2566,8 +2584,9 @@ libraries, and where an item adopts their answer it says so.
      pages say they are made, which moves no shipped number.
 
    The other S defects (H10) are fixed in the SEC models only. *Recommended*, as uklib's
-   §9 item 6. One more was fixed in S as well, by the owner's ruling of 2026-12-23: the
-   floor under `Euro_FR_S`'s *taux servi* on the *garantie nette* (§6.5's record).
+   §9 item 6. Two more were fixed in S as well, by the owner's rulings of 2026-12-23: the
+   floor under `Euro_FR_S`'s *taux servi* on the *garantie nette*, and the year's charge on
+   a contract that closes during it (§6.5's record).
 8. **PER's transfer indemnity window** (H10, §6.8). Fix `PER_FR_S` to charge the 1 %
    through five years from the first versement, as L. 224-6 sets, in a commit of its own
    in M0, with its notes and tests: eight points' transfer claims fall by 1.66 to 3.19, the

@@ -102,7 +102,8 @@ Decrements follow the library's two-speed convention: ``mort_rate(t)`` and
 ``1 − (1 − r)^(1/12)``. The mortality rate and the base surrender rate step at the policy
 anniversary, the dynamic surrender term, struck on the `taux servi`, on 1 January. A
 mid-year `dénouement` is paid the account value **without** the year's `taux servi`, the
-contractual floor rate `pro rata temporis` at the nil TMG every model point carries.
+contractual floor rate `pro rata temporis` at the nil TMG every model point carries, and on
+the `garantie nette` less the `frais de gestion` run up since 1 January.
 ``result_cf_annual()`` sums the frame into financial years.
 
 **In force.** A contract in force carries, beside its count, what :mod:`~.Euro_FR_S`
@@ -127,7 +128,8 @@ insurer remits to the State rather than a benefit or an insurer expense. It has 
 which limb attaches to which account, the A132-12 minimum benefit, the eight-year PPB
 release horizon, the `effet cliquet`, the `garantie nette` capital floor and its
 measurement before levies, the death benefit being the account value and nothing more,
-the absence of a surrender charge, and the annual timing of the social levies. Every
+the absence of a surrender charge, the management charge falling on a contract that closes
+during the year, and the annual timing of the social levies. Every
 *rate* is a standardization: no insurer publishes its dotation or release policy, no
 French euro-fund lapse experience is public, no contract in the source set publishes a
 TMG, and the statutory mortality tables are cited but not redistributable — the shipped

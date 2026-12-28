@@ -96,7 +96,11 @@ Cells Descriptions
 
 .. autofunction:: pm_avg_pp
 
+.. autofunction:: pm_ytd_pp
+
 .. autofunction:: fee_pp
+
+.. autofunction:: fee_exit_pp
 
 .. autofunction:: inflation_factor
 
