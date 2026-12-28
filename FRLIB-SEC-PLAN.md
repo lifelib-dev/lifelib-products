@@ -1926,6 +1926,20 @@ the checks of the copies the libraries share; and `doccheck.py`, 593 pages and n
 all green. Under pandas 3.0.0 both modules pass by default, 574 and 620, TD's compiled tests
 among them. The milestone stays open until `sec_fr` has run Euro's three legs.
 
+**The gate again,** 2026-12-28, at `06ed295`, with the owner's two rulings in, on this
+machine: the full grid, 792 passed, and 581 by default; TD's module, the conventions and the
+harness's tests, 1,029; TD's shard, 15, and the toolchain's compile, 1; the rest of frlib's
+suite, 800; the other libraries' compiled conventions, 262; both models' tables and
+fingerprints, and the generated pages, reproduced; the checks of the copies the libraries
+share; and `doccheck.py`, 593 pages and no warning; all green. Under pandas 3.0.0 both
+modules pass by default, 581 and 620. The rulings were also tried apart from the work that
+made them. Written out anew, the exit's charge by the day, they agree with both models to
+2e-15 of the account on random contracts, 4,793 years of the first and 57,600 months of the
+second, on every branch. On every shipped point the exits' charge is the whole of what
+moved. And of 75 faults put in one at a time, 36 in the first rule and 39 in the second,
+each is caught: four of the first passed until the second's commits tried `check_cliquet` on
+contracts that break it.
+
 **Carried into M12 and after.**
 - *M12:* the mid-year rows through the compiled package (`compiled_case`), since C4 runs
   committed rows alone; the `(y, v)` keys by age; the `sum`s written out, T1's residuals
