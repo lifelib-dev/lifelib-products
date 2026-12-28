@@ -130,10 +130,14 @@ jobs:
     # interpreter an outlier, and the limit was set at 90 minutes, about three times the
     # slowest. krlib's conventions on its ten SEC models brought a cell to between 57 and
     # 85 minutes, Windows with 3.13 the slowest, in the Tests workflow's run on krlib's
-    # final tree (KRLIB-SEC-PLAN.md §7, *The run on the final tree*), so the limit is 120,
-    # 35 minutes over that: a cell that reaches it has hung, and should fail rather than
-    # hold a runner for the six-hour default.
-    timeout-minutes: 120
+    # final tree (KRLIB-SEC-PLAN.md §7, *The run on the final tree*), and the limit to 120.
+    # With delib's ten as well, a cell took between 73 and 109 minutes in runs 84 and 85, on
+    # one tree: Ubuntu with 3.11, the slowest, took 109 in one and 77 in the other. frlib's
+    # models add about three (FRLIB-SEC-PLAN.md §3, *`main` merged, with krlib's and delib's
+    # SEC models*), so the limit is 150, about 40 minutes over the slowest: a cell that
+    # reaches it has hung, and should fail rather than hold a runner for the six-hour
+    # default.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
