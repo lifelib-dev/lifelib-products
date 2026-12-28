@@ -122,6 +122,8 @@ W(y)                       withdrawals_pp(y)               `Rachats partiels`, y
 (the weights)              prem_wt_mth(k)                  Mid-month weight, sums to 0.5
 B(y)                       pm_avg_pp(y)                    `Pro rata temporis` base
 c, F(y)                    fee_rate(), fee_pp(y)           `Frais de gestion sur encours`
+b(t)                       pm_ytd_pp(t)                    B(y) run up to the end of t
+f(t)                       fee_exit_pp(t)                  Charge on an exit in month t
 E(y)                       expenses_pp(y)                  Insurer expenses, year y
 (instalment)               expenses_mth_pp(t)              One twelfth of it, month t
 r(y)                       r_fin(y)                        Fund financial return
@@ -217,12 +219,16 @@ argument that produces it, and the decrement that produces it is the library's
 .. rubric:: What a mid-year `dénouement` is paid
 
 **A death or `rachat total` in a non-anniversary month is paid the `épargne acquise`
-with no in-year revalorisation.** ``db_pp(t) = cv_pp(t) = av_pp(t + 1)`` is unchanged as
-a formula — the claim is always struck on the balance closing the month of exit — but on
-a monthly grid that balance carries the year's `taux servi` only in the anniversary
-month. The other eleven months carry the contractual rule instead: the announced floor
-rate `pro rata temporis`, which at ``tmg_rate() = 0``, the value every shipped model
-point carries, is nil.
+with no in-year revalorisation, less its share of the year's charge.** The claim is
+always struck on the balance closing the month of exit, ``db_pp(t) = cv_pp(t) =
+av_pp(t + 1) - fee_exit_pp(t)``, and on a monthly grid that balance carries the year's
+`taux servi` only in the anniversary month. The other eleven months carry the contractual
+rule instead: the announced floor rate `pro rata temporis`, which at ``tmg_rate() = 0``,
+the value every shipped model point carries, is nil; and the `frais de gestion` `pro rata
+temporis`, which the notices take from a contract that closes before the 31 December they
+fall due on [S1] [S2] [S3] [S4]. :func:`fee_exit_pp` is that charge, ``c`` on the base run
+up since 1 January. It is nil in the anniversary month, whose `taux servi` is net of the
+whole year's, and nil on the `garantie brute`, where the insurer bears it.
 
 This is the one place the finer grid changes an answer rather than its resolution. An
 annual step could only pay a March exit the following 31 December's balance, which is a
@@ -234,9 +240,9 @@ which the declared rate accrues `pro rata temporis` so that
 ``int_credited_mth_pp(t) = int_credited_pp(y) / 12`` in every month — is a variant named
 in the notes, not the base; it preserves the anniversary equivalence just as exactly,
 because the year's interest still sums to ``I(y)``, so only the sources decide between
-them. At a **positive** TMG the in-year floor would be credited month by month and
-squared up at 31 December against ``ts_net``; no such cells is shipped, because no
-positive-TMG model point is (see below).
+them. Its rate is net of the charge, so an exit would bear no other. At a **positive** TMG
+the in-year floor would be credited month by month and squared up at 31 December against
+``ts_net``; no such cells is shipped, because no positive-TMG model point is (see below).
 
 .. rubric:: What the monthly grid changes, and what it does not
 
@@ -255,12 +261,12 @@ two grids.
 What the finer grid changes is the **cash flows**, and that is the point of it.
 `Versements` and `rachats partiels` are collected in twelve instalments from a block
 that decrements every month; expenses accrue on the in force of each month rather than
-of the year's first day; claims fall at the end of the month of exit; and the year's
-interest is weighted by the December in force rather than the January one. On the anchor
-cell over forty years that is premiums -3.6%, withdrawals -4.0%, expenses -3.7%, death
-claims -4.1%, surrender claims -0.5% and ``liability_cf`` -1.6% against the annual-step
-model. :func:`result_cf_annual` sums the frame into projection years so the two can be
-laid side by side.
+of the year's first day; claims fall at the end of the month of exit, without the year's
+interest and less its charge to date; and that interest is weighted by the December in
+force rather than the January one. On the anchor cell over forty years that is premiums
+-3.6%, withdrawals -4.0%, expenses -3.7%, death claims -4.4%, surrender claims -0.8% and
+``liability_cf`` -1.8% against the annual-step model. :func:`result_cf_annual` sums the
+frame into projection years so the two can be laid side by side.
 
 .. rubric:: The crediting rule is an allocation with three levers
 
@@ -556,8 +562,8 @@ def fee_rate():
     0.60% on the composite - a real contract rate in the middle of the observed 0.475% to
     0.80% band, and close to the ACPR's *actual* ratio of charges paid to average
     mathematical provisions, 0.63% for individual contracts in 2025.  The level is
-    **[std]**; the charge itself and its 31 December pro rata temporis timing are
-    sourced.
+    **[std]**; the charge itself and its timing are sourced, `pro rata temporis` at
+    31 December or when the contract closes, if that is sooner (:func:`fee_exit_pp`).
     """
     return float(model_point()["fee_rate"])
 
@@ -857,17 +863,55 @@ def pm_avg_pp(y):
         for k in range(12))
 
 
+def pm_ytd_pp(t):
+    """b(t): the crediting base run up from 1 January to the end of month t **[std]**.
+
+    The notices run the charge up daily, on the day's balance [S3] [S4].  Here each month
+    adds a twelfth of its average balance: what it opens on and half of its own movement,
+    which is made in the middle of the month on average, as :func:`prem_wt_mth` has it.  A
+    year's twelve come to ``B(y)``, :func:`pm_avg_pp`, so the charge run up on it reaches
+    the whole of ``F(y)`` at 31 December.
+    """
+    prev = 0.0 if t % 12 == 0 else pm_ytd_pp(t - 1)
+    return prev + (av_pp(t) + 0.5 * (prem_to_av_mth_pp(t)
+                                     - withdrawals_mth_pp(t))) / 12.0
+
+
 def fee_pp(y):
     """F(y): the `frais de gestion sur encours` charged in year y, ``c B(y)``.
 
-    Levied **whole at 31 December value date** on the average balance: the sourced "pro
-    rata temporis" in that charge is about the *base*, which :func:`pm_avg_pp` already
-    carries, not about the date.  It is never a cash flow - it is a credit to the `compte
-    technique` - and it is **inside** :func:`ts_net`, not a further deduction from it.
-    The one place it is visible monthly is :func:`guar_floor_pp`, where the `garantie
-    nette` floor steps down once a year, on the anniversary.
+    Levied **whole at 31 December value date** on the average balance of a contract that
+    reaches it: for that contract the sourced "pro rata temporis" is about the *base*, which
+    :func:`pm_avg_pp` already carries, not about the date.  One that closes during the year
+    is charged as it leaves, :func:`fee_exit_pp`.  It is never a cash flow - it is a credit
+    to the `compte technique` - and it is **inside** :func:`ts_net`, not a further deduction
+    from it.  The one place it is visible monthly is :func:`guar_floor_pp`, where the
+    `garantie nette` floor steps down once a year, on the anniversary.
     """
     return fee_rate() * pm_avg_pp(y)
+
+
+def fee_exit_pp(t):
+    """f(t): the `frais de gestion` a contract closed at the end of month t bears.
+
+    A contract that closes during the year, by `rachat total` or by death, is gone before
+    the 31 December ``F(y)`` is levied on, and the notices take the charge as it leaves,
+    `pro rata temporis` since 1 January [S1] [S3] [S4], or deduct it in the surrender value,
+    saying nothing of it on death [S2]: ``c b(t)``, the rate on :func:`pm_ytd_pp`.
+
+    Nil in the anniversary month, whose `taux servi` is net of the whole of ``F(y)``, and
+    nil on the `garantie brute`, which stands after the charge: no interest is credited
+    during the year for it to come out of, so the insurer bears it, as :func:`ts_guar` has
+    the insurer do in a year without PB.  It takes no more than the account holds **[std]**,
+    the limit :func:`ts_guar` sets on the year's.
+
+    It is no cash flow of its own: the claim is paid net of it, and the insurer keeps it.
+    Nor is it in the `compte technique`, whose every amount, like the return in the `compte
+    financier`, is that of a contract which reaches 31 December **[std]**.
+    """
+    if guarantee_form() == "gross" or is_anniv(t):
+        return 0.0
+    return min(fee_rate() * pm_ytd_pp(t), av_pp(t + 1))
 
 
 def inflation_factor(y):
@@ -1216,7 +1260,7 @@ def int_credited_mth_pp(t):
     credited at 31 December value date, so the whole of the year's interest arrives in
     one month and eleven months of twelve carry none of it.  That is what an annual
     contractual event looks like on a finer grid, and it is why a mid-year exit is paid
-    the account value without the year's `taux servi` - see the Space docstring.
+    without the year's `taux servi` - see the Space docstring.
     """
     return int_credited_pp(proj_year(t)) if is_anniv(t) else 0.0
 
@@ -1327,8 +1371,9 @@ def av_at(t, timing):
     """The fund-level `épargne acquise` at a point inside month t: per policy times l(t).
 
     Every aggregate in this model is the per-policy amount times the start-of-month in
-    force, which is what makes :func:`check_av_roll_fwd` an exact identity: claims are
-    struck on ``av_pp(t + 1)``, the same balance the survivors carry forward.
+    force, which is what makes :func:`check_av_roll_fwd` an exact identity: claims, and the
+    charge the exits bear, are struck on ``av_pp(t + 1)``, the same balance the survivors
+    carry forward.
     """
     return av_pp_at(t, timing) * pols_if(t)
 
@@ -1344,8 +1389,9 @@ def guar_floor_pp(t):
     ``G(t+1) = G(t) + P_m(t) - W_m(t) - F(y) 1{31 December}`` on the `garantie nette`,
     which is the composite's form: `versements` net of entry charges, **less** the
     **annual** management charges - so the charge term steps once a year, on the
-    anniversary, which is what "less the annual management charges" says.  The ``gross``
-    variant drops the charge term.
+    anniversary, which is what "less the annual management charges" says.  A contract that
+    closes during the year is guaranteed this less the charge it bears as it leaves,
+    :func:`fee_exit_pp`.  The ``gross`` variant drops the charge term.
 
     For an in-force cell the premium history before the valuation date is not carried on
     the model point, so the floor is seeded at ``av_pp_init()`` **[std]** - deliberately
@@ -1475,9 +1521,9 @@ def pols_if_at(t, timing):
 
     Both decrements act at the **end of every month**, on the monthly rates, and after
     whatever crediting that month carried - which is the year's revalorisation in the
-    anniversary month and nothing in the other eleven.  So an exit takes the balance its
-    month actually closes on: see the Space docstring on what a mid-year `dénouement` is
-    paid.
+    anniversary month and nothing in the other eleven.  So an exit is paid on the balance
+    its month actually closes on: see the Space docstring on what a mid-year `dénouement`
+    is paid.
     """
     if timing == "BEF_DECR":
         return pols_if(t)
@@ -1501,24 +1547,27 @@ def pols_lapse(t):
 def db_pp(t):
     """DB(t): the death benefit per policy, the `épargne acquise` and nothing more.
 
-    ``av_pp(t + 1)``: the balance closing the month of death, because the decrement acts
-    at the end of the month after whatever that month credited.  In the anniversary month
-    that is the whole year's `taux servi`; in the other eleven it is no in-year interest
-    at all, which is the contractual floor rate `pro rata temporis` at a nil TMG.  There
-    is **no additional death guarantee** on the euro support - the optional riders price
-    the *UC* capital at risk - and adding an uplift here is a listed pitfall.
+    ``av_pp(t + 1) - f(t)``: the balance closing the month of death, because the decrement
+    acts at the end of the month after whatever that month credited, less the charge the
+    contract has run up since 1 January, :func:`fee_exit_pp`.  In the anniversary month
+    the balance has the whole year's `taux servi` in it, net of the charge; in the other
+    eleven it has no in-year interest at all, which is the contractual floor rate `pro rata
+    temporis` at a nil TMG.  There is **no additional death guarantee** on the euro support
+    - the optional riders price the *UC* capital at risk - and adding an uplift here is a
+    listed pitfall.
     """
-    return av_pp(t + 1)
+    return av_pp(t + 1) - fee_exit_pp(t)
 
 
 def cv_pp(t):
     """CV(t): the surrender value per policy, with **no penalty**.
 
-    The same balance as the death benefit, closing the month of exit.  The `frais de
-    rachat` is 0.00% on every retrieved contract, and settlement is two months by statute
-    and thirty days by contract.
+    The same amount as the death benefit: the balance closing the month of exit, less the
+    year's `frais de gestion` to date, :func:`fee_exit_pp`.  That is the charge every
+    contract bears and not one for leaving: the `frais de rachat` is 0.00% on every
+    retrieved contract.  Settlement is two months by statute and thirty days by contract.
     """
-    return av_pp(t + 1)
+    return av_pp(t + 1) - fee_exit_pp(t)
 
 
 def claim_pp(t, kind):
@@ -1626,23 +1675,24 @@ def check_av_roll_fwd_resid(t):
 
     ``av(t) + premiums - withdrawals + int_credited - soc_levy - claims_death
     - claims_lapse - av(t+1)``, rebuilt from the reported cash flows rather than from the
-    per-policy recursion.
+    per-policy recursion, less the `frais de gestion` the month's exits bear, ``f(t)``
+    each: they leave the fund with the claims and go to the insurer.
     """
     return (av(t) + premiums(t) - withdrawals(t) + int_credited(t)
             - soc_levy(t) - claims(t, "DEATH") - claims(t, "LAPSE")
-            - av(t + 1))
+            - fee_exit_pp(t) * (pols_death(t) + pols_lapse(t)) - av(t + 1))
 
 
 def check_av_roll_fwd():
     """True when the fund-level account roll-forward closes in every projected **month**.
 
     This is the check that catches a **misindexed recursion**.  The identity is exact only
-    because claims are struck on ``av_pp(t + 1)`` - the same balance the survivors carry
-    forward - and only because both decrements act after whatever the month credited.
-    Strike the claims on ``av_pp(t)`` instead, or apply a decrement before the
-    anniversary month's revalorisation, and the residual is that month's interest on the
-    exiting policies: a number small enough to look like rounding and large enough to be
-    wrong.
+    because claims, and the charge taken from them, are struck on ``av_pp(t + 1)`` - the
+    same balance the survivors carry forward - and only because both decrements act after
+    whatever the month credited.  Strike the claims on ``av_pp(t)`` instead, or apply a
+    decrement before the anniversary month's revalorisation, and the residual is that
+    month's interest on the exiting policies: a number small enough to look like rounding
+    and large enough to be wrong.
     """
     avance_on()
     scale = max(av_pp_init() * pols_if_init(), 1.0)

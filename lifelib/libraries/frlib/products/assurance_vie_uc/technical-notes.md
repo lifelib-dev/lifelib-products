@@ -302,8 +302,8 @@ rather than a grid artefact: `Euro_FR_S` runs on the **same monthly grid** as th
 and does not smooth, landing the whole year's `taux servi` in the anniversary month.
 Because twelve monthly factors compound to exactly `1 + i_e`, the two readings agree at
 every anniversary and differ only for a mid-year exit — which `Euro_FR_S` pays the
-contractual floor rate `pro rata temporis` and this model pays a pro-rated share of the
-year's credit.
+contractual floor rate `pro rata temporis`, less the year's management charge to date on
+the `garantie nette`, and this model pays a pro-rated share of the year's credit.
 
 ### Withdrawals and arbitrages
 

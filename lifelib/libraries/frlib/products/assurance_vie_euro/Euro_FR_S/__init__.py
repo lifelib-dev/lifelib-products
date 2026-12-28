@@ -94,9 +94,10 @@ flows are not, and are not meant to be: instalments are collected from a block t
 decrements every month, expenses accrue where they are incurred, and a claim falls at the
 end of the month of exit — which also means a mid-year `dénouement` is now paid the
 account value **without** the year's `taux servi`, the contractual floor rate `pro rata
-temporis` at the nil TMG every model point carries, rather than the full year's credit an
-annual grid was forced to give it. ``result_cf_annual()`` sums the frame into projection
-years so the two can be read side by side.
+temporis` at the nil TMG every model point carries, and on the `garantie nette` less the
+`frais de gestion` run up since 1 January, rather than the full year's credit an annual
+grid was forced to give it. ``result_cf_annual()`` sums the frame into projection years so
+the two can be read side by side.
 
 **`Prélèvements sociaux` are inside the account and outside ``net_cf``.** The 17.2% levy
 is withheld as the interest is credited, every year, because the rights are expressed in
@@ -110,7 +111,8 @@ insurer remits to the State rather than a benefit or an insurer expense. It has 
 which limb attaches to which account, the A132-12 minimum benefit, the eight-year PPB
 release horizon, the `effet cliquet`, the `garantie nette` capital floor and its
 measurement before levies, the death benefit being the account value and nothing more,
-the absence of a surrender charge, and the annual timing of the social levies. Every
+the absence of a surrender charge, the management charge falling on a contract that closes
+during the year, and the annual timing of the social levies. Every
 *rate* is a standardization: no insurer publishes its dotation or release policy, no
 French euro-fund lapse experience is public, no contract in the source set publishes a
 TMG, and the statutory mortality tables are cited but not redistributable — the shipped

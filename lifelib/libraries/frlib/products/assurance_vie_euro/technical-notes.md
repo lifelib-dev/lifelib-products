@@ -55,12 +55,13 @@ its eight-year clock, the declared `taux servi` — is indexed by the projection
   finer grid adds is everything that is *not* contractually annual: the `versements libres
   programmés` and `rachats partiels programmés` the contract bills monthly [S1], the
   insurer's expenses falling where they are incurred, the decrements falling in the month
-  they happen, and — the one answer this changes rather than resolves — the `pro rata
-  temporis` in-year floor rate a mid-year `dénouement` actually receives [S1] [S2] [S11],
-  which is now **implemented** rather than compressed away. BoursoVie's daily compounding
-  [S1] remains an approximation the monthly grid narrows rather than removes. An annual
-  step remains a special case of the recursions below and reproduces every anniversary
-  value exactly — see *Annual equivalence* — but it is not what the reference model runs.
+  they happen, and — the one answer this changes rather than resolves — what a mid-year
+  `dénouement` actually receives: the in-year floor rate `pro rata temporis` [S1] [S2]
+  [S11], less the `frais de gestion` to date [S1] [S2] [S3] [S4]. Both are now
+  **implemented** rather than compressed away. BoursoVie's daily compounding [S1] remains an
+  approximation the monthly grid narrows rather than removes. An annual step remains a
+  special case of the recursions below and reproduces every anniversary value exactly — see
+  *Annual equivalence* — but it is not what the reference model runs.
 - **Timing conventions [std].** `Versements` and `rachats partiels` are `programmés`
   and carry a **monthly** contractual minimum — EUR 50 and EUR 150 respectively [S1] — so
   the year's amounts are collected in twelve equal instalments at the beginning of each
@@ -74,10 +75,12 @@ its eight-year clock, the declared `taux servi` — is indexed by the projection
   anniversary month therefore takes the full year's `taux servi`, exactly as it did on an
   annual grid; an exit in any of the other eleven takes the contractual rule instead — the
   announced floor rate `pro rata temporis`, which with a zero TMG is no in-year interest at
-  all [S1] [S2] [S3]. BoursoVie's credit of the annual PB to sums surrendered during the
-  year is expressly conditional on the adhesion being in force on the following 1 January
-  [S1], which a `rachat total` is not; the Afer reading [S11], which tops the in-year floor
-  up to the definitive rate, is a documented switch below, not the base.
+  all [S1] [S2] [S3], and on the `garantie nette` the `frais de gestion` run up since
+  1 January, which the notices take from a contract as it closes [S1] [S2] [S3] [S4].
+  BoursoVie's credit of the annual PB to sums surrendered during the year is expressly
+  conditional on the adhesion being in force on the following 1 January [S1], which a
+  `rachat total` is not; the Afer reading [S11], which tops the in-year floor up to the
+  definitive rate, is a documented switch below, not the base.
 - **The `taux servi` is a net rate.** `ts_net(t)` is the credited rate in the ACPR's
   sense, "net de prélèvements sur encours et avant prélèvements sociaux" [R14]. The
   `frais de gestion sur encours` is *inside* it and is reported only as a decomposition;
@@ -162,7 +165,7 @@ of experience.
 | Input | Value | Basis |
 |---|---|---|
 | `frais sur versement` | 0.00% | [S1] [S3] [S13] |
-| `frais de gestion sur encours` | 0.60% p.a., levied 31 December, pro rata temporis on in-year movements | [S3]; timing [S1] [S2] [S9]; level choice **[std]**, product-spec (4) |
+| `frais de gestion sur encours` | 0.60% p.a., levied 31 December, pro rata temporis on in-year movements; on a contract that closes before then, pro rata temporis as it closes | [S3]; timing [S1] [S2] [S9], on closing [S1] [S2] [S3] [S4]; level choice **[std]**, product-spec (4) |
 | Capital guarantee | `versements` net of entry charges, **less** the annual management charges, measured before social and tax levies | [S3] [S5] [S6] [S7]; measurement [S1] [S2] [S3] |
 | `Effet cliquet` | credited PB is definitively acquired and cannot be called back | [S1] [S9] |
 | `Taux minimum garanti` | 0.00% p.a. | **[std]**, product-spec (7) |
@@ -257,6 +260,7 @@ lift it for any purpose that needs actual French population mortality.
 | `ω(k)` | `prem_wt_mth(k)` | the mid-month crediting weight `(11.5 − k)/12`; `Σ_k ω(k)/12 = 0.5` exactly |
 | `B(y)` | `pm_avg_pp(y)` | crediting base: `AV(12y) + Σ_k ω(k)·(P_m − W_m)`, which is `AV + 0.5·P − 0.5·W` on a level schedule |
 | `c`, `F(y)` | `fee_rate`, `fee_pp(y)` | `frais de gestion sur encours`, 0.60% p.a.; the amount charged at 31 December, `c · B(y)` |
+| `b(t)`, `f(t)` | `pm_ytd_pp(t)`, `fee_exit_pp(t)` | `B(y)` run up to the end of month `t`; the charge a contract that closes then bears, `c · b(t)`, nil at 31 December and on the `garantie brute` |
 | `E(y)`, `r(y)` | `expenses_pp(y)`, `r_fin(y)` | the year's insurer expenses, of which `E(y)/12` is incurred each month; the fund's financial return rate for year `y` |
 | `Φ(y)`, `T(y)` | `fin_acct_pp(y)`, `tech_acct_pp(y)` | `compte financier` balance `r(y)·(B(y) + Q(y))`; `compte technique` balance `F(y) − E(y)` |
 | `s(y)` | `insurer_tech_share_pp(y)` | insurer's technical share, `max(0.10·max(T(y),0), 0.045·P_g(y))` |
@@ -329,10 +333,12 @@ block is affected by the grid; every formula is the one an annual step used.
 8. **31 December only — `prélèvements sociaux`.** `L_m(t) = L(y)` if `is_anniv(t)`, else 0;
    `av_pp(t+1) = av_pp_at(t, "AFT_INT") − L_m(t)`.
 9. **EOM — decrements, deaths then total surrenders.** `q_m(t)` then `w_m(t)` on the
-   survivors; each releases `av_pp(t+1)`, the balance the month actually closes on, as a
-   claim. In the anniversary month that carries the whole year's `taux servi`; in the other
-   eleven it carries none, which is the contractual floor rate `pro rata temporis` at a nil
-   TMG.
+   survivors; each releases `av_pp(t+1)`, the balance the month actually closes on: `f(t)`
+   of it to the insurer, the year's charge to date, and the rest as a claim. In the
+   anniversary month the balance carries the whole year's `taux servi`, net of the whole
+   year's charge, and `f(t)` is nil; in the other eleven it carries none, which is the
+   contractual floor rate `pro rata temporis` at a nil TMG, and `f(t)` is `c · b(t)` on the
+   `garantie nette`.
 10. `l(t+1) = l(t)·(1 − q_m(t))·(1 − w_m(t))`; `guar_floor_pp`, `soc_levy_cum_pp` and
     `pb_cum_pp` roll forward, the last two moving only after an anniversary. At the year's
     end the PPB vintage ledger rolls forward on its own annual clock.
@@ -359,15 +365,17 @@ av_pp(t+1) = av_pp(t) + prem_to_av_mth_pp(t) − withdrawals_mth_pp(t)
 
 av(t+1)    = av(t) + premiums(t) − withdrawals(t) + int_credited(t) − soc_levy(t)
              − claims_death(t) − claims_lapse(t)
+             − fee_exit_pp(t)·(pols_death(t) + pols_lapse(t))
 ```
 
 Both are **monthly** identities now, and the last two terms of the first line are nil in
 eleven months of twelve. The second line is the fund-level form, where the releases
 appear; `check_av_roll_fwd()` asserts it in every one of the 480 months, with
 `av(t) = av_pp(t)·pols_if(t)` and every aggregate the per-policy amount times `pols_if(t)`.
-The identity is exact because claims are struck on `av_pp(t+1)`, the same balance the
-survivors carry forward. Measured over all eleven model points, the largest residual is
-EUR 7.5e-09 on the grouped 250-policy cell.
+The identity is exact because an exit releases the whole of `av_pp(t+1)`, the same balance
+the survivors carry forward: the claim, and in the last term the charge it bears, which goes
+to the insurer. Measured over all eleven model points, the largest residual is EUR 7.5e-09
+on the grouped 250-policy cell.
 
 ### The `compte de participation aux résultats`
 
@@ -516,16 +524,18 @@ of the 480 months rather than at forty year-ends. The floor takes every instalme
 withdrawal the account does, so the gap between the two moves at the anniversary alone, by
 the year's interest plus the charge on the net form and by the interest on the gross, and
 `ts_guar(y)` keeps it from narrowing: a year without PB leaves it where it was, however many
-there are. For an in-force cell the premium history before the valuation date is not
-carried in the model point, so the floor is seeded at `guar_floor_pp(0) = av_pp_init`
-**[std]** — deliberately conservative, since the true floor on a five-year-old contract sits
-below its account value by the interest already credited. It is tested on the account value
-**before** cumulative social levies, because the published minimum surrender-value tables
-are stated before social and tax levies [S1] [S2] [S3]. The `effet cliquet` is a separate
-and weaker invariant, and conflating the two is a pitfall: what is ratcheted is **credited
-PB**, not the balance. On a `garantie nette` contract the balance falls in a year whose PB
-does not cover the charge, `ts_net(y) < 0` — the charge keeps biting, the ratchet does not
-undo it, and both statements are true at once [S6] [S9].
+there are. A contract that closes during the year is guaranteed the floor less the charge it
+bears as it closes, one of those the guarantee is net of. For an in-force cell the premium
+history before the valuation date is not carried in the model point, so the floor is seeded
+at `guar_floor_pp(0) = av_pp_init` **[std]** — deliberately conservative, since the true
+floor on a five-year-old contract sits below its account value by the interest already
+credited. It is tested on the account value **before** cumulative social levies, because the
+published minimum surrender-value tables are stated before social and tax levies [S1] [S2]
+[S3]. The `effet cliquet` is a separate and weaker invariant, and conflating the two is a
+pitfall: what is ratcheted is **credited PB**, not the balance. On a `garantie nette`
+contract the balance falls in a year whose PB does not cover the charge, `ts_net(y) < 0` —
+the charge keeps biting, the ratchet does not undo it, and both statements are true at once
+[S6] [S9].
 
 ### Decrements, claims and cash flow outputs
 
@@ -533,18 +543,46 @@ undo it, and both statements are true at once [S6] [S9].
 pols_death(t)  = pols_if(t) · mort_rate_mth(t)
 pols_lapse(t)  = pols_if(t) · (1 − mort_rate_mth(t)) · lapse_rate_mth(t)
 pols_if(t+1)   = pols_if(t) − pols_death(t) − pols_lapse(t)
-db_pp(t)       = av_pp(t+1)          death benefit: the épargne acquise, no uplift  [S3]
-cv_pp(t)       = av_pp(t+1)          surrender value: no penalty  [S2] [S10] [S13]
+pm_ytd_pp(t)   = ( 0 if k = 0 else pm_ytd_pp(t−1) )
+                 + ( av_pp(t) + 0.5·prem_to_av_mth_pp(t) − 0.5·withdrawals_mth_pp(t) ) / 12
+fee_exit_pp(t) = 0 if is_anniv(t) or guarantee_form = "gross"
+                 else min( fee_rate · pm_ytd_pp(t), av_pp(t+1) )
+db_pp(t)       = av_pp(t+1) − fee_exit_pp(t)     death: the épargne acquise, no uplift  [S3]
+cv_pp(t)       = av_pp(t+1) − fee_exit_pp(t)     surrender: no penalty  [S2] [S10] [S13]
 claims(t, "DEATH") = pols_death(t) · db_pp(t)
 claims(t, "LAPSE") = pols_lapse(t) · cv_pp(t)
 ```
 
-The benefit formulas are unchanged and their **meaning** is not: `av_pp(t+1)` is the
-balance closing the month of exit, so in the anniversary month it carries the whole year's
-`taux servi` — exactly as on an annual grid — and in the other eleven it carries no in-year
-revalorisation at all, which is the contractual floor rate `pro rata temporis` at a nil
-TMG [S1] [S2] [S3]. There is no maturity decrement: the euro support has no term, and the
-contract's stated maturity, where one exists, is renewable annually without limit [S6].
+`av_pp(t+1)` is the balance closing the month of exit, so in the anniversary month it
+carries the whole year's `taux servi` — exactly as on an annual grid — and in the other
+eleven it carries no in-year revalorisation at all, which is the contractual floor rate
+`pro rata temporis` at a nil TMG [S1] [S2] [S3]. There is no maturity decrement: the euro
+support has no term, and the contract's stated maturity, where one exists, is renewable
+annually without limit [S6].
+
+**A contract that closes before 31 December pays the year's charge to date.** It is gone by
+the date the `frais de gestion` is levied on, so the notices take its share as it leaves,
+`pro rata temporis`: on a full disinvestment during the year, on the value reached [S1]; in
+the surrender value [S2]; on any total exit, a death among them, as run up daily on the
+day's balance [S3] [S4]. On the last two a contract that closes before the first PB is paid
+what was invested less the charges. `pm_ytd_pp(t)` runs the base up by the month **[std]**,
+a twelfth of each month's average balance: after `n` months of a level programme, `n/12` of
+the balance the year opened on and `n²/288` of the year's net movement, which at the twelfth
+is `B(y)`. At 31 December `f(t)` is nil, `σ(y)` being net of the whole charge. The rest is
+this model's **[std]**:
+
+- deaths and surrenders bear it alike, although the death formula of [S2] does not list it;
+- it takes no more than the account holds, a limit only a charge above 16% a year can reach;
+- on the `garantie brute` it is nil. The guarantee stands after the charge, and at a nil TMG
+  no interest is credited in the year for the charge to come out of, so the insurer bears
+  it, as in a year without PB. The two funds of that form credit an exit an in-year rate and
+  deduct the charge [S4] [S9];
+- it stays out of the `compte technique`, whose amounts, like the `compte financier`'s, are
+  those of a contract that stays the year.
+
+On the anchor cell the exits bear EUR 353.11 over forty years, 0.27% of what they would
+otherwise be paid.
+
 `result_cf()` is a DataFrame of **480 monthly rows** indexed by `t`, first column
 `pols_if`, with
 
@@ -637,22 +675,30 @@ test.
     stated before social and tax levies [S1] [S2] [S3].
 11. **Adding a death-benefit uplift.** The death capital is the `épargne acquise` and
     nothing more [S3]; the optional riders price the **UC** capital at risk [S3] [S4].
-    Test: `db_pp(t) == cv_pp(t) == av_pp(t+1)` in every month, and no surrender penalty anywhere
-    [S2] [S10] [S13].
+    Test: `db_pp(t) == cv_pp(t) == av_pp(t+1) − fee_exit_pp(t)` in every month, and no
+    surrender penalty anywhere [S2] [S10] [S13]: what an exit bears is the management charge
+    of the months gone by, which the contracts that stay bear at 31 December.
 12. **Giving mid-year exits a full year's interest.** This is the error an annual grid was
     forced into and the monthly grid retires: the contractual rule is the announced floor
     rate `pro rata temporis`, which with a zero TMG is no in-year interest at all
     [S1] [S2] [S3], and the model now implements it. BoursoVie's credit of the annual PB
     to sums surrendered during the year is conditional on the adhesion being in force on
     the following 1 January [S1], which reaches `rachats partiels` and not exits. Test: in
-    a non-anniversary month `claim_pp(t, "LAPSE") == av_pp_at(t, "AFT_WD")` exactly, and in
-    the anniversary month the two differ by `I(y) − L(y)`. The Afer reading [S11] — the
+    a non-anniversary month
+    `claim_pp(t, "LAPSE") == av_pp_at(t, "AFT_WD") − fee_exit_pp(t)` exactly, and in the
+    anniversary month the claim is `av_pp_at(t, "AFT_WD") + I(y) − L(y)`. The mirror error
+    is in that last term: **paying a mid-year exit the whole of the balance**, which gives
+    it the year's management free. A contract like the anchor cell would leave at the end of
+    its first January with EUR 50.05 of charge unpaid and at the end of November with
+    EUR 556.05, where one that stays to 31 December bears the year's EUR 607.20 [S1] [S2]
+    [S3] [S4]. Test: in a year without PB an exit is paid on the straight line between the
+    published values of the two year-ends it falls between. The Afer reading [S11] — the
     declared rate accrued `pro rata temporis`, `I(y)/12` a month — is a documented switch,
     not the base; it preserves the anniversary equivalence just as exactly, because the
-    year's interest still sums to `I(y)`, so only the sources decide between them. A
-    **positive** TMG would have to be accrued month by month inside the year and squared up
-    at 31 December against `σ(y)`; no positive-TMG model point is shipped, so no such cells
-    is either.
+    year's interest still sums to `I(y)`, so only the sources decide between them, and that
+    rate being net of the charge, an exit would bear no `f(t)` beside it. A **positive** TMG
+    would have to be accrued month by month inside the year and squared up at 31 December
+    against `σ(y)`; no positive-TMG model point is shipped, so no such cells is either.
 13. **Reading an annual table at `t` rather than at `t // 12`.** The lapse table is keyed by
     the contract's 1-based policy year and the scenario path by the projection year, so on
     a monthly grid both are read through `policy_year(t)` and `proj_year(t)`. A model that
@@ -819,10 +865,10 @@ flow columns are not, and the annual grid's figures are given beneath for compar
 
 | `y` | `lapse_rate(12y)` | `pols_if(12y)` | `premiums` | `withdrawals` | `claims_death` | `claims_lapse` | `expenses` | `liability_cf` |
 |---|---|---|---|---|---|---|---|---|
-| 0 | 4.0000% | 1.000000 | 2 349.24 | 0.00 | 597.66 | 4 046.14 | 370.20 | 2 664.76 |
-| 2 | 8.0000% | 0.910080 | 2 096.12 | 0.00 | 693.89 | 8 054.76 | 360.21 | 7 012.73 |
-| 5 | 5.0000% | 0.738099 | 1 723.18 | 2 153.97 | 829.63 | 4 561.82 | 330.31 | 6 152.55 |
-| 8 | 6.2873% | 0.613775 | 1 422.28 | 1 777.85 | 931.07 | 4 967.10 | 284.49 | 6 538.23 |
+| 0 | 4.0000% | 1.000000 | 2 349.24 | 0.00 | 596.03 | 4 035.15 | 370.20 | 2 652.14 |
+| 2 | 8.0000% | 0.910080 | 2 096.12 | 0.00 | 692.01 | 8 032.94 | 360.21 | 6 989.04 |
+| 5 | 5.0000% | 0.738099 | 1 723.18 | 2 153.97 | 827.36 | 4 549.36 | 330.31 | 6 137.82 |
+| 8 | 6.2873% | 0.613775 | 1 422.28 | 1 777.85 | 928.52 | 4 953.54 | 284.49 | 6 522.13 |
 
 The same four rows on the annual grid this replaced, for comparison: `premiums`
 2 400.00 / 2 184.19 / 1 771.44 / 1 473.06; `withdrawals` 0.00 / 0.00 / 2 214.30 /
@@ -832,7 +878,7 @@ The same four rows on the annual grid this replaced, for comparison: `premiums`
 and each for a stated reason: the instalments are collected from a block that decrements
 every month, the expense is borne by the in force of each month rather than of the year's
 first day, and a claim falls at the end of the month of exit carrying no in-year
-revalorisation.
+revalorisation and less the year's charge to date.
 
 **Checks.**
 
@@ -865,17 +911,20 @@ untouched.
 reproducing the published minimum surrender values: `1 000 × (1 − 0.006)ⁿ` gives
 994.0000, 988.0360, 982.1078, 976.2151, 970.3578, 964.5357, 958.7485, 952.9960, matching
 Suravenir's 994.00 … 952.99 truncated to the cent [S3]; `970 × 0.995ⁿ` gives 965.1500,
-960.3243, 955.5226, matching MACSF's 965.15, 960.32, 955.52 [S2]. Here
+960.3243, 955.5226, matching MACSF's 965.15, 960.32, 955.52 [S2]. A contract that closes in
+one of those years is paid on the line from one value to the next: 997.00 at the end of June
+of the first year at 0.60%, halfway from 1 000 to 994.00. On the anchor cell
 `guar_floor_pp(144) = 100 000.00 + 28 800.00 − 21 000.00 − 8 738.15 = 99 061.85` against
 `av_pp(144) + soc_levy_cum_pp(144) = 134 131.08 + 5 469.74 = 139 600.82`: the floor never
 binds on a path with a positive `taux servi` throughout, and the check now looks at all
 144 of those months rather than at twelve year-ends.
 
 *The aggregate roll-forward, now a monthly identity.* At **month `t = 0`**, which collects
-one instalment and credits nothing: `100 000.00 + 200.00 − 0.00 + 0.00 − 0.00 − 50.24 −
-340.11 = 99 809.65`, and `pols_if(1) × av_pp(1) = 0.996104 × 100 200.00 = 99 809.65`.
-`liability_cf(0) = 50.24 + 340.11 + 0.00 + 31.52 − 200.00 = 221.87`, so
-`net_cf(0) = −221.87`. `check_av_roll_fwd()` asserts the same identity in each of the 480
+one instalment and credits nothing: `100 000.0000 + 200.0000 − 0.0000 + 0.0000 − 0.0000 −
+50.2132 − 339.9440 − 0.1950 = 99 809.6478`, the last term the EUR 50.05 of charge each of
+the month's exits bears, and `pols_if(1) × av_pp(1) = 0.996104 × 100 200.00 = 99 809.65`.
+`liability_cf(0) = 50.21 + 339.94 + 0.00 + 31.52 − 200.00 = 221.67`, so
+`net_cf(0) = −221.67`. `check_av_roll_fwd()` asserts the same identity in each of the 480
 months; the annual grid's year-0 statement,
 `100 000.00 + 2 400.00 + 2 827.60 − 486.35 − 628.45 − 4 164.51 = 99 948.29`, no longer
 reconstructs anything, because the flows it sums are monthly now — the *year* total of
@@ -964,15 +1013,16 @@ are cited, not reproduced.
 7. **What the monthly grid corrected, and what timing uncertainty is left.** The model
    now credits an in-year exit the contractual floor rate `pro rata temporis` [S1] [S2]
    [S11], which at a zero TMG is nil, instead of the full year's `ts_net` an annual step
-   was forced to give it. Measured on the anchor cell over forty years against the annual
-   model it replaced, that correction and the monthly collection of instalments together
-   move `premiums` −3.56%, `withdrawals` −4.01%, `expenses` −3.68%, `claims_death` −4.14%,
-   `claims_lapse` −0.55%, `int_credited` −6.81% and `liability_cf` −1.57%; `pols_if` and
+   was forced to give it, and takes the year's `frais de gestion` to date from it [S1] [S2]
+   [S3] [S4]. Measured on the anchor cell over forty years against the annual model it
+   replaced, that correction and the monthly collection of instalments together move
+   `premiums` −3.56%, `withdrawals` −4.01%, `expenses` −3.68%, `claims_death` −4.40%,
+   `claims_lapse` −0.82%, `int_credited` −6.81% and `liability_cf` −1.84%; `pols_if` and
    every financial-year quantity are unchanged. What remains uncertain is which in-year
-   rule the contract means: the **Afer variant** [S11], which accrues the declared rate
-   `pro rata temporis` and is a documented switch rather than the base, gives
-   `claims_death` −3.52%, `claims_lapse` +0.18% and `liability_cf` −0.88% instead. That
-   bracket, not one year's `ts_net`, is the size of the remaining question.
+   rule the contract means: the **Afer variant** [S11], which accrues the declared rate,
+   net of the charge, `pro rata temporis` and is a documented switch rather than the base,
+   gives `claims_death` −3.52%, `claims_lapse` +0.18% and `liability_cf` −0.88% instead.
+   That bracket, not one year's `ts_net`, is the size of the remaining question.
 8. **The HCSF power is unmodeled by construction.** A mass-surrender scenario here
    produces the surrender values the contract owes, not the ones that would be paid if the
    freeze under art. L631-2-1 5° ter were in force [R8] [REG-R13].

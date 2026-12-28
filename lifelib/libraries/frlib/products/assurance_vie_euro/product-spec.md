@@ -105,7 +105,7 @@ ACPR's central figures — 2.63% credited, 0.63% charged, 0.32% average technica
 | Guarantee is a floor, not a return | Risk indicator 1 of 7; stress, unfavourable and intermediate one-year scenarios all return exactly the amount invested | [S5] |
 | `Frais sur versement` (entry charge) | 0.00% | [S1] [S3] [S13]; observed 0.5% [S9] [S10] and 3% max [S2] |
 | `Frais de gestion sur encours` | 0.60% p.a. of the euro-support balance | [S3]; level choice **[std]** (4) |
-| Charge timing | Levied at 31 December value date; pro rata temporis on payments and disinvestments during the year | [S1] [S2] [S9] |
+| Charge timing | Levied at 31 December value date, pro rata temporis on payments and disinvestments during the year; on a contract that closes before then, pro rata temporis as it closes | [S1] [S2] [S9]; on closing [S1] [S2] [S3] [S4] |
 | Charge base convention | The average balance over the year (`prorata temporis`) | reconstructed from the published minimum surrender tables [S2] [S3]; **[std]** (5) |
 | `Frais d'arbitrage` (switch charge) | 0.00% | [S1] [S3] [S10] |
 | `Frais de rachat` (surrender charge) | 0.00% | [S2] [S3] [S10] [S13] |
@@ -306,6 +306,14 @@ following-year top-up to the definitive fund return [S11]. BoursoVie credits the
 annual PB to sums surrendered or switched during the year **provided the adhesion is
 still in force on the following 1 January** [S1].
 
+The management charge leaves with the contract too. It is taken `pro rata temporis` on the
+value reached when the fund is left altogether during the year [S1], deducted in the
+surrender value [S2], or, run up daily on the day's balance, taken on any total exit, death
+among them [S3] [S4]; under those last two a contract that closes before the first PB is
+paid the net amount invested less the charges. The funds of the other form of guarantee
+deduct it as well, from an in-year rate they credit: 80% of the last annual rate, stated
+before the charge [S4], or the guaranteed floor rate [S9].
+
 **The statutory participation floor.** The obligation to share technical and financial
 results is statutory [REG-R14] and its mechanics sit in the arrêté [R5] [REG-R15]. The
 `compte de participation aux résultats` is credited with **85% of the balance of the
@@ -443,6 +451,7 @@ provisions [REG-R6] [REG-R7] [REG-R8]; and the HCSF suspension power [R8] [REG-R
 | Contractual PB | None — statutory allocation under A132-16 | None stated — statutory allocation at 31 Dec | Rendement **90%**, profit account written out in full; Rendement 2 / Opportunités 2 none | None — PB awarded at 31 Dec | **100%** of the net financial profits of the ring-fenced fund | Not stated |
 | PPB in the notice | Via art. A132-16 | Yes, with the **8-year** release limit | Yes — the whole positive balance carried to a shared PPB | Not in the DIC | Yes, managed through the Comité de Surveillance | Not stated |
 | In-year rate on `dénouement` | TMG announced at the start of the year, pro rata | Board-set A132-3 rate, pro rata | Rate set at least annually, pro rata | Not stated in the DIC | **Taux Plancher Garanti**, pro rata, with a next-year top-up [S11] | Not stated |
+| `Frais de gestion` on an in-year `dénouement` | Pro rata on a total disinvestment, on the value reached | Deducted pro rata in the surrender value; not listed for the death benefit | Run up daily; taken on any total exit, death included | Not extracted | Deducted from the Taux Plancher Garanti credited on a `rachat total` | Not extracted |
 | `Frais sur versement` (euro) | 0% | **3% max** | 0% | Entry-cost impact 0.45%–1.09% p.a. at 8 years, all options | **0.5%** | 0% |
 | `Frais de gestion` (euro) | 0.75% max | 0.50% max | 0.60% (Rendement 2) | Not disclosed separately | **0.475%** | **0.80%** |
 | Settlement deadline | 2 months | 2 months | **30 days** | **30 days** | Not extracted | Not stated |
