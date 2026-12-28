@@ -488,6 +488,12 @@ Reference given a fraction, `runoff_months` 2.5, is refused in modelx, and on th
 model is cut to 2 as it is set, before any formula sees it, and `Data.future_horizon_mth` in
 the same way.
 
+An int argument given a fraction is cut in the same way, toward 0, as it is passed, the
+argument being a C `long long` on the compiled model: `net_cf(1.5)` is `net_cf(1)` there,
+and `Projection[1.5]` is the table's second point. modelx computes with the fraction: on a
+model just read, `net_cf(1.5)` raises `IndexError` on point 1, and `Projection[1.5]` at the
+first read of a vector. So pass whole numbers.
+
 ### Speed
 
 `python tools/bench_sec_cy.py delib/berufsunfaehigkeit --modelx-copies 2` times one block

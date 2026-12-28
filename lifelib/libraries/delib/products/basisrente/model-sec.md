@@ -490,6 +490,12 @@ compiled model as it is set, before any formula sees it: `future_horizon_mth` 2.
 raises in modelx, to 2, and `entry_age_min` 17.5, which in modelx keeps out a life of 17, to
 17.
 
+An int argument given a fraction is cut in the same way, toward 0, as it is passed, the
+argument being a C `long long` on the compiled model: `net_cf(1.5)` is `net_cf(1)` there,
+and `Projection[1.5]` is the table's second point. modelx computes with the fraction: on a
+model just read, `net_cf(1.5)` raises `IndexError` on point 1, and `Projection[1.5]` at the
+first read of a vector. So pass whole numbers.
+
 ### Speed
 
 `python tools/bench_sec_cy.py delib/basisrente` times one block run on three engines:

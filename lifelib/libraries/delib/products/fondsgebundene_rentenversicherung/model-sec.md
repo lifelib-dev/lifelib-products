@@ -423,6 +423,12 @@ argument past a cache raises `IndexError` in the compiled model alone. An int Re
 given a fraction is cut to a whole number on the compiled model as it is set, before any
 formula sees it: `Data.future_horizon_mth` 2.5, which modelx refuses, is 2 there.
 
+An int argument given a fraction is cut in the same way, toward 0, as it is passed, the
+argument being a C `long long` on the compiled model: `net_cf(1.5)` is `net_cf(1)` there,
+and `Projection[1.5]` is the table's second point. modelx computes with the fraction: on a
+model just read, `net_cf(1.5)` raises `IndexError` on point 1, and `Projection[1.5]` at the
+first read of a vector. So pass whole numbers.
+
 **A premium must cover the charges taken from it.** An instalment of the acquisition charge
 and the *beitragsbezogene* charge may take a premium whole and no more, on a policy issued
 and on one in force: `point_id 14: a Beitrag of 31.0 does not cover the charges taken from
