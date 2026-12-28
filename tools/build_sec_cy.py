@@ -1,15 +1,14 @@
-"""Compile a uslib, uklib, jplib or krlib SEC model: a command line over its library's tool.
+"""Compile a library's SEC model: a command line over the library's own tool.
 
 The build tool ships at the root of each library that holds SEC models, or is to:
-``lifelib/libraries/uslib/build_sec_cy.py``, ``lifelib/libraries/uklib/build_sec_cy.py``,
-``lifelib/libraries/jplib/build_sec_cy.py`` and ``lifelib/libraries/krlib/build_sec_cy.py``,
-one file in all four, jplib's copied from uklib's at its M0 and krlib's from jplib's at its
-own, each before its library's first SEC model, for its toolchain test.  It lives there, and
-not here, because lifelib takes a library and not this repository's ``tools/``: while the
-tool lived here, the libraries' ``run_sec.py --cython`` and the build commands their
-``model-sec.md`` pages give named a script that lifelib does not have, and nothing in
-lifelib could build a model (lifelib-dev/lifelib issue 195).  Everything a build does, and
-why, is that tool's docstring.
+``lifelib/libraries/uslib/build_sec_cy.py`` and uklib's, jplib's, delib's and krlib's beside
+it, one file in all five, the last three each copied in at its library's M0, before its
+first SEC model, for its toolchain test.  It lives there, and not here, because lifelib
+takes a library and not this repository's ``tools/``: while the tool lived here, the
+libraries' ``run_sec.py --cython`` and the build commands their ``model-sec.md`` pages give
+named a script that lifelib does not have, and nothing in lifelib could build a model
+(lifelib-dev/lifelib issue 195).  Everything a build does, and why, is that tool's
+docstring.
 
 This is a thin command line over it, as ``tools/gen_sec_points.py`` is over a library's
 harness.  It takes a product as this repository's tools take one, from any working
@@ -19,16 +18,16 @@ that name holds a ``*_SEC`` model, as ``term_assurance`` names uklib's
 (:func:`product_directory`).  Five of krlib's products share a folder name with another
 library's: ``term_life`` and ``whole_life`` with uslib's and jplib's, ``cancer`` with
 jplib's, and ``immediate_annuity`` and ``variable_annuity`` with uslib's.  A bare name of a
-product with a ``*_SEC`` model in two libraries or more is refused as ambiguous, naming
-each library with one: ``term_life`` and ``whole_life`` already, naming uslib and jplib,
-and krlib too from ``Term_KR_SEC`` and ``WholeLife_KR_SEC`` on; ``cancer``, jplib's alone
-until then, from ``Cancer_KR_SEC`` on; and ``immediate_annuity`` and ``variable_annuity``,
-uslib's alone until then, from ``Immediate_KR_SEC`` and ``VA_KR_SEC`` on
-(JPLIB-SEC-PLAN.md J4, KRLIB-SEC-PLAN.md KR4).  So every example here names a uslib
-product by its library.  It then runs the tool of the product's library, with the same
-options (:func:`library_tool`).  A product directory outside the libraries here, a copy of
-one, is built by a library's tool run as a script, which takes any product directory.
-``tools/bench_sec_cy.py`` reads products through it too.
+product with a ``*_SEC`` model in two libraries or more is refused as ambiguous, naming each
+library with one: ``term_life`` and ``whole_life`` already, naming uslib and jplib, and
+krlib too from ``Term_KR_SEC`` and ``WholeLife_KR_SEC`` on; ``cancer``, jplib's alone until
+then, from ``Cancer_KR_SEC`` on; and ``immediate_annuity`` and ``variable_annuity``, uslib's
+alone until then, from ``Immediate_KR_SEC`` and ``VA_KR_SEC`` on (JPLIB-SEC-PLAN.md J4,
+KRLIB-SEC-PLAN.md KR4).  delib's folder names are German and shared with no library.  So
+every example here names a uslib product by its library.  It then runs the tool of the
+product's library, with the same options (:func:`library_tool`).  A product directory
+outside the libraries here, a copy of one, is built by a library's tool run as a script,
+which takes any product directory.  ``tools/bench_sec_cy.py`` reads products through it too.
 
 Usage::
 
@@ -164,14 +163,14 @@ def library_tool(product_dir):
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="python tools/build_sec_cy.py",
-        description="Compile a uslib, uklib, jplib or krlib SEC model with "
+        description="Compile a uslib, uklib, jplib, delib or krlib SEC model with "
                     "modelx-cython, by the library's own build_sec_cy.py "
                     "(USLIB-SEC-PLAN.md D12, UKLIB-SEC-PLAN.md U4, JPLIB-SEC-PLAN.md J4, "
-                    "KRLIB-SEC-PLAN.md KR4).")
+                    "DELIB-SEC-PLAN.md G4, KRLIB-SEC-PLAN.md KR4).")
     parser.add_argument(
-        "product", help="a product directory, or a uslib, uklib, jplib or krlib product: "
-                        "<lib>/<product>, or its folder name where only one library's "
-                        "product of that name holds a *_SEC model")
+        "product", help="a product directory, or a uslib, uklib, jplib, delib or krlib "
+                        "product: <lib>/<product>, or its folder name where only one "
+                        "library's product of that name holds a *_SEC model")
     parser.add_argument(
         "--model", help="the model folder to compile (default: the product's *_SEC model)")
     parser.add_argument(
