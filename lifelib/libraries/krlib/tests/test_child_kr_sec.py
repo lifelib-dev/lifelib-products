@@ -7292,12 +7292,11 @@ def test_every_parameterless_cell_returns_a_python_number(committed):
 
     R11: a ``Projection`` cell that reads a ``Data`` vector converts the element, ``int()``,
     ``float()`` or ``bool()``, so that modelx returns a Python number, as the compiled cell
-    does, and not a numpy scalar, whose arithmetic and printing differ, and which C4
-    compares as a kind of its own.  A conversion left out moves no number and still
-    compiles, so it is asserted here: on every committed point, read by the committed pass
-    once the point is swept, each parameterless cell outside
-    :func:`kr_sec_support.reporting_cells` returns exactly an ``int``, a ``float`` or a
-    ``bool``, those of :data:`PYTHON_NUMBERS` among the cells asked.
+    does, and not a numpy scalar, whose arithmetic and printing differ.  A conversion left
+    out moves no number and still compiles, so it is asserted here: on every committed
+    point, read by the committed pass once the point is swept, each parameterless cell
+    outside :func:`kr_sec_support.reporting_cells` returns exactly an ``int``, a ``float``
+    or a ``bool``, those of :data:`PYTHON_NUMBERS` among the cells asked.
     """
     found = [f"{label}: {line}" for label, entry in committed.items()
              for line in entry["numbers"]]
