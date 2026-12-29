@@ -2,13 +2,11 @@
 
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
 drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests
-workflow's run 72 (§3, *Record — M0*), and so is M1, TD in force, 2026-12-21, by run 76
-(§6.1, *Record — M1*). M2, TD compiled, and M11, Euro in force, are built and reviewed,
-2026-12-23, their gates met on this machine and waiting for CI: M2's for gcc and M11's for
-`sec_fr`'s three systems (§6.1, *Record — M2*; §6.5, *Record — M11*). Like USLIB-SEC-PLAN.md
-and UKLIB-SEC-PLAN.md, this document is both the specification and the record: each
-milestone records what it actually did, including where the implementation departed from the
-plan.
+workflow's run 72 (§3, *Record — M0*); so is M1, TD in force, 2026-12-21, by run 76 (§6.1,
+*Record — M1*); and so are M2, TD compiled, and M11, Euro in force, 2026-12-29, both by run
+88 (§6.1, *Record — M2*; §6.5, *Record — M11*). Like USLIB-SEC-PLAN.md and
+UKLIB-SEC-PLAN.md, this document is both the specification and the record: each milestone
+records what it actually did, including where the implementation departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -1163,7 +1161,7 @@ time sums to 33 h, and the longest wait for a runner was 1 h 36 min (K6).
   lost with them; and a rule on an amount allows for the rounding of every amount summed
   into it, not of the columns alone.
 
-#### Record — M2, built and reviewed 2026-12-23
+#### Record — M2, built 2026-12-23, done 2026-12-29
 
 Built in two commits, as uklib's M2 was: the C step (`0ad52ed`) and its docs with C6
 (`a04ce5d`), the review's rework folded into both. One agent built it, injecting 56 faults,
@@ -1263,8 +1261,21 @@ add about three minutes to every leg of the `test` job.
 and the harness's tests, 383 passed; TD's shard, C1 to C5, 15 passed; the rest of frlib's
 suite with the toolchain's compile, 776; the other libraries' compiled conventions, which
 read the workflow, 262; the fingerprint reproduced, unedited; and `doccheck.py`, 589 pages
-and no warning; all green. The milestone stays open until `cython_fr` has run TD's shard
-under gcc.
+and no warning; all green.
+
+In CI, Tests run 88 on `542b9aa`, this branch with `main` merged again (§3), 2026-12-29: 252
+of its 273 jobs passed and none failed. The other 21, all on macOS, were cancelled after 5.4
+to 6 hours in the queue, no runner ever given them. TD's core is one of the 21, and this
+gate does not ask for it: C1 to C5 are green on Linux, under gcc, and on Windows.
+- `cython_fr`'s TD legs: 15 passed, in 5 min 46 s on Ubuntu and 4 min 38 s on Windows. The
+  deepest cold call runs on 512 KiB of stack under gcc and not on 384, twice this machine's,
+  and on the Windows runner on 384 and not on 256; the test allows it 1 MiB.
+- `cython_fr`'s `toolchain` legs: 1 passed, 2,974 deselected, in 16.4 s on Ubuntu and 37.7 s
+  on Windows.
+- `sec_fr`'s TD legs, on the module's 944 tests: the full grid on Ubuntu, 932 passed and 12
+  skipped in 8 min 0 s; the core on Windows, 607 passed and 337 skipped in 4 min 15 s.
+- The ten legs of the `test` job that ran each had 9,896 passed and 248 skipped, in 82 to
+  104 min.
 
 **Carried into the later products.**
 - *The sample calls every cell,* `Data`'s readers among them, or the sample's test names it.
@@ -1782,7 +1793,7 @@ cells, for dust of 2.2e-11. Variants: a TMG of 2 %; a withdrawal of 1e6 (the cap
   each one cell a month, bit for bit S's on all eleven points, a cold `net_cf(479)` runs
   490 and `pols_if(480)` 491, about 122 KiB at 255 bytes a level.
 
-#### Record — M11, built and reviewed 2026-12-23
+#### Record — M11, built 2026-12-23, done 2026-12-29
 
 Built in two commits, as V1 and §7 ask: `Euro_FR_S` copied with only `_name` changed
 (`7a7afad`), and the enhancement (`449ac5f`), the review's rework folded into it; the Phase
@@ -1966,7 +1977,7 @@ the toolchain's compile, 1; the rest of frlib's suite, 776; the other libraries'
 conventions, which read the workflow, 262; both models' tables and fingerprints reproduced;
 the checks of the copies the libraries share; and `doccheck.py`, 593 pages and no warning;
 all green. Under pandas 3.0.0 both modules pass by default, 574 and 620, TD's compiled tests
-among them. The milestone stays open until `sec_fr` has run Euro's three legs.
+among them.
 
 **The gate again,** 2026-12-28, at `06ed295`, with the owner's two rulings in, on this
 machine: the full grid, 792 passed, and 581 by default; TD's module, the conventions and the
@@ -1981,6 +1992,12 @@ second, on every branch. On every shipped point the exits' charge is the whole o
 moved. And of 75 faults put in one at a time, 36 in the first rule and 39 in the second,
 each is caught: four of the first passed until the second's commits tried `check_cliquet` on
 contracts that break it.
+
+In CI, Tests run 88 on `542b9aa` (§6.1, *Record — M2*) passed `sec_fr`'s three Euro legs, on
+the module's 792 tests: the full grid on Ubuntu, all passed in 22 min 44 s; and the core on
+Windows and on macOS, 580 passed and 212 skipped on each, in 6 min 36 s on each. The
+fingerprint, frozen on this machine, is reproduced on all three, two of which the model had
+not run on before.
 
 **Carried into M12 and after.**
 - *M12:* the mid-year rows through the compiled package (`compiled_case`), since C4 runs
