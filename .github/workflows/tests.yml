@@ -972,10 +972,10 @@ jobs:
     if: github.event_name != 'pull_request' || needs.changes.outputs.frlib == 'true'
     runs-on: ${{ matrix.os }}
     # Measured locally, with another run beside it, TD_FR_SEC's module took five minutes
-    # over its core and nine over its full grid, and Euro_FR_SEC's five and twenty.
-    # ADE_FR_SEC's took four over its core and eleven over its full grid, held to the fast
-    # cores of the PC. The hour is the `sec_uk` job's, room for the larger products to come,
-    # and fails a hung leg long before the six-hour default.
+    # over its core and nine over its full grid, and Euro_FR_SEC's five and a half and
+    # seventeen. ADE_FR_SEC's took four over its core and eleven over its full grid, held to
+    # the fast cores of the PC. The hour is the `sec_uk` job's, room for the larger products
+    # to come, and fails a hung leg long before the six-hour default.
     timeout-minutes: 60
     strategy:
       fail-fast: false

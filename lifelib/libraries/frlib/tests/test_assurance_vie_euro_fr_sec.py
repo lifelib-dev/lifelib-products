@@ -6958,7 +6958,9 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     the timings one family, and the kinds.  A change to a bound or a size is derived again
     in the comment and here.  And each cell takes the parameters the comment sizes it by,
     read from the model's source, so that a cell renamed off its cache is held here as well
-    as by C3 on a build.
+    as by C3 on a build.  And ``model-sec.md`` states each size twice, in its table of what
+    the cells compile to, with how many cells each kind holds, and in its table of the
+    sizes.
     """
     comment, sizes = _comment("spec_sec.py")[1], _sizes()
     for formula in ("482, which is 12 * proj_years_max + 2",
@@ -6990,6 +6992,29 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     assert set(taking) == set(sizes), (set(taking), set(sizes))
     for names in cells.values():
         assert all(name in comment for name in names), names
+    page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
+    every = [node.name for node in ast.parse(_source("Projection")).body
+             if isinstance(node, ast.FunctionDef)]
+    reporting = {"model_point", *meta(SEC)["reporting"], *REPORTS}
+    alone = len(every) - sum(len(names) for names in taking.values()) - len(reporting)
+    for row in (f"| a C array of {t} by `t`, of `double`, `long long` or `bint` | the "
+                f"{len(taking['t'])} cells of `t` alone: ",
+                f"| a C array of {t} by {wide} | `pols_if_at(t, timing)`, ",
+                f"| a C array of {y} by financial year | the {len(taking['y'])} cells of "
+                f"`y` alone: ",
+                f"| a C array of {y} by 10 | `ppb_vintage_pp(y, a)` and ",
+                "| a C array of 12, and one of 10 | `prem_wt_mth(k)`, ",
+                f"| one `bint`, `long long` or `double` | the {alone} other cells without "
+                f"a parameter: ",
+                f"| a Python object, or `str` | the {len(reporting)} reporting cells |",
+                f"| `t` | {t} | `12 × {y - 1} = {t - 2}` months, ",
+                f"| `t` with `timing` | {t} by {wide} | ",
+                f"| `t` with `kind` | {t} by {wide} | ",
+                f"| `y` | {y} | the {y - 1} financial years, ", "| `k` | 12 | ",
+                "| `a` | 10 | ", f"| `y` with `a` | {y} by 10 | "):
+        assert page.count(f"\n{row}") == 1, row
+    compiled = len(every) - len(reporting)
+    assert f"`Projection`, {compiled} of its {len(every)}, returns" in page
 
 
 def test_the_sample_raises_the_recursion_limit_its_comment_derives():
@@ -10401,6 +10426,19 @@ def test_run_sec_prints_the_compiled_model_as_it_prints_modelx(sec_build, tmp_pa
     stderr = done.stderr.decode(errors="replace")
     assert done.returncode != 0 and done.stdout == b"", stderr
     assert f"holds no build of {SEC} for this interpreter" in stderr, stderr
+
+
+@pytest.mark.cython
+def test_the_page_gives_a_compiled_itemspace_its_size(sec_build):
+    """``model-sec.md`` states the bytes a compiled ``Projection`` ItemSpace takes, the
+    type's basic size, which MSVC and gcc make alike on a 64-bit machine."""
+    build = sec_build(SEC)
+    done = _child("-c", "import sys; sys.path.insert(0, sys.argv[1]); print(type("
+                  "__import__(sys.argv[2]).mx_model.Projection[0]).__basicsize__)",
+                  build.out, build.package.name, timeout=300)
+    page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
+    size = f"{int(done.stdout.split()[-1]):,} bytes, the type's basic size, "
+    assert page.count(f"\n{size}") == 1, size
 
 
 @pytest.mark.cython
