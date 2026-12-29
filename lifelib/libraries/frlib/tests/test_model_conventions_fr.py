@@ -1168,6 +1168,17 @@ if not SUM_COMPENSATES:
     TWIN_FLOORS["TD_FR_SEC"] = {"check_decrement_closure_resid": 1e-9}
 # test_td_s_floor_holds_exactly_where_sum_adds_left_to_right holds the floor's scope.
 
+# And there Euro_FR_S's sums round apart from Euro_FR_SEC's loops too (M12).  On its one
+# twin issued at the valuation date, S's point 9, the mean account of one year does, by a
+# bit, and 16 cells of the year's statement with it, none by as much as 1e-14 relative.  Two
+# residuals T1 compares are roundings about zero, the ratchet's, which parts by 5.7e-14 of a
+# euro, and the allocation's, by 2.8e-14.  Each is held to 1e-9, a tenth of the least the
+# ratchet's check allows, 1e-8, and a five-thousandth of what the allocation's does there.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["Euro_FR_SEC"] = {"check_cliquet_resid": 1e-9,
+                                  "check_pb_allocation_resid": 1e-9}
+# test_euro_s_floors_hold_exactly_where_sum_adds_left_to_right holds the floors' scope.
+
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
 # that hold where a frame ends, the cell of the fund that runs out, and the Reference of
@@ -1243,6 +1254,27 @@ def test_td_s_floor_holds_exactly_where_sum_adds_left_to_right():
         assert "TD_FR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("TD_FR_SEC") == TD_FLOORS_3_11, TWIN_FLOORS
+
+
+# The floors Euro_FR_SEC takes where sum() adds left to right, and nowhere else.
+EURO_FLOORS_3_11 = {"check_cliquet_resid": 1e-9, "check_pb_allocation_resid": 1e-9}
+
+
+def test_euro_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``Euro_FR_SEC``'s two residuals that are roundings about zero,
+    the ratchet's and the allocation's, exactly where ``sum()`` adds floats left to right,
+    as on Python 3.11, and nowhere else.
+
+    As :func:`test_td_s_floor_holds_exactly_where_sum_adds_left_to_right` holds
+    ``TD_FR_SEC``'s: from Python 3.12 the twins are ``Euro_FR_S``'s bit for bit and T1 holds
+    every cell with no floor, and where ``sum()`` does not compensate the two residuals take
+    :data:`EURO_FLOORS_3_11`, no other cell and no wider floor.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    if SUM_COMPENSATES:
+        assert "Euro_FR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("Euro_FR_SEC") == EURO_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family

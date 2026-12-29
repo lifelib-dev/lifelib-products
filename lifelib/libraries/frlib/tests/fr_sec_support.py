@@ -1553,6 +1553,68 @@ def _ade_cohorts(s_model, table):
     return pd.DataFrame(rows, columns=["point_id", "z", "pols_itt_dur_init"])
 
 
+def _euro_ages_and_total(name, args):
+    """``Euro_FR_S``'s keys as ``Euro_FR_SEC`` takes them at stage ``"EC"`` (R9, R12, R15).
+
+    S names a vintage by the financial year it was carried in, ``ppb_vintage_pp(y, v)``,
+    and SEC by its age, ``(y, y - v)``: every key of the two cells of the ledger moves, the
+    vintages a contract brings among them, carried in the years ``-1`` to ``-8``.  S's
+    ledger reads every vintage from the oldest year it holds, so its keys run to ages past
+    9, which SEC's caches do not hold and SEC's cells answer by a balance of 0 in modelx.
+    And S's ``claims(t, None)``, the total its ``net_cf`` takes, is SEC's code ``ALL``, as
+    ``TD_FR_SEC``'s is (:func:`_td_claims_total`).  Every other cell's arguments pass as
+    they are, S's timings and kinds among them, which :func:`codes` maps.
+
+    It reads S's keys and no other: a comparison of two SEC models, whose vintages are both
+    named by age, passes no map.
+    """
+    if name in ("ppb_vintage_pp", "ppb_vintage_release_pp"):
+        y, v = args
+        return (y, y - v)
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+# Euro_FR_SEC's cells of a code: the count's four timings, the account's four, on the
+# policy and on the fund, the payout's two kinds, and the claims' two and their total.  No
+# formula reads the account's ladder, which the account's own recursion takes in one step,
+# nor the count at AFT_DECR, nor the claims' total, but to refuse a cash flow.
+_EURO_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+               "av_pp_at": ("BEF_PREM", "AFT_PREM", "AFT_WD", "AFT_INT"),
+               "av_at": ("BEF_PREM", "AFT_PREM", "AFT_WD", "AFT_INT"),
+               "claim_pp": ("DEATH", "LAPSE"),
+               "claims": ("DEATH", "LAPSE", "ALL")}
+
+
+def _euro_c4_also(proj):
+    """What C4 compares of a ``Euro_FR_SEC`` point beyond its full sweep: every cell of
+    :data:`_EURO_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``;
+    every cell of a financial year, in every year of the frame and the year it closes into;
+    and every PPB vintage, at every age the ledger holds, in each of those years, and those
+    the contract brings.
+
+    The year the frame closes into is not asked of ``check_cliquet_resid``, whose ratchet
+    reads the ledger twelve months on, past every cache: the check asks it of the frame's
+    years alone, and so does the sweep.
+    """
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _EURO_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+    last = proj.proj_len() // 12
+    for y in range(last + 1):
+        for name, cells in proj.cells.items():
+            if tuple(cells.parameters) == ("y",) and not (
+                    name == "check_cliquet_resid" and y == last):
+                cells(y)
+        for a in range(1, 10):
+            proj.ppb_vintage_pp(y, a)
+            proj.ppb_vintage_release_pp(y, a)
+    for a in range(1, 9):
+        proj.ppb_vintage_pp_init(a)
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Euro's state is S's own av_pp_init, ppb_pp_init, ppb_vintages_init, wd_start_year and
     # scenario_id and three new columns (_EURO_STATE above), and two companions: the PPB
@@ -1584,10 +1646,22 @@ SEC_SPECS: dict[str, SecSpec] = {
     #
     # T1 skips no S cell beyond the default three.
     #
-    # Phase 2 sizes its caches from the contract:
+    # At stage EC (M12), S's timings and kinds are SEC's int codes, BEF_NB to AFT_INT and
+    # DEATH to LAPSE, which codes maps, its claims(t, None) keys are SEC's code ALL, and its
+    # vintages, named by the year they were carried in, are SEC's by age: the spec's
+    # twin_arg_map, _euro_ages_and_total.  S's label accessors stay S's, called by reporting
+    # and T1 alone, each returning the column of its own name: sex(), guarantee_form() and
+    # scenario_id(), whose decodes, sex_code(), is_gross() and scenario_code(), the formulas
+    # read instead, and policy_id().  Every other S cell is SEC's, at S's arguments.  C4's
+    # also, _euro_c4_also, asks the count and the account at every timing, the claims at
+    # every kind and their total, every cell of a year in every year and the vintages at
+    # every age.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..481: the frame of 12 * proj_years_max months from the valuation date, the month
-    #     it closes into, and one more.  An issue after the valuation date adds none, since
-    #     the frame is the valuation date's and not the contract's;
+    #     it closes into, and one more, which that month's two residuals read.  An issue
+    #     after the valuation date adds none, since the frame is the valuation date's, not
+    #     the contract's;
     #   y 0..40, the financial years of the frame and the one it closes into; k 0..11, the
     #     months of one; and the vintages by age, 1 to 9.
     # proj_len() refuses an issue age below issue_age_min, a frame past proj_years_max and a
@@ -1606,6 +1680,8 @@ SEC_SPECS: dict[str, SecSpec] = {
                       "scenario_id": lambda s, k: _euro_scenario(s, -k)},
         companions={"ppb_vintages_sec.csv": _euro_vintages,
                     "fin_rate_table_sec.csv": _euro_paths},
+        twin_arg_map=_euro_ages_and_total,
+        c4_also=_euro_c4_also,
     ),
     # TD's state is seven columns and S's own level_premium (_TD_STATE above), with no
     # companion.  pols_if_init becomes policy_count (the default), and every S point is new

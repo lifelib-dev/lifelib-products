@@ -213,9 +213,9 @@ jobs:
       # test holds a total to `sum`'s last bit (DELIB-SEC-PLAN.md G7); and
       # test_compiled_conventions_fr.py holds those under frlib's tests to frlib's, which
       # joined the step with TD_FR_SEC's C step, the first frlib SEC module to guard a sum's
-      # bits (FRLIB-SEC-PLAN.md V7, H7, M2). On a pull request it runs whether `changes`
-      # selects any of the four or not, since each library's test holds its condition to the
-      # leg alone.
+      # bits (FRLIB-SEC-PLAN.md V7, H7, M2), Euro_FR_SEC's following with its own (M12). On
+      # a pull request it runs whether `changes` selects any of the four or not, since each
+      # library's test holds its condition to the leg alone.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
       run: >-
         pytest -q -rs
@@ -277,6 +277,11 @@ jobs:
         lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_expense_inflation_runs_on_the_valuation_clock
         lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_every_twin_is_s_bit_for_bit
+        lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_a_point_valued_inside_its_policy_year
+        lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_the_sums_are_s_sums_bit_for_bit
 
     - name: Hold uklib's, jplib's, krlib's, delib's and frlib's SEC harnesses to uslib's
       # uk_sec_support.py, jp_sec_support.py, kr_sec_support.py, de_sec_support.py and
@@ -604,7 +609,8 @@ jobs:
     # module's compile tests with its cases of test_compiled_conventions_fr.py, in one
     # session. A product's C step adds its shard here, and test_compiled_conventions_fr.py,
     # in the `test` job, fails until the list is exactly frlib's registry's: term
-    # insurance's, TD_FR_SEC's, first (M2).
+    # insurance's, TD_FR_SEC's, first (M2), and the euro fund's, Euro_FR_SEC's, second
+    # (M12).
     name: Compile frlib ${{ matrix.shard }} on ${{ matrix.os }}
     # On a pull request, where `changes` selects frlib; on any other event, always.
     needs: changes
@@ -614,7 +620,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [toolchain, temporaire_deces]
+        shard: [toolchain, temporaire_deces, assurance_vie_euro]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:

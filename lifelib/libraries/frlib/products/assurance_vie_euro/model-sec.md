@@ -1,15 +1,16 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-23. `Euro_FR_SEC` is [`Euro_FR_S`](model.md) taught to project
+**Status:** Draft, 2026-12-29. `Euro_FR_SEC` is [`Euro_FR_S`](model.md) taught to project
 from a valuation date, a 31 December close. Besides contracts issued at that date, it takes
 contracts already in force there, in any month of their policy year and with the state they
 bring, and contracts to be issued on a 1 January of the ten years after it, as lifelib's
 `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
 [`product-spec.md`](product-spec.md) specifies and
 [`technical-notes.md`](technical-notes.md) models; this page says what running in force
-changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
-and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model's next step
-adds (FRLIB-SEC-PLAN.md V2). Until then it runs in modelx alone.
+changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
+force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
+the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py` beside
+the model (FRLIB-SEC-PLAN.md V2).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `Euro_FR_S` opened on the state a contract brings, and it reads `Euro_FR_S`'s mortality
@@ -24,10 +25,17 @@ adds (FRLIB-SEC-PLAN.md V2). Until then it runs in modelx alone.
 ## Run it
 
 ```bash
-python products/assurance_vie_euro/run_sec.py            # point 1: the anchor cell
-python products/assurance_vie_euro/run_sec.py 13         # point 13: the same, five years on
-python products/assurance_vie_euro/run_sec.py --block    # every model point, summed by row
+python products/assurance_vie_euro/run_sec.py             # point 1: the anchor cell
+python products/assurance_vie_euro/run_sec.py 13          # point 13: it, five years on
+python products/assurance_vie_euro/run_sec.py --block     # every model point, summed by row
+python products/assurance_vie_euro/run_sec.py 13 --cython # point 13 on the compiled model
 ```
+
+`--cython` runs the compiled model and prints the same lines. The runner builds it beside
+the model with the library's own `build_sec_cy.py` the first time, in about a minute, and
+again whenever the model, `sample_sec.py`, `spec_sec.py` or the tool is newer than the
+build, and says so on stderr. Nothing the build leaves there is committed, and `.gitignore`
+covers it.
 
 The first prints the twelve months of cash flows and the twelve years of crediting
 statement `run.py` prints for `Euro_FR_S`'s point 1, with the counts and balances behind
@@ -36,19 +44,21 @@ them. Three lines to the same thing for point 13:
 ```python
 import modelx as mx
 model = mx.read_model("products/assurance_vie_euro/Euro_FR_SEC")
-model.Projection[13].result_cf()
+model.Projection[12].result_cf()      # point 13, the table's thirteenth row
 ```
 
-`result_pb()` is the crediting statement, a row a financial year, and `result_cf_annual()`
-the cash flows summed into financial years, both as in `Euro_FR_S`. `result_pols()`, a row a
-month, is this model's own: `pols_if`, `pols_new_biz`, the month's deaths and surrenders in
-processing order, each annual rate beside its monthly one, the `versement` credited and the
-`rachat partiel` paid, and the five balances the month opens on: the account, the floor, the
-levies withheld, the participation credited and the PPB. Row 0 of a contract in force shows
-what it was opened with.
+`Projection` takes `idx`, the position of a point in the table, as `basiclife/BasicTerm_SC`
+does, where `Euro_FR_S`'s takes a `point_id`: `Projection[12]` is point 13, and its
+`point_id()` says so. `result_pb()` is the crediting statement, a row a financial year, and
+`result_cf_annual()` the cash flows summed into financial years, both as in `Euro_FR_S`.
+`result_pols()`, a row a month, is this model's own: `pols_if`, `pols_new_biz`, the month's
+deaths and surrenders in processing order, each annual rate beside its monthly one, the
+`versement` credited and the `rachat partiel` paid, and the five balances the month opens
+on: the account, the floor, the levies withheld, the participation credited and the PPB. Row
+0 of a contract in force shows what it was opened with.
 
 `--block` projects every point and releases its ItemSpace once its frame is read, so the run
-holds the cells of one point at a time. Deleting it, `del model.Projection[13]`, is not
+holds the cells of one point at a time. Deleting it, `del model.Projection[12]`, is not
 enough: an ItemSpace sits in reference cycles, which only Python's cyclic collector frees,
 so the runner collects after each release. It freezes everything alive (`gc.freeze()`) once
 the model and its table are read, and again once it has asked every point for its frame, so
@@ -56,11 +66,9 @@ that each collection scans only what the block has made since. It keeps the bloc
 it goes, compensated as pandas sums a `groupby`, so that the block is, bit for bit, the
 frames concatenated and summed by `t`.
 
-The runner already takes `--cython`, which runs the compiled model in place of modelx,
-building it first with the library's `build_sec_cy.py`, at the library's root, and
-`--build DIR`, which runs a build made elsewhere. The model compiles from its next step on,
-which brings the build's `sample_sec.py` and `spec_sec.py`; until then a build stops, saying
-why. A product directory taken out of its library has no build tool above it, and there
+`--build DIR` runs a build made elsewhere (*The compiled model*, below). The tool goes with
+the library, into lifelib and into a `lifelib.create()` copy, so `--cython` builds there as
+here. A product directory taken out of its library has no build tool above it, and there
 `--cython` stops before building, saying so.
 
 ## Two clocks
@@ -97,7 +105,8 @@ by row, which is what `run_sec.py --block` prints:
 
 ```python
 import pandas as pd
-frames = [model.Projection[p].result_cf() for p in model.Data.model_point_table().index]
+points = range(len(model.Data.model_point_table()))
+frames = [model.Projection[i].result_cf() for i in points]
 block = pd.concat(frames).groupby(level="t").sum()
 ```
 
@@ -306,11 +315,13 @@ a contract not yet in force is attributed vintages at issue: `ppb_pp_init` in
 `Euro_FR_S` opens every contract **[std]**. They are counted from its issue year,
 `y_entry()`, and `Data` refuses a line for such a point in the vintages' file.
 
-`ppb_vintage_pp_init(a)` gives the opening vintage by age, and `ppb_vintage_pp(y, v)` keeps
-`Euro_FR_S`'s keys: `v` is the financial year the vintage was carried in, `y_entry() − a`
-for an opening one, −1 to −8 on a contract in force. The oldest key, `ppb_vintage_first()`,
-is `y_entry() − 8` on every point, so an empty vintage is a zero and not a missing key. The
-model's next step re-keys the ledger by age, which the file and the accessor already are.
+`ppb_vintage_pp_init(a)` gives the opening vintage by age, and so does the ledger every
+other: `ppb_vintage_pp(y, a)` is what the vintage `a` years old holds as year `y` opens, 1
+to 8 of them, and a ninth age for what the year before left of the oldest, 0. `Euro_FR_S`
+keys it by `v = y − a`, the financial year the vintage was carried in, −1 to −8 for the
+opening ones of a contract in force, which no compiled cache holds. Every contract has all
+eight ages, so an empty vintage is a zero and not a missing key, and `ppb_vintage_first()`,
+the year of the oldest, is `y_entry() − 8` on every point.
 
 The floor and the account before levies meet in the same way. `guar_floor_pp_init` may pass
 `av_pp_init + soc_levy_cum_pp_init` by the rounding of the three, two cents, on a contract
@@ -369,13 +380,15 @@ or the projection cannot carry: one issued below 18, `issue_age_min`; one whose 
 at the valuation date is below the mortality table's first, or whose sex the table lacks;
 and one issued at or past the end of a frame shortened by `proj_years`. It holds every
 Reference of `Projection` to its domain too, naming it: `proj_years` a whole number of years
-from 1 to `proj_years_max`, 40, the longest frame a compiled model's caches will be sized
-for; `omega_age` an age the mortality table rates; `mort_be_factor`, the two expense
-amounts, `lapse_dyn_a` and `depletion_threshold` finite and 0 or more; `expense_inflation`
-−1 or more; `lapse_dyn_tol` finite; `lapse_cap` from 0 to 1. NaN is outside every one:
-`Euro_FR_S` reads several of them through a `min` or a `max` that loses it. A loop over the
-block meets a refused row only when it reaches it, so `run_sec.py --block` asks every point
-for its frame before it projects any, and stops before it prints anything.
+from 1 to `proj_years_max`, 40, the longest frame a compiled model's caches are sized for;
+`omega_age` an age the mortality table rates; `mort_be_factor`, the two expense amounts,
+`lapse_dyn_a` and `depletion_threshold` finite and 0 or more; `expense_inflation` −1 or
+more; `lapse_dyn_tol` finite; `lapse_cap` from 0 to 1. NaN is outside every one: `Euro_FR_S`
+reads several of them through a `min` or a `max` that loses it. So is an infinity, in
+numpy's single precision as in double: each finite bound is met by the Reference as a
+double, since numpy would cast the bound itself to an infinity beside a `float32`. A loop
+over the block meets a refused row only when it reaches it, so `run_sec.py --block` asks
+every point for its frame before it projects any, and stops before it prints anything.
 
 ## The model points
 
@@ -602,12 +615,53 @@ allows as much as a twentieth of a cent. An infinite tolerance would pass anythi
 check asks that its own be a finite number too, and fails on an account that has passed the
 largest float.
 
-**What is left to the compiled step.** An amount past the largest float is an infinity here,
-which fails a check where the account, the PPB or the count comes to hold it; the expenses',
-which no check reads, shows in `expenses` and `net_cf` alone. Or it is Python's
-`OverflowError` from the power in `inflation_factor`, as in `Euro_FR_S`. The next step,
-whose engine would carry the infinity in silence, decides what to refuse. The sums
-`Euro_FR_S` writes with `sum` are still `sum`s.
+## The compiled model
+
+The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
+and modelx reads and runs the same formulas (FRLIB-SEC-PLAN.md V2, M12).
+
+### Building it
+
+The library carries the tool at its root, so a model builds wherever the library is: in the
+source repository, in lifelib or in a `lifelib.create()` copy. From the library's folder:
+
+```bash
+python build_sec_cy.py assurance_vie_euro                # in place, beside the model
+python build_sec_cy.py assurance_vie_euro --out /tmp/av  # elsewhere, with the CSVs
+```
+
+The tool exports the model to `Euro_FR_SEC_nomx/`, the Python package modelx's `export`
+writes, which runs without modelx. It copies the CSVs beside the export when it builds
+anywhere but here, because the package reads the CSVs of the directory that holds it. It
+then runs mx2cy, modelx-cython's compiler, on the export, with `sample_sec.py` and
+`spec_sec.py`. The result is `Euro_FR_SEC_nomx_cy/`, whose spaces are C extension types, and
+it is imported as the export is:
+
+```python
+import sys
+sys.path.insert(0, "products/assurance_vie_euro")  # the directory holding the build
+from Euro_FR_SEC_nomx_cy import mx_model as model
+model.Projection[12].result_cf()                   # point 13, compiled
+```
+
+Compiled, no cache is ever cleared. An ItemSpace takes the References when it is made, and
+keeps the values it computes until it is deleted; the base `Projection` and `Data` keep
+theirs for good. So a Reference set on `Projection` after it has computed,
+`expense_inflation` say, leaves every value computed before as it was, in the base
+`Projection` and in every ItemSpace made before, and only an ItemSpace made afterwards
+computes with it. Set every Reference on a model just imported, before anything is computed,
+where modelx would recompute; a test holds the compiled model to this.
+
+A build takes about half a minute here, 37 s with MSVC, twice that beside other heavy work,
+and needs modelx-cython, which needs a C compiler, so the models do not require it:
+`pip install modelx-cython`, or `pip install -r requirements-cython.txt` in the source
+repository, which pins the release the compile tests run. `run_sec.py --cython` builds in
+place when it finds no build, or one older than the model, the sample, the spec or the tool,
+and `--build DIR` runs a build made with `--out DIR`. Nothing a build writes is committed.
+All of it derives from committed files, and an extension module is built for one operating
+system, processor and Python (`_mx_classes.cp313-win_amd64.pyd` here); in place,
+`.gitignore` covers all of it. The tool is the library's own, so lifelib and a
+`lifelib.create()` copy build as the source repository does.
 
 ## Tests
 

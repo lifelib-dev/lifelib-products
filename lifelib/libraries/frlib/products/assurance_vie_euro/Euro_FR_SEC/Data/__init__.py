@@ -7,10 +7,10 @@
 
 The five input CSVs are read here, **once per model**, and referenced from
 :mod:`~.Euro_FR_SEC.Projection` as ``data``. :mod:`~.Euro_FR_SEC.Projection` is
-parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with
-its own cells cache; if the readers lived there, every model point would re-read every
-file. Holding them in an unparameterized Space reads each file once no matter how many
-policies are projected.
+parameterized by ``idx``, a model point's position in the vectors below, so each
+``Projection[N]`` is a separate ItemSpace with its own cells cache; if the readers lived
+there, every model point would re-read every file. Holding them in an unparameterized Space
+reads each file once no matter how many policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/assurance_vie_euro/``, rather than data stored inside the model. The model
@@ -73,12 +73,89 @@ whole is refused, naming the file, the column and its lines; so are keys that re
 leave a gap the projection would read, naming the keys. A value that is blank, text,
 infinite or outside its range is refused, naming the file, the column and its lines,
 whether or not a point reads it: ``min`` and ``max`` lose a NaN, or read an infinity as
-their bound. The check of each table is in the cells that gives the table's extent:
-:func:`mort_age_first` for the mortality table, which ``Projection.proj_len`` asks;
-:func:`lapse_last_year` for the lapse table, which ``Projection.lapse_rate_base`` asks; and
-:func:`fin_rate_first` for the scenario paths, which :func:`model_point_table` asks, since
-it holds each point's ``scenario_id`` to them. The table's reader asks it first too, so that
-whichever cells of this Space is asked first refuses a table in the same words.
+their bound. The check of each table is in one cells, an int, which every cells made from
+the table asks first, its reader among them, so that whichever cells of this Space is asked
+first refuses a table in the same words: :func:`mort_sex_count`, the sexes the mortality
+table rates, ahead of the ages ``Projection.proj_len`` asks for; :func:`lapse_last_year`,
+the lapse table's last policy year, which ``Projection.lapse_rate_base`` asks; and
+:func:`scenario_count`, the scenario paths, which :func:`model_point_table` asks, since it
+holds each point's ``scenario_id`` to them.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.Euro_FR_SEC.Projection` cells reads them but two reporting ones, ``model_point`` and
+``scenario_id``, and ``proj_len`` in the words of three refusals, which name the sex. Every
+other reads the arrays below instead, one element at a time, a model point's attribute being
+the element at its position, ``data.issue_age()[idx]``. That is what lets the model compile
+to C, as ``basiclife.BasicTerm_SC`` does: each array is a numpy vector or table of int64 or
+float64, which compiles to a typed memoryview, never one of bools, objects or text, and each
+count or extent of a table that is one number is an int.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.Euro_FR_S` reads each value. The sex becomes the row of the mortality table
+it selects, M 0 and F 1. The guarantee becomes a flag, 1 where ``gross``. The scenario
+becomes the row of its path, the paths numbered from 0 in the order their file first names
+them. And each table becomes an array indexed by integers: the mortality table by sex and
+age, each sex held from its first age, so that the index is the attained age less the first;
+the lapse table by policy year; the two rates of the scenario paths by path and year, each
+path held from its first year; and the PPB's vintages by point and age:
+
+==============================  =======  ===================  ==============================
+Cells                           dtype    Shape                From
+==============================  =======  ===================  ==============================
+point_id()                      int64    [point]              the table's index
+sex_code()                      int64    [point]              ``sex``: 0 for M, 1 for F
+issue_age()                     int64    [point]              ``issue_age``
+policy_count()                  float64  [point]              ``policy_count``
+duration_mth()                  int64    [point]              ``duration_mth``
+av_pp_init()                    float64  [point]              ``av_pp_init``
+ppb_pp_init()                   float64  [point]              ``ppb_pp_init``
+ppb_vintages_init()             int64    [point]              ``ppb_vintages_init``
+guar_floor_pp_init()            float64  [point]              ``guar_floor_pp_init``
+soc_levy_cum_pp_init()          float64  [point]              ``soc_levy_cum_pp_init``
+pb_cum_pp_init()                float64  [point]              ``pb_cum_pp_init``
+prem_gross_pp()                 float64  [point]              ``prem_gross_pp``
+prem_charge_rate()              float64  [point]              ``prem_charge_rate``
+wd_pp()                         float64  [point]              ``wd_pp``
+wd_start_year()                 int64    [point]              ``wd_start_year``
+fee_rate()                      float64  [point]              ``fee_rate``
+tmg_rate()                      float64  [point]              ``tmg_rate``
+ts_target()                     float64  [point]              ``ts_target``
+soc_levy_rate()                 float64  [point]              ``soc_levy_rate``
+is_gross()                      int64    [point]              ``guarantee_form``, 1 where
+                                                              ``gross``
+avance_on()                     int64    [point]              ``avance_on``, 0 on every
+                                                              point
+scenario_code()                 int64    [point]              ``scenario_id``, the path's
+                                                              row
+ppb_vintages_array()            float64  [point, age]         *ppb_vintages_sec.csv*
+mort_sex_count()                int      scalar               *mort_table.csv*, checked
+mort_age_first()                int64    [sex]                *mort_table.csv*
+mort_age_last()                 int64    [sex]                *mort_table.csv*
+mort_table_array()              float64  [sex, age]           *mort_table.csv*
+lapse_last_year()               int      scalar               *lapse_table.csv*, checked
+lapse_table_array()             float64  [policy year]        *lapse_table.csv*
+scenario_count()                int      scalar               *fin_rate_table_sec.csv*,
+                                                              checked
+fin_rate_first()                int64    [scenario]           *fin_rate_table_sec.csv*
+fin_rate_last()                 int64    [scenario]           *fin_rate_table_sec.csv*
+r_fin_array()                   float64  [scenario, year]     ``r_fin``, by path
+ref_rate_array()                float64  [scenario, year]     ``ref_rate``, by path
+==============================  =======  ===================  ==============================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.Euro_FR_SEC.Projection`. The compiler types an array cells as a memoryview only once
+it has seen that every use of it, in either Space, is an element read: one ``len()``, slice,
+loop over it or numpy call on it anywhere, and the cells compiles as a Python object. So an
+array derived here reads the table's column, never another cells' array, and a width comes
+from a table.
+
+**No key a file gives sizes an array.** Every age, year and month is a whole number below
+``2**53`` in size, which numpy would otherwise cast to the least int64 without a word, and
+the ages of a sex and the years of a path run without a gap, one row each. So an array held
+from the first of them has a column for each row the longest run holds, whether the table
+starts at age 18 or at a million, and no age or year of a frame reads past it: the
+projection reads each age past ``omega_age`` at that age, and each year past a path's last
+at its last.
 
 Note what is **not** in a file. The crediting rule that actually drives this product —
 the target `taux servi`, the dotation and release policy, the FIFO release order, the
@@ -277,7 +354,9 @@ def model_point_table():
     refuse(~(floor <= av + levies + 0.02),
            "guar_floor_pp_init must be at most av_pp_init plus soc_levy_cum_pp_init, the "
            "account before levies, to two cents")
-    first = fin_rate_first()
+    scenario_count()
+    paths = fin_rate_table_rows()
+    first = pd.to_numeric(paths["y"]).groupby(paths["scenario_id"]).min()  # noqa: F821
     refuse(~table["scenario_id"].isin(first.index),
            f"scenario_id must be a scenario_id of {fin_rate_file}")  # noqa: F821
     entry = (-months).clip(lower=0) // 12
@@ -384,7 +463,7 @@ def ppb_vintages():
 def mort_table_rows():
     """*mort_table.csv*'s rows in the order of its lines, the file's one read.
 
-    :func:`mort_age_first` checks them, naming the file's lines, and :func:`mort_table`
+    :func:`mort_sex_count` checks them, naming the file's lines, and :func:`mort_table`
     sorts them by their keys.
     """
     return pd.read_csv(input_dir() / mort_table_file)                # noqa: F821
@@ -402,11 +481,12 @@ def mort_table():
     ``Projection.mort_be_factor`` carries the allowance for population mortality being
     heavier than insured experience; the table is anchored so that the two together give
     the notes' placeholder ``q = 0.0060`` at male age 60 exactly.  Sorted on read,
-    because ``Projection.mort_rate`` indexes into it.  :mod:`~.Euro_FR_S`'s reader's value,
-    unchanged: :func:`mort_table_rows` indexed by ``sex`` and ``age`` and sorted, once
-    :func:`mort_age_first` has checked the table.
+    because :mod:`~.Euro_FR_S`'s ``mort_rate`` indexes into it; this model's reads
+    :func:`mort_table_array`.  :mod:`~.Euro_FR_S`'s reader's value, unchanged:
+    :func:`mort_table_rows` indexed by ``sex`` and ``age`` and sorted, once
+    :func:`mort_sex_count` has checked the table.
     """
-    mort_age_first()
+    mort_sex_count()
     return mort_table_rows().set_index(["sex", "age"]).sort_index()
 
 
@@ -440,7 +520,7 @@ def lapse_table():
 def fin_rate_table_rows():
     """*fin_rate_table_sec.csv*'s rows in the order of its lines, the file's one read.
 
-    :func:`fin_rate_first` checks them, naming the file's lines, and
+    :func:`scenario_count` checks them, naming the file's lines, and
     :func:`fin_rate_table` sorts them by their keys.
     """
     return pd.read_csv(input_dir() / fin_rate_file)                  # noqa: F821
@@ -471,19 +551,19 @@ def fin_rate_table():
     one fund earns, on one path from the valuation date.
 
     :mod:`~.Euro_FR_S`'s reader's value on this file: :func:`fin_rate_table_rows` indexed by
-    ``scenario_id`` and ``y`` and sorted, once :func:`fin_rate_first` has checked the table.
+    ``scenario_id`` and ``y`` and sorted, once :func:`scenario_count` has checked the table.
     """
-    fin_rate_first()
+    scenario_count()
     return fin_rate_table_rows().set_index(["scenario_id", "y"]).sort_index()
 
 
-def mort_age_first():
-    """The first attained age *mort_table.csv* rates, by sex, the table checked first.
+def mort_sex_count():
+    """The number of sexes *mort_table.csv* rates, 1 or 2, the table checked first.
 
-    :func:`mort_table` and :func:`mort_age_last` ask it first, and ``Projection.proj_len``
-    asks both ages before a rate is read, so a table that cannot be read is refused before
-    any value of it is.  The rules, each over the whole table, the first that fails raising
-    ``ValueError`` and naming the missing column or the lines, the header line 1:
+    Every cells made from the table asks it first, and ``Projection.proj_len`` asks a sex's
+    first and last ages before a rate is read, so a table that cannot be read is refused
+    before any value of it is.  The rules, each over the whole table, the first that fails
+    raising ``ValueError`` and naming the missing column or the lines, the header line 1:
 
     1. the three columns are present, ``sex``, ``age`` and ``mort_rate``;
     2. each ``sex`` is M or F;
@@ -507,8 +587,9 @@ def mort_age_first():
         raise ValueError(f"{name}: age must be a whole number below 2**53; it is not on "
                          f"line {bad}")
     ages = ages.astype("int64")
-    faults, first = [], {}
-    for sex in tbl["sex"].unique():
+    faults = []
+    sexes = tbl["sex"].unique()
+    for sex in sexes:
         mine = ages[tbl["sex"] == sex]
         for a in sorted(set(mine[(mine < 0) | mine.duplicated()].tolist())):
             faults.append(f"{sex}, age {a}, {'below 0, is' if a < 0 else 'repeats'} on "
@@ -519,7 +600,6 @@ def mort_age_first():
                 faults.append(f"no line holds {sex}, "
                               + (f"ages {low + 1} to {high - 1}" if high > low + 2
                                  else f"age {low + 1}"))
-        first[sex] = held[0]
     if faults:
         raise ValueError(f"{name}: the ages of each sex must run from its first to its "
                          f"last, one row an age, none below 0; " + "; ".join(faults))
@@ -528,16 +608,70 @@ def mort_age_first():
     if bad:
         raise ValueError(f"{name}: mort_rate must be a number from 0 to 1; it is not on "
                          f"line {bad}")
-    return pd.Series(first, dtype="int64")                           # noqa: F821
+    return len(sexes)
+
+
+def mort_age_first():
+    """The first attained age *mort_table.csv* rates, by sex: int64 [sex], M 0 and F 1.
+
+    18 for both as shipped.  Row ``s`` is a sex, as :func:`sex_code` numbers each point's.
+    A sex the file does not hold has 0 here and -1 in :func:`mort_age_last`, a run of no
+    age, by which ``Projection.proj_len`` refuses each point of it, naming the point.  Asks
+    :func:`mort_sex_count` first, which checks the table.
+    """
+    mort_sex_count()
+    tbl = mort_table_rows()
+    ages = pd.to_numeric(tbl["age"]).astype("int64").tolist()        # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.zeros(2, dtype="int64")                                 # noqa: F821
+    for s in range(2):
+        held = [ages[i] for i in range(len(ages)) if sexes[i] == ("M", "F")[s]]
+        out[s] = min(held) if held else 0
+    return out
 
 
 def mort_age_last():
-    """The last attained age *mort_table.csv* rates, by sex, read once
-    :func:`mort_age_first` has checked the table."""
-    first = mort_age_first()
-    tbl = mort_table().reset_index()
-    ages = pd.to_numeric(tbl["age"])                                 # noqa: F821
-    return ages.groupby(tbl["sex"]).max().reindex(first.index).astype("int64")
+    """The last attained age *mort_table.csv* rates, by sex: int64 [sex], the sexes numbered
+    and the table checked as :func:`mort_age_first` has them, and -1 for a sex the file does
+    not hold; 120 for both as shipped."""
+    mort_sex_count()
+    tbl = mort_table_rows()
+    ages = pd.to_numeric(tbl["age"]).astype("int64").tolist()        # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.zeros(2, dtype="int64")                                 # noqa: F821
+    for s in range(2):
+        held = [ages[i] for i in range(len(ages)) if sexes[i] == ("M", "F")[s]]
+        out[s] = max(held) if held else -1
+    return out
+
+
+def mort_table_array():
+    """The base annual mortality rates by sex and attained age, from *mort_table.csv*:
+    float64 [sex, age].
+
+    Row ``s`` is a sex, M 0 and F 1, and column ``a - first`` the attained age ``a``,
+    ``first`` being the sex's own, :func:`mort_age_first`: the ages the file holds alone, as
+    wide as the longer of the two runs, 103 as shipped, with NaN past the last age of a
+    shorter one and on the whole row of a sex the file does not hold.
+    ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table from age 0, so that the
+    index is the age; padded so, a table moved whole to far ages, which ``proj_len`` refuses
+    by name, would make the array as wide as its last age (JPLIB-SEC-PLAN.md §4, *Decided
+    at the review of M8*).  ``Projection.mort_rate`` alone reads it, at an age ``proj_len``
+    has held between the sex's first and last, so no formula reads the padding.  Asks
+    :func:`mort_sex_count` first, which checks the table: each sex runs over its ages
+    without a gap or a repeat, and each rate is a number from 0 to 1.
+    """
+    mort_sex_count()
+    tbl = mort_table_rows()
+    ages = pd.to_numeric(tbl["age"]).astype("int64").tolist()        # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    first = {s: min(a for a, sex in zip(ages, sexes) if sex == s) for s in set(sexes)}
+    width = max([a - first[s] + 1 for a, s in zip(ages, sexes)], default=0)
+    out = np.full((2, width), np.nan)                                # noqa: F821
+    for i in range(len(ages)):
+        out[("M", "F").index(sexes[i]), ages[i] - first[sexes[i]]] = rates[i]
+    return out
 
 
 def lapse_last_year():
@@ -586,15 +720,34 @@ def lapse_last_year():
     return held[-1]
 
 
-def fin_rate_first():
-    """The first year of each path of *fin_rate_table_sec.csv*, by ``scenario_id``.
+def lapse_table_array():
+    """The base annual surrender rates by policy year, from *lapse_table.csv*: float64
+    [policy year].
 
-    :func:`model_point_table` asks it for the scenarios the file holds, and
-    :func:`fin_rate_table` before it sorts them, so the table is checked before any point is
-    projected.  A path is read at its last row in every later year, as :mod:`~.Euro_FR_S`
-    reads it, and has no rate before its first, which each point on it must have reached.
-    The rules, each over the whole table, the first that fails raising ``ValueError`` and
-    naming the missing column or the lines, the header line 1:
+    Element ``y`` is the rate of the policy year ``y``, the file's ``policy_duration``, from
+    1 to :func:`lapse_last_year`, which checks the table first: the durations run from 1
+    without a gap.  Element 0, no policy year, holds NaN, which no formula reads:
+    ``Projection.lapse_rate_base`` reads a policy year on the books, 1 or more, and every
+    one past the last at the last, as :mod:`~.Euro_FR_S` does.
+    """
+    last = lapse_last_year()
+    tbl = lapse_table_rows()
+    years = pd.to_numeric(tbl["policy_duration"]).to_numpy(dtype="int64")  # noqa: F821
+    rates = pd.to_numeric(tbl["lapse_rate_base"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full(last + 1, np.nan)                                  # noqa: F821
+    out[years] = rates
+    return out
+
+
+def scenario_count():
+    """The number of paths *fin_rate_table_sec.csv* holds, the table checked first.
+
+    :func:`model_point_table` asks it before it holds each point's ``scenario_id`` to the
+    paths, and so does every cells made from the table, so the table is checked before any
+    point is projected.  A path is read at its last row in every later year, as
+    :mod:`~.Euro_FR_S` reads it, and has no rate before its first, which each point on it
+    must have reached.  The rules, each over the whole table, the first that fails raising
+    ``ValueError`` and naming the missing column or the lines, the header line 1:
 
     1. the four columns are present, ``scenario_id``, ``y``, ``r_fin`` and ``ref_rate``;
     2. each line names its scenario, a ``scenario_id`` in text, as the projection reads it;
@@ -621,8 +774,9 @@ def fin_rate_first():
         raise ValueError(f"{name}: y must be a whole number below 2**53; it is not on line "
                          f"{bad}")
     years = years.astype("int64")
-    faults, first = [], {}
-    for scenario in tbl["scenario_id"].unique():
+    faults = []
+    scenarios = tbl["scenario_id"].unique()
+    for scenario in scenarios:
         mine = years[tbl["scenario_id"] == scenario]
         for y in sorted(set(mine[(mine < 0) | mine.duplicated()].tolist())):
             faults.append(f"{scenario}, y {y}, {'below 0, is' if y < 0 else 'repeats'} on "
@@ -633,7 +787,6 @@ def fin_rate_first():
                 faults.append(f"no line holds {scenario}, "
                               + (f"y {low + 1} to {high - 1}" if high > low + 2
                                  else f"y {low + 1}"))
-        first[scenario] = held[0]
     if faults:
         raise ValueError(f"{name}: the years of each scenario_id must run from its first "
                          f"to its last, one row a year, none below 0; " + "; ".join(faults))
@@ -643,7 +796,274 @@ def fin_rate_first():
         if bad:
             raise ValueError(f"{name}: {column} must be a finite number, -1 or more; it is "
                              f"not on line {bad}")
-    return pd.Series(first, dtype="int64")                           # noqa: F821
+    return len(scenarios)
+
+
+def fin_rate_first():
+    """The first year of each path of *fin_rate_table_sec.csv*: int64 [scenario].
+
+    Row ``s`` is a path, numbered from 0 in the order the file first names them, as
+    :func:`scenario_code` numbers each point's.  0 but on a path that opens later, for the
+    contracts issued then: :func:`model_point_table` has refused a point on the books before
+    its path opens, naming it.  Asks :func:`scenario_count` first, which checks the table.
+    """
+    scenario_count()
+    tbl = fin_rate_table_rows()
+    years = pd.to_numeric(tbl["y"])                                  # noqa: F821
+    return years.groupby(tbl["scenario_id"], sort=False).min().to_numpy(dtype="int64")
+
+
+def fin_rate_last():
+    """The last year of each path of *fin_rate_table_sec.csv*, at which every later one is
+    read: int64 [scenario], the paths numbered and the table checked as
+    :func:`fin_rate_first` has them."""
+    scenario_count()
+    tbl = fin_rate_table_rows()
+    years = pd.to_numeric(tbl["y"])                                  # noqa: F821
+    return years.groupby(tbl["scenario_id"], sort=False).max().to_numpy(dtype="int64")
+
+
+def r_fin_array():
+    """The fund's financial return rates by path and year, *fin_rate_table_sec.csv*'s
+    ``r_fin``: float64 [scenario, year].
+
+    Row ``s`` is a path, numbered as :func:`fin_rate_first` numbers them, and column
+    ``y - first`` the projection year ``y``, ``first`` being the path's own first: the years
+    the file holds alone, as wide as the longest path, 40 as shipped, with NaN past the last
+    year of a shorter one.  ``Projection.r_fin`` alone reads it, from the first year a point
+    is on the books, which its path has opened by, and every year past the last at the last,
+    so no formula reads the padding.  Asks :func:`scenario_count` first, which checks the
+    table: each path runs over its years without a gap or a repeat, and each rate is a
+    finite number, -1 or more.
+    """
+    count = scenario_count()
+    tbl = fin_rate_table_rows()
+    path = tbl["scenario_id"].factorize()[0]
+    years = pd.to_numeric(tbl["y"]).astype("int64")                  # noqa: F821
+    col = (years - years.groupby(path).transform("min")).to_numpy()
+    out = np.full((count, max(col.tolist(), default=-1) + 1), np.nan)  # noqa: F821
+    out[path, col] = pd.to_numeric(tbl["r_fin"]).to_numpy(dtype="float64")  # noqa: F821
+    return out
+
+
+def ref_rate_array():
+    """The market reference rates by path and year, *fin_rate_table_sec.csv*'s ``ref_rate``:
+    float64 [scenario, year], laid out, padded and checked as :func:`r_fin_array` is, and
+    read by ``Projection.ref_rate`` alone."""
+    count = scenario_count()
+    tbl = fin_rate_table_rows()
+    path = tbl["scenario_id"].factorize()[0]
+    years = pd.to_numeric(tbl["y"]).astype("int64")                  # noqa: F821
+    col = (years - years.groupby(path).transform("min")).to_numpy()
+    out = np.full((count, max(col.tolist(), default=-1) + 1), np.nan)  # noqa: F821
+    out[path, col] = pd.to_numeric(tbl["ref_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    return out
+
+
+def ppb_vintages_array():
+    """The open PPB vintages by model point and age, from *ppb_vintages_sec.csv*: float64
+    [point, age].
+
+    Row ``i`` is a model point, in the table's order, and column ``a`` the vintage ``a``
+    financial years old, from 1 to 8, 0.0 where the file holds none (:func:`ppb_vintages`,
+    which checks the file).  Column 0, no vintage, and the whole row of a contract not yet
+    in force, which brings none, hold NaN, which no formula reads:
+    ``Projection.ppb_vintage_pp_init`` reads ages 1 to 8 of a contract in force, and refuses
+    any other age by name.
+    """
+    held = ppb_vintages()
+    points = model_point_table().index
+    out = np.full((len(points), 9), np.nan)                          # noqa: F821
+    out[points.get_indexer(held.index), 1:] = held.to_numpy(dtype="float64")
+    return out
+
+
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes it.
+    :func:`model_point_table` has read each label by its value, so that one written ``3.0``
+    is 3, and has refused one that is not a whole number below ``2**53``.
+    """
+    return model_point_table().index.to_numpy(dtype="int64")
+
+
+def sex_code():
+    """The row of the mortality table each model point's ``sex`` selects: int64 [point], 0
+    for M and 1 for F.
+
+    The key :mod:`~.Euro_FR_S` reads the table by, numbered as :func:`mort_age_first`,
+    :func:`mort_age_last` and :func:`mort_table_array` number the two, whatever the order of
+    the file.  :func:`model_point_table` has refused any other.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def issue_age():
+    """The age at `adhésion` of every model point: int64 [point].
+
+    :func:`model_point_table` has held it, as ``wd_start_year`` and ``ppb_vintages_init``,
+    to a whole number, 0 or more and below ``2**53``, so an age written ``60.0`` is the int
+    60.
+    """
+    ages = pd.to_numeric(model_point_table()["issue_age"])           # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, 0 or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size, so
+    a duration written ``60.0`` is the int 60.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def av_pp_init():
+    """The `épargne acquise` per policy each model point opens with: float64 [point]."""
+    return pd.to_numeric(model_point_table()["av_pp_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def ppb_pp_init():
+    """The PPB attributed to each model point, per policy: float64 [point].
+
+    On a contract in force, the total its vintages come to (:func:`ppb_vintages`); on one
+    not yet in force, the balance its equal vintages share.
+    """
+    return pd.to_numeric(model_point_table()["ppb_pp_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def ppb_vintages_init():
+    """The number of equal vintages the PPB of each contract not yet in force is split
+    across, from 1 to 8, and 0 on one in force: int64 [point]."""
+    split = pd.to_numeric(model_point_table()["ppb_vintages_init"])  # noqa: F821
+    return split.to_numpy(dtype="int64")
+
+
+def guar_floor_pp_init():
+    """The contractual capital floor per policy each model point opens with, of either sign:
+    float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["guar_floor_pp_init"]).to_numpy(dtype="float64")
+
+
+def soc_levy_cum_pp_init():
+    """The `prélèvements sociaux` withheld since issue, per policy: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["soc_levy_cum_pp_init"]).to_numpy(dtype="float64")
+
+
+def pb_cum_pp_init():
+    """The `participation aux bénéfices` credited since issue, per policy: float64
+    [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["pb_cum_pp_init"]).to_numpy(dtype="float64")
+
+
+def prem_gross_pp():
+    """The year's `versements` of every model point, before charges: float64 [point]."""
+    return pd.to_numeric(model_point_table()["prem_gross_pp"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def prem_charge_rate():
+    """The entry charge of every model point, a share of each `versement`: float64
+    [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["prem_charge_rate"]).to_numpy(dtype="float64")
+
+
+def wd_pp():
+    """The `rachat partiel` each model point elects a year: float64 [point]."""
+    return pd.to_numeric(model_point_table()["wd_pp"]).to_numpy(     # noqa: F821
+        dtype="float64")
+
+
+def wd_start_year():
+    """The first projection year of each model point's `rachats partiels`: int64 [point]."""
+    years = pd.to_numeric(model_point_table()["wd_start_year"])      # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def fee_rate():
+    """The `frais de gestion sur encours` of every model point, a year: float64 [point]."""
+    return pd.to_numeric(model_point_table()["fee_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def tmg_rate():
+    """The `taux minimum garanti` of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["tmg_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def ts_target():
+    """The target `taux servi` of every model point, net of charges: float64 [point]."""
+    return pd.to_numeric(model_point_table()["ts_target"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def soc_levy_rate():
+    """The rate of the `prélèvements sociaux` of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["soc_levy_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def is_gross():
+    """1 where a model point's ``guarantee_form`` is ``gross``, the `garantie brute`, 0
+    where ``net``: int64 [point].
+
+    :mod:`~.Euro_FR_S`'s comparison, ``guarantee_form() == "gross"``, made element by
+    element, exactly; :func:`model_point_table` has refused any other form.
+    """
+    forms = model_point_table()["guarantee_form"].tolist()
+    out = np.zeros(len(forms), dtype="int64")                        # noqa: F821
+    for i in range(len(forms)):
+        out[i] = 1 if forms[i] == "gross" else 0
+    return out
+
+
+def avance_on():
+    """The ``avance_on`` of every model point, 0 on each: int64 [point].
+
+    :func:`model_point_table` refuses a point electing an `avance`, so no other value is
+    read.
+    """
+    flags = pd.to_numeric(model_point_table()["avance_on"])          # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def scenario_code():
+    """The path each model point's ``scenario_id`` names: int64 [point].
+
+    The paths are numbered from 0 in the order *fin_rate_table_sec.csv* first names them, as
+    :func:`fin_rate_first`, :func:`fin_rate_last`, :func:`r_fin_array` and
+    :func:`ref_rate_array` number theirs.  :func:`model_point_table` has refused a scenario
+    the file does not hold, naming the point.
+    """
+    ids = model_point_table()["scenario_id"].tolist()   # first: it has the paths checked
+    scenarios = fin_rate_table_rows()["scenario_id"].unique().tolist()
+    out = np.zeros(len(ids), dtype="int64")                          # noqa: F821
+    for i in range(len(ids)):
+        out[i] = scenarios.index(ids[i])
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -662,3 +1082,5 @@ fin_rate_file = "fin_rate_table_sec.csv"
 future_horizon_mth = 120
 
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

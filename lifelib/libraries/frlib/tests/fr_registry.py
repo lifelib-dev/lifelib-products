@@ -110,12 +110,15 @@ MONTHLY = {"grid": "monthly", "age_basis": "ALB", "discounted": False}
 # call; "closing_pols_if": True on Rente_FR_SEC alone.  Each is entered directly after its
 # twin, with its INPUT_FILES set below.  TD_FR_SEC, the first, was entered exactly so at
 # its stage "E" (M1), and is the first at "EC" (M2), its nine labels each returning the
-# column of its name (FRLIB-SEC-PLAN.md §7).
+# column of its name (FRLIB-SEC-PLAN.md §7).  Euro_FR_SEC is the second (M12), its four
+# labels the same.
 MODELS = {
     # Épargne (savings)
     "Euro_FR_S": ("products/assurance_vie_euro/Euro_FR_S", MONTHLY),
     "Euro_FR_SEC": ("products/assurance_vie_euro/Euro_FR_SEC",
-                    {**MONTHLY, "twin": "Euro_FR_S", "stage": "E"}),
+                    {**MONTHLY, "twin": "Euro_FR_S", "stage": "EC", "param": "idx",
+                     "reporting": ("policy_id", "sex", "guarantee_form",
+                                   "scenario_id")}),
     "UC_FR_S": ("products/assurance_vie_uc/UC_FR_S", MONTHLY),
     "EC_FR_S": ("products/eurocroissance/EC_FR_S", MONTHLY),
     # Retraite (retirement)
