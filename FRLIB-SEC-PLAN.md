@@ -787,7 +787,7 @@ were and frlib's are added. What was more:
   changed, stays removed (`84d9f1b`, CLAUDE.md).
 - `build_sec_cy.py` is one file in six libraries, `main`'s code under a docstring that names
   the six, and `tools/check_build_sec_cy.py` holds them.
-- The workflow holds `main`'s jobs, with its 120 minutes for the `test` job (150 since,
+- The workflow holds `main`'s jobs, with its 120 minutes for the `test` job (180 since,
   below), and frlib's as M11 left them: 273 jobs. K6's 206 at this plan's close become 310,
   with krlib's 52 and delib's 52.
 - `README.md` and `MERGE.md` said that frlib has no SEC model and that nothing holds the
@@ -806,9 +806,11 @@ had replaced before the merge, and 442 more, uklib's ten and frlib's 432.
 With both libraries in, the `test` job's legs took between 73 and 109 of its 120 minutes, in
 runs 84 and 85, on one tree. Python 3.11 on Linux, the slowest, took 109 in one and 77 in
 the other; three of the 24, all on macOS, were never given a runner. frlib's SEC tests add
-two minutes to a leg on this machine, about three there, so little was left of the 35
-minutes the limit was set to leave. The owner settled it on 2026-12-29: the limit is 150
-minutes, about 40 over the slowest leg.
+two minutes to a leg on this machine, about three there, and run 88, the first with both of
+its SEC models in, took between 82 and 104 on the ten legs that had a runner. delib's ten
+models had added about 18 to a leg, so frlib's seven to come may add 12 more, which takes
+the slowest leg to about 124 before the half hour it can differ by. The owner settled it on
+2026-12-29: the limit is 180 minutes, after 150 for run 88.
 
 ---
 

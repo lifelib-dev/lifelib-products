@@ -133,11 +133,11 @@ jobs:
     # final tree (KRLIB-SEC-PLAN.md §7, *The run on the final tree*), and the limit to 120.
     # With delib's ten as well, a cell took between 73 and 109 minutes in runs 84 and 85, on
     # one tree: Ubuntu with 3.11, the slowest, took 109 in one and 77 in the other. frlib's
-    # models add about three (FRLIB-SEC-PLAN.md §3, *`main` merged, with krlib's and delib's
-    # SEC models*), so the limit is 150, about 40 minutes over the slowest: a cell that
-    # reaches it has hung, and should fail rather than hold a runner for the six-hour
-    # default.
-    timeout-minutes: 150
+    # nine, two of them in, should add about 15 (FRLIB-SEC-PLAN.md §3, *`main` merged, with
+    # krlib's and delib's SEC models*), so the limit is 180, which covers them and that half
+    # hour between runs: a cell that reaches it has hung, and should fail rather than hold a
+    # runner for the six-hour default.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
