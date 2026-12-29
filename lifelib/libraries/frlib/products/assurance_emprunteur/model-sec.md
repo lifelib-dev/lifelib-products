@@ -1,0 +1,645 @@
+# In-Force Implementation Notes
+
+**Status:** Draft, 2026-12-29. `ADE_FR_SEC` is [`ADE_FR_S`](model.md) taught to project from
+a valuation date. Besides contracts issued at that date, it takes contracts already in force
+there, in any month of their policy year, with lives in health, in ITT payment at any claim
+duration and in IPT payment, and contracts to be issued in the ten years after it, as
+lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
+[`product-spec.md`](product-spec.md) specifies and
+[`technical-notes.md`](technical-notes.md) models; this page says what running in force
+changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
+and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model's next step
+adds (FRLIB-SEC-PLAN.md V2). Until then it runs in modelx alone.
+
+> **This is a mechanics demonstration, not a pricing or reserving result.** The model is
+> `ADE_FR_S` on another time axis, and it reads `ADE_FR_S`'s assumption tables in place,
+> every assumption unchanged: the contractual mechanics are sourced, as
+> [`model.md`](model.md) sets out, and every rate is a **[std]** standardization. No French
+> decrement, incidence or termination table for this product was retrieved, the homologated
+> TH 00-02 and TF 00-02 tables are cited and not redistributed [REG-R22] [REG-R23], and the
+> tables shipped are proxies. Replace them with a licensed basis before drawing any
+> conclusion from the numbers.
+
+## Run it
+
+```bash
+python products/assurance_emprunteur/run_sec.py          # point 1: the anchor cell at issue
+python products/assurance_emprunteur/run_sec.py 13       # point 13: the same, 18 months on
+python products/assurance_emprunteur/run_sec.py --block  # every model point, summed by row
+```
+
+The first prints the first twelve of the rows `run.py` prints for `ADE_FR_S`'s point 1, with
+the policy counts behind them. Three lines to the same thing for point 13:
+
+```python
+import modelx as mx
+model = mx.read_model("products/assurance_emprunteur/ADE_FR_SEC")
+model.Projection[13].result_cf()
+```
+
+`result_cf()` and `result_states()` keep `ADE_FR_S`'s columns. `result_pols()`, a row a
+month, is this model's own: the count and the new business in it, the three states, what the
+end of the ITT/IPT cover moves back into health, every movement of the month in processing
+order, and the premium and the capital insured per policy. Row 0 of a contract in force
+shows the state it was opened with.
+
+`--block` projects every point and releases its ItemSpace once its frame is read, so the run
+holds the cells of one point at a time. Deleting it, `del model.Projection[13]`, is not
+enough: an ItemSpace sits in reference cycles, which only Python's cyclic collector frees,
+so the runner collects after each release. It freezes everything alive (`gc.freeze()`) once
+the model and its tables are read, and again once it has asked every point for its frame, so
+that each collection scans only what the block has made since. It keeps the block's sum as
+it goes, compensated as pandas sums a `groupby`, so that the block is, bit for bit, the
+frames concatenated and summed by `t`. `crd` is left out of it: it is the balance of one
+loan, which no count weights.
+
+The runner already takes `--cython`, which runs the compiled model in place of modelx,
+building it first with the library's `build_sec_cy.py`, at the library's root, and
+`--build DIR`, which runs a build made elsewhere. The model compiles from its next step on,
+which brings the build's `sample_sec.py` and `spec_sec.py`; until then a build stops, saying
+why. A product directory taken out of its library has no build tool above it, and there
+`--cython` stops before building, saying so.
+
+## Three clocks
+
+- **`t`, the valuation clock**, counts months from the valuation date. `t = 0` is the
+  valuation month for every model point, however old the contract, and the frame runs
+  `t = 0 … proj_len() − 1`, where `proj_len() = loan_term_months() − duration_mth_init()`
+  counts the months from the valuation date to the loan's last instalment.
+- **`duration_mth(t)`, the policy clock**, counts the months the contract has been in force
+  at time `t`: `duration_mth(t) = duration_mth_init() + t`, with `duration_mth_init()` read
+  from the model point. `duration(t) = duration_mth(t) // 12` is the completed policy years,
+  `policy_year(t) = duration(t) + 1` the key of the lapse table, and
+  `age(t) = age_at_entry() + duration(t)` that of the mortality and inception tables and of
+  the CRD premium's scale. `BasicTerm_SE` reaches the same numbers by adding one a month, a
+  recursion as long as the frame; the closed form needs no such chain of calls.
+- **`z`, the claim clock**, counts a claim's monthly payments. The lives in ITT payment at
+  the start of month `t` are held by claim duration: cohort `z` incepted at the end of month
+  `t − z`, and month `t` is its `z`-th payment. The three exits from ITT read `z` and
+  nothing else. It is `ADE_FR_S`'s, unchanged.
+
+Point 13 is the anchor cell in force 18 months: at `t = 0` it is in policy year 2 at
+attained age 53, 0.895122 of it in force, and its frame has 222 rows, `ADE_FR_S`'s rows 18
+to 239 of point 1. Point 22 is a contract to be issued 13 months after the valuation date:
+`duration_mth(0) = −13`, it is on the books from `t_entry() = 13`, rows 0 to 12 are zeros,
+and its frame has 253 rows.
+
+| Read on the policy clock | Read on the claim clock | Read on the valuation clock |
+|---|---|---|
+| the attained age, and with it mortality, PTIA, ITT inception, IPT mortality, the CRD premium's scale and the ends of the three covers; the policy year, and with it the *résiliation* rate; the anniversaries the CRD premium is struck on; the loan's expiry | recovery, the transition to IPT and death in ITT, by claim year; the 1 095-day cap, at `z = itt_max_months()` | expense inflation, `inflation_factor(t) = 1.018^(t // 12)`; the discount factor, `disc_factor(t) = 1.025^(−(t + 1) / 12)` |
+
+Because row `t` is the same month for every point, the frames of a block line up and sum row
+by row, which is what `run_sec.py --block` prints:
+
+```python
+import pandas as pd
+frames = [model.Projection[p].result_cf() for p in model.Data.model_point_table().index]
+block = pd.concat(frames).groupby(level="t").sum()
+```
+
+**Expense inflation runs from the valuation date** (USLIB-SEC-PLAN.md D7). `ADE_FR_S`
+inflates from adhesion, `1.018^(y − 1)` on the policy year; here the two loads, EUR 30 a
+contract and EUR 250 a claim a year, are in the euros of the valuation date for every point
+alike. Point 14's expense in its first month is EUR 3.04 a contract where `ADE_FR_S`'s point
+1 has EUR 3.32 at month 60, the same amounts five years of inflation apart. With inflation
+at 0 in both, the two agree in every number. The present values are values at the valuation
+date.
+
+On a contract issued at `t = 0` the policy clock and the valuation clock coincide, and the
+model computes what `ADE_FR_S` computes: every cell the two share agrees, but two whose
+meaning changed, `pols_if_init()`, now the count already in force at the valuation date, 0
+for new business, and `model_point()`, a row of another table.
+
+## The loan's clock beside the policy's
+
+The loan is on none of the three clocks. `crd(k)` is the balance at a **time point**, after
+the `k`-th instalment from adhesion, `crd(0)` the capital borrowed and `crd(T)` zero, so an
+index a month out is a balance wrong by a month's capital. The loan and the contract start
+together, so its `k` is counted on the policy clock:
+
+| Month `t` | Reads |
+|---|---|
+| opens on | `crd(duration_mth(t))` |
+| pays on death and PTIA, and shows in `result_cf`'s `crd` column | `crd(duration_mth(t) + 1)`, the balance it closes on |
+| takes the CRD premium struck at the start of its policy year | `crd(12 × (policy_year(t) − 1))` |
+
+No formula passes `crd` a valuation month. `crd(t + 1)`, right on a contract issued at the
+valuation date, is on point 14 the balance of 60 instalments before.
+
+**The loan needs no opening balance.** It is a closed form of the capital borrowed, the rate
+and the term, three terms fixed at adhesion, whatever the valuation date, so
+`capital_initial` and `loan_term_months` stay those of the loan as borrowed, `entry_age` and
+`premium_rate_annual` those of adhesion, and `duration_mth` alone says how far along it is.
+The CRD premium's base is one more balance of it: valued between two anniversaries, it is
+the balance at the last one, before the valuation date, `crd(24)` on point 15 at 30 months.
+Two consequences:
+
+- A contract substituted for another in the course of a loan is new business on the loan as
+  it stands at its adhesion: the balance then as `capital_initial`, the instalments left as
+  `loan_term_months`.
+- A loan modified after adhesion is outside the model. A partial prepayment would need the
+  balance, and a premium struck again on it; `ADE_FR_S` holds the schedule fixed, and so
+  does this model.
+
+**A loan at a rate near 0.** `ADE_FR_S` writes the *échéance* and the balance on
+`1 − (1 + i)^(−n)`, over the monthly rate `i`. At a rate of 0 that divides by zero, and near
+0 the difference keeps few digits or none: on the anchor cell's capital and term, at an
+annual rate of 1.4e-15, the *échéance* it gives is EUR 437.85 for EUR 833.33, and its own
+`check_crd()` fails there, at 1e-12 and at 1e-9. Taking the limit only where `1 + i` rounds
+to 1 would leave those rates in. So below a monthly rate of 0.0001, 0.12 % a year, both read
+`loan_annuity(n)`, the same quantity summed instalment by instalment, whose error stays
+below 1e-13 of it down to a rate of 0, where it is `n`. At and above it the closed form is
+kept as `ADE_FR_S` writes it, its error below 2e-12 of the instalment, so a loan at any
+shipped rate, 2.2 % the least, is `ADE_FR_S`'s bit for bit.
+
+## The in-force interface
+
+The model point table is `model_point_table_sec.csv`. It carries `ADE_FR_S`'s columns, three
+of them replaced, `duration_mth` and `policy_count` under `basiclife/BasicTerm_SE`'s names,
+and the opening state: two columns, and a companion, `inforce_cohorts_sec.csv`, for the
+claims in ITT payment. Every state is a share of the count, so that `policy_count` is the
+one weight on every flow, and each is measured at one instant (USLIB-SEC-PLAN.md D6): the
+start of month 0, before any month-0 event, the instalment and the benefits of month −1 paid
+and its recoveries back in health.
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `policy_count` | policies, not necessarily whole | the contracts in force at the valuation date, in health, in ITT and in IPT together, for a point already in force; the contracts issued, for one issued at or after it |
+| `duration_mth` | whole months | the contract's age at the valuation date: positive in force; 0 for one issued at the valuation date; `−k` for one to be issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 as shipped |
+| `pols_healthy_init` | a share of the count | the lives in health, those off work but still inside their *franchise* among them; 1 on a contract not yet in force, which is issued healthy |
+| `pols_ipt_init` | a share of the count | the lives in IPT payment; 0 on a contract not yet in force, and on the `crd` IPT basis, where IPT is a capital paid once and no state |
+
+| `inforce_cohorts_sec.csv` | | |
+|---|---|---|
+| `point_id`, `z` | whole numbers, the key | a point in force, and a claim duration at which it holds lives in ITT payment |
+| `pols_itt_dur_init` | a share of the count | the lives in ITT payment whose `z`-th payment is month 0's |
+
+The columns carried over are read as `ADE_FR_S` reads them, each measured at adhesion:
+`entry_age` is the age then, not the attained age at the valuation date, which is `age(0)`.
+
+| `ADE_FR_S` | `ADE_FR_SEC` | Why |
+|---|---|---|
+| `pols_if_init` | `policy_count` | the count, under BasicTerm_SE's name. `pols_if_init()` now means the count in force at the valuation date, 0 for a point issued at or after it |
+| `status`: a point is `healthy`, `itt` or `ipt`, all of it | `pols_healthy_init`, `pols_ipt_init` | a contract in force for a time is expected to hold a part of each |
+| `claim_duration_months`, one | `inforce_cohorts_sec.csv`, a line a claim duration | and claims of every age |
+| — | `duration_mth` | `ADE_FR_S` starts every clock at `t = 0`, on a claim in payment too |
+
+The model reads every column of `model_point_table_sec.csv` but three, `row_kind`,
+`source_policy_id` and `source_mth`, which record where the generator took each shipped row
+from (below): no cell or check reads them, and an in-force extract need not carry them.
+`run_sec.py`'s report on a point reads them where the table has `row_kind`, to name the row
+of `ADE_FR_S`'s table and the month it was taken at, and leaves that out where the table has
+none. A table with `row_kind` but without one of the other two meets `KeyError` there.
+
+One more is read by a label alone, `policy_id`: `Data` does not ask for it, as `ADE_FR_S`'s
+does not, so a table without it projects every point, and only the label of its name raises,
+`KeyError`. `run_sec.py` prints each point under its `policy_id`, as `ADE_FR_S`'s `run.py`
+does, and stops at `KeyError` on a table without it.
+
+### Why each is carried
+
+A contract in force can be put to `ADE_FR_S` in two ways, on the loan as at the valuation
+date, and neither gives its value. The present value of `net_cf` at `disc_rate`, on the
+anchor cell five years on, point 14:
+
+| | Rows | Value, EUR |
+|---|---|---|
+| `ADE_FR_SEC` | 1 | −703.22 |
+| `ADE_FR_S`, a healthy row, a row for each claim duration in ITT and one in IPT | 38 | −767.52 |
+| `ADE_FR_S`, the whole count healthy | 1 | +416.27 |
+
+The second loses the policy year: every row starts again in the first, at 4 % of
+*résiliation* where the contract is in its sixth, at 7 %. Off an anniversary the age, the
+end of the covers and the CRD premium's anniversaries fall late too. The third loses the
+claims in payment.
+
+Each share is history: what the lives have done, read from the point and never rebuilt from
+a Reference or a table, which is an assumption from the valuation date on, so that a change
+made there reaches back over no claim incepted and no recovery made (FRLIB-SEC-PLAN.md H3,
+K14):
+
+| What may have changed before the valuation date | What it moved | The anchor cell five years on, for 0.590909 in force, 0.974040 of it healthy, 0.020064 in ITT and 0.005896 in IPT |
+|---|---|---|
+| `lapse_table.csv`, `market_prem_ratio`, `lapse_beta`, `subst_acceptance`, `lapse_rate_max` | the count, and the shares through it, since a life in claim does not lapse | at a `market_prem_ratio` of 0.8 since adhesion, 0.411613 in force, 0.970412 healthy, 0.021756 in ITT and 0.007832 in IPT |
+| `itt_inception_table.csv`, `franchise_table.csv`, `selection_load` | the claims | at a `selection_load` of 0.25, 0.024971 in ITT and 0.007351 in IPT |
+| `itt_termination_table.csv`, `ipt_share_at_cap` | their ages, and how many turned to IPT | at an `ipt_share_at_cap` of 0.7, 0.008310 in IPT |
+| `mort_table.csv`, `ptia_ratio`, `ipt_mort_factor` | the count, and the shares a little | at an `ipt_mort_factor` of 6, 0.005766 in IPT |
+
+**Nothing else is carried, because nothing else is read.** `ADE_FR_S`'s path to a month
+reads its other assumptions, and leaves nothing of them in the state:
+
+- *`claim_admission`, the two expense loads, `inflation_rate` and `disc_rate`* scale the
+  flows of a month and move no life. The first scales the claims in payment at the valuation
+  date as well as later ones, so it is kept at 1.00 on an extract of admitted claims, and
+  the refusals to come are carried in the inception (below).
+- *The premium paid so far.* The level premium is a rate on the capital borrowed, both fixed
+  at adhesion. The CRD premium is read on the scale of `crd_rate_table.csv` at the attained
+  age of each anniversary: a month from the valuation date on reads the scale at today's age
+  and later ones, and never at an earlier one. The gap that drives the *résiliation* is a
+  ratio of the premium to the market's, itself a multiple of it, so the scale cancels there.
+- *The scale itself.* One contract that charges on the balance guarantees its premium, net
+  of tax, for the whole term [S2 §11.2], as two that charge a level one do [S1] [S11]. In
+  the others that charge on the balance no such guarantee was found [S5] [S7] [S8] [S10],
+  and for them it is the base model's assumption that no premium is revised **[std]**. A
+  contract in force therefore reads one scale at every anniversary, the last before the
+  valuation date among them, and `crd_rate_table.csv` must be the scale it pays on now. The
+  premium under way has no column of its own, so a scale changed at the valuation date
+  restates it too, up to the next anniversary: on one a tenth dearer, point 15's premiums
+  over its first six months come to EUR 675.16, for the EUR 613.78 its last anniversary
+  fixed. Contracts written on another scale are run in a model of their own, whose
+  `Data.crd_rate_file` names their file.
+
+### The claims in ITT payment, and what an extract writes
+
+`inforce_cohorts_sec.csv` holds a line for each claim duration at which a point has lives in
+ITT payment, its share of the point's count. It is sparse: a duration with no line holds
+nobody, a point with no claim has no line, and a file of a header alone is one of no claims.
+
+**`z` is one more than the monthly payments a claim has received.** For a claim that
+incepted, its *franchise* over, at the end of month `−z`, payments fell at the end of months
+`−z + 1` to `−1`, and month 0 makes the `z`-th:
+
+| Payments received | `z` | Month 0 |
+|---|---|---|
+| none: the *franchise* ran out at the end of the month before the valuation date | 1 | pays the first |
+| 18: `ADE_FR_S`'s point 9, `claim_duration_months` 18 | 19 | pays the nineteenth |
+| 35 | 36 | pays the thirty-sixth, the last the 1 095-day cap allows; at its end the claim is assessed, `ipt_share_at_cap` of it passing to IPT and the rest back to health |
+
+Where a line belongs:
+
+- **A life still inside its *franchise*** is in health. The inception basis is one of claims
+  that reach payment, so `ADE_FR_S` has no state for it: it pays premiums, and it may yet
+  incept. An extract counts it in `pols_healthy_init`, whatever its sick leave.
+- **A claim that has passed to IPT** is in `pols_ipt_init`, one share whatever its age: IPT
+  has no recovery, and its mortality reads the attained age. On the `crd` IPT basis it was
+  paid its capital and has left the count.
+- **A claim that has had every payment its cap allows, and awaits its assessment,** is
+  entered at the cap, `z` 36 as shipped, on both IPT bases: the model assesses a claim at
+  the end of the month its cap is reached, and refuses a `z` of 37. The run's own
+  `ipt_share_at_cap` then decides it at the end of month 0, and month 0 pays it one
+  instalment more than its cap allows and takes it through one more month of a claim, its
+  exits and its expense. Splitting it between IPT and health instead would write that ratio
+  into the opening state. Once the decision is known, the claim is entered as it was
+  decided, in health or in IPT; on the `crd` basis, where IPT is no state, it leaves the
+  count, and a capital still to be paid at the valuation date is outside the model.
+- **A claim refused** is a life in health, and pays its premium.
+- **A relapse** that starts no new *franchise*, the return to work having run under 90 days
+  [S9] [S10], is the same claim, and its `z` counts on from the payments it has had
+  **[std]**. After a longer return it is a new claim, at `z` 1 once its own *franchise* has
+  run out.
+- **Two claims at one claim duration** are one line, their shares added: a `point_id` and
+  `z` given twice are refused.
+- **A claim that came to the end of its cover** is back in health, where the contract's
+  death cover runs on. On the very anniversary the ITT/IPT cover ends, the claims are still
+  held at the valuation date, and month 0 moves them (below). An extract that has already
+  counted them in health projects the same contract.
+
+**An extract holds admitted claims, and `claim_admission` stays at 1.00 for them.**
+`ADE_FR_S` puts every claim that incepts in ITT, waives its premium, and pays it
+`claim_admission` of the benefit, so a share it reaches counts the claims refused too, and
+each month of it pays that part, on the claims a contract opens with as on those to come. An
+extract holds the claims the insurer pays, whose admission is a fact and no assumption: a
+ratio of 0.90 would take a tenth of the benefit from each of them, EUR 94.31 of present
+value on point 14. So the ratio stays at its shipped 1.00, and refusals to come are carried
+in the inception: at a ratio `a`, a `selection_load` of `a − 1`, or `a × (1 + s) − 1` where
+the load is `s`. The shares are then entered as extracted, on a contract wholly in claim
+too, and the claims in payment are paid in full.
+
+At a ratio below 1 the value is then not the one `ADE_FR_S`'s rule gives: that rule takes a
+refused claim out of health and waives its premium, where here the life stays in health and
+pays, and it cuts the claims in payment too. At 0.90 point 13 is worth EUR 627.29 this way,
+and EUR 600.19 by that rule.
+
+**The shares come to 1**, to half a millionth for each the point can hold: a healthy share,
+an IPT share and a claim duration for each month in force up to its cap, 38 of them from the
+36th month, so to 19 millionths. An extract may carry each share to six decimals, and leave
+out a claim that rounds to none. The projection opens on the shares as they stand,
+`pols_states_init()`, and `check_states()` holds the population to them, so no check sees a
+miss inside that allowance: one claim left out of a point of 52,632 contracts or more, in
+force 36 months or longer, passes. Such a point's shares are written in full, and their sum
+held to the count by the extract.
+
+### What `Data` refuses
+
+`Data` checks each table as it reads it, over all its rows at once. The first rule that
+fails raises `ValueError`, naming the missing column, or every point or every line that
+fails it.
+
+**The model point table.**
+
+- Every column a formula or a rule reads is present, the one a label alone reads apart
+  (above), `point_id` first. Each `point_id` is a whole number, and none appears twice.
+- `policy_count` is a number, 0 or more. `duration_mth` is a whole number of months, and
+  −120 or more, `Data.future_horizon_mth` as shipped, which set to 0 refuses future business
+  altogether.
+- The two shares are numbers from 0 to 1; 1 and 0 on a contract not yet in force.
+- `sex` is `M` or `F`, and one the mortality and inception tables rate; `premium_basis`,
+  `indemnity_basis` and `ipt_benefit_basis` each one of its two codes; `franchise_days` a
+  deferred period of `franchise_table.csv`.
+- The columns `ADE_FR_S` reads with `int()`, the ages, the loan's term, the *franchise* and
+  the ITT cap, are whole numbers, 0 or more. `itt_max_days` is 16 or more: fewer round to no
+  month, and `ADE_FR_S` then builds a vector of the wrong length.
+- `capital_initial` is above 0: `ADE_FR_S` projects a capital of −200,000 with every check
+  true. `loan_rate_annual` is from 0 to 1, so that 3 for 3 % is refused; `quotite` above 0
+  and at most 1. `premium_rate_annual` and `income_loss_ratio` are from 0 to 1 on the points
+  whose basis reads them, and may be blank on the others.
+- `pols_ipt_init` is 0 where nobody can be in IPT: on the `crd` basis, on which `ADE_FR_S`
+  loses such a life without an exit and two of its checks fail; on a contract fewer than two
+  months in force, since a claim incepts at the end of a month and turns to IPT at the end
+  of the next at the earliest; and past the end of the ITT/IPT cover.
+
+**The claims.** Each `point_id` is a point in force of the table; each `z` from 1 to its
+months in force and to its cap in months; no pair twice; each share a number from 0 to 1,
+and 0 past the end of the cover; and each point's three shares come to 1, as above.
+
+**The assumption tables** are checked before a value of them is read. The tables keyed by an
+age, mortality, ITT inception and the CRD scale, hold any whole ages, none of them twice, or
+twice for a sex; the two keyed by a year, the termination and the lapse tables, run from 1
+without a gap or a repeat; the *franchise* table holds one line a deferred period. A key is
+read by its value, so an age written `55.0` is 55. Each rate is a number from 0 to 1, and
+each *franchise* factor finite and 0 or more. Each refusal names the file, the column and
+its lines, whether or not a point reads them.
+
+### What `proj_len()` refuses
+
+Whether the contract admits a point, and whether its loan still runs, are rules of the
+product and not of the table, so the frame applies them, naming the point, before any
+formula reads it, and every report and every check asks for the frame first. A loop over the
+block meets a refused row only when it reaches it, and refused claims only at the first
+point in force, so `run_sec.py --block` reads the claims first, where a point is in force,
+then asks every point for its frame, and stops before it projects or prints anything.
+
+- An age at adhesion below `issue_age_min`, 18, or above `issue_age_max`, 64: the full
+  guarantee set is written from 18 to before the 65th birthday [S1] [S13] [S6].
+- A loan of fewer than `loan_term_min`, 12, or more than `loan_term_max`, 420 months, the
+  sourced band of 1 to 35 years [S1] [S9], short of the 40 years one insurer lets a loan be
+  extended to [S1]; an `itt_max_days` above `itt_max_days_max`, 1,095 [S1] [S11] [S12]. A
+  compiled model's caches will be sized from these.
+- A loan that outlives its death cover. `ADE_FR_S` projects one with no cover at all: the
+  anchor cell's terms issued at 64 over 420 months carry EUR 957.20 of expected premium over
+  the 168 months from age 85, no claim, and every check true. In some contracts the death
+  cover ends at 75 [S13] or 80 [S10], which may be before the loan does. One whose loan
+  outlasts it is outside this model, and that loan cut short at the cover's end is no
+  stand-in, since its balance falls faster.
+- A contract with no month left, `duration_mth` at or past the loan's term.
+- A Reference off its domain, NaN and both infinities outside every one, on every point,
+  naming it:
+
+| Reference | Domain | Off it |
+|---|---|---|
+| the five bounds above | a whole number, 0 or more, below `2**53` | a NaN bound refuses nothing, and an infinite one bounds nothing |
+| `ptia_ratio`, `ipt_mort_factor`, `lapse_beta`, `expense_maint`, `expense_claim` | finite, 0 or more | a negative rate or load |
+| `ipt_share_at_cap`, `claim_admission`, `subst_acceptance`, `lapse_rate_max` | from 0 to 1 | a share or a rate of more than the whole |
+| `selection_load` | finite, −1 or more | a negative inception rate |
+| `market_prem_ratio` | finite, above 0 | `ADE_FR_S` reads a market premium of 0 or less, or of NaN, as no gap |
+| `inflation_rate` | finite, −1 or more | a load that changes sign each year |
+| `disc_rate` | finite, above −1 | a division by zero |
+
+## The model points
+
+No row of the two files is typed by hand. Every one is generated from `ADE_FR_S` and its
+table by `tests/fr_sec_support.py`, from the `ADE_FR_SEC` entry in its `SEC_SPECS`, and the
+tests regenerate them and compare, so an edit to a row of `ADE_FR_S`'s reaches them or fails
+the suite. In the source repository, `python tools/gen_sec_points.py ADE_FR_SEC` writes
+them.
+
+| Point | Kind | From | At the valuation date |
+|---|---|---|---|
+| 1 to 8, 11, 12 | twin | S points 1 to 8, 11, 12 | issued at `t = 0` |
+| 9 | twin | S point 9 | a claim in ITT, eighteen payments received, on a contract given an adhesion 24 months before |
+| 10 | twin | S point 10 | a claim in IPT, on a contract given one 12 months before |
+| 13 | derived | S point 1 at S month 18 | the anchor cell mid-year, its vector of claims filling: 18 durations |
+| 14 | derived | S point 1 at S month 60 | the same on its fifth anniversary, the vector full, IPT in payment |
+| 15 | derived | S point 2 at S month 30 | the CRD premium, struck six months before |
+| 16 | derived | S point 5 at S month 42 | the `crd` IPT basis, with claims in ITT payment |
+| 17 | derived | S point 9 at S month 16 | the claim in the last month but one of its cap, 0.251820 of it back in health and some of that claiming again |
+| 18 | derived | S point 10 at S month 12 | the claim in IPT a year on |
+| 19 | derived | S point 8 at S month 84 | the older borrower on the very anniversary his PTIA and ITT/IPT covers end, his claims to be moved |
+| 20 | derived | S point 8 at S month 90 | the same six months past it: every life in health |
+| 21 | derived | S point 12 at S month 45 | the *indemnitaire* cell, *quotité* 0.75, on the CRD premium mid-year |
+| 22 | future | S point 12, 13 months on | to be issued at `t = 13` |
+
+A derived row's `policy_count` is the count `ADE_FR_S` carries into that month, its
+`pols_if(d)`, and its shares are what S carries there over it: `pols_healthy_close(d − 1)`,
+`itt_cohorts_raw(d)` and `pols_ipt_raw(d)`, before the transfer a cover's end makes in month
+`d`. So the row continues the S projection from there: point 14 opens with 0.590909
+policies, 0.974040 of them healthy, 0.020064 in ITT over 36 claim durations and 0.005896 in
+IPT. Its `policy_id` is the S row's with the month appended, `ADE-FR-0001-M60`, and a future
+row's carries the months to issue, `ADE-FR-0012-F13`. Row `t` of a generated point is month
+`t + source_mth` of its S point. Where S carries no policy into a month, the generator would
+write a point of no policies, all healthy, which projects nothing, as S does; no committed
+row is one.
+
+**The two claims in payment.** `ADE_FR_S` opens points 9 and 10 in claim at the valuation
+date and starts every clock there: the loan at the capital still owed, the age at the
+attained age, the policy year at 1. Its rows record no adhesion, so each twin is given one,
+the least whole number of years before that holds the claim (FRLIB-SEC-PLAN.md §4): two for
+a claim in its nineteenth month, one for an IPT. Its anniversaries are then S's, a year or
+two on, and what is measured at adhesion is restated:
+
+| Column | Point 9 | Point 10 | What it is |
+|---|---|---|---|
+| `duration_mth` | 24 | 12 | the adhesion given to it |
+| `entry_age` | 50 | 51 | S's 52, less those years, so that every attained age is S's |
+| `loan_term_months` | 264 | 252 | S's 240 left, and the instalments since |
+| `capital_initial` | 214,173.52 | 207,192.92 | the capital whose balance at the valuation date is S's EUR 200,000, on the same *échéance*, EUR 1,109.20 |
+| `premium_rate_annual` | 0.7844 % | 0.8108 % | the rate that makes S's premium, EUR 140.00 a month, of that capital |
+
+That adhesion is the generator's choice and not the contract's. The twins equal S in every
+cell but the ones that say when the contract began, once the lapse table is flat. On the
+shipped one, point 9's recovered lives lapse at the policy year the contract is in, 12 % in
+its third and 7 % from its sixth, where S has them start again in the first, at 4 % and then
+12 %: 0.9553 of the twin is in force after a year for S's 0.9657, and 0.7457 after five for
+0.7088. Point 10 has no life to lapse until its ITT/IPT cover ends, at month 216, when both
+are at the lapse table's last rate.
+
+## Counts and timings
+
+`pols_if_init()` is the count in force at the valuation date: `policy_count` for a point
+already in force, 0 for any other. `pols_new_biz(t)` is `policy_count` in the issue month,
+the month with `duration_mth(t) = 0`, and 0 in every other; every contract is issued
+healthy. `pols_if(t)` is the lives in health, in ITT and in IPT together, the weight of row
+`t`; premiums fall on those in health alone. `pols_if_at(t, timing)` keeps `ADE_FR_S`'s two
+timings and adds `basiclife/BasicTerm_SE`'s `"BEF_NB"`:
+
+- `"BEF_NB"`, the count carried in from month `t − 1`, before month `t`'s new business:
+  `pols_if(t)` less `pols_new_biz(t)`, exactly, since new business arrives on an empty book;
+- `"BEF_DECR"`, the count before month `t`'s transitions, `pols_if(t)`;
+- `"AFT_DECR"`, the count after them: `"BEF_NB"` at `t + 1`, which counts none of that
+  month's new business, and 0 in the loan's last month and off the books.
+
+Any other timing raises. The roll-forward closes as
+
+```
+pols_if(t) − pols_if_at(t + 1, "BEF_NB") = pols_exit(t) + pols_maturity(t)
+```
+
+at every `t` of every frame, `pols_maturity(t)` being the lives the last month closes on,
+whose cover, and any claim in payment, ends with the loan [S1] [S9]. The exits since the
+start, `pols_exit_cum(t)`, which only the population identity reads, start at `t_entry()`,
+and the identity is stated on the shares the contract opened with. The tolerances of both
+checks scale with `policy_count()`.
+
+`is_active(t)` says whether month `t` is on the books, `t_entry() ≤ t < proj_len()`. Outside
+them every rate, amount, state and flow is 0, no table is read, and no policy year or age is
+asked for that the contract does not have. Before issue `ADE_FR_S`'s formulas would answer
+without a word, a premium of EUR 140 among them, until its lapse table raised. The claims
+and the IPT population run on for one month, `t = proj_len()`: they are what the last month
+closes on.
+
+**Each population runs one cell a month.** `ADE_FR_S` reaches `pols_healthy(t)` through
+three cells of month `t − 1`, the claims through two and IPT through four. Here a month of
+`pols_healthy`, `itt_cohorts_raw` and `pols_ipt_raw` is formed from its own value the month
+before, its movements in the same order, so the numbers are `ADE_FR_S`'s, bit for bit, on
+each of its ten contracts issued at the valuation date. On a model just read, a cold
+`net_cf(239)` of point 1 runs 251 cells deep, `ADE_FR_S`'s 942; at the longest loan, 420
+months, no cell's chain is longer than 433.
+
+## The end of the covers
+
+At the first month whose attained age reaches `itt_ipt_end_age`, any claim in payment moves
+into health before the month's other events: `pols_itt_transfer(t)` and
+`pols_ipt_transfer(t)`. Those lives are alive, still covered for death, and pay premiums
+again. The month is found on the policy clock,
+`duration_mth(t) = 12 × (itt_ipt_end_age − entry_age)`, at any `t`.
+
+A contract valued on that very anniversary, point 19, still holds its claims at the
+valuation instant, 0.034567 of the count in ITT and 0.017923 in IPT, and their move is month
+0's first event (FRLIB-SEC-PLAN.md H10): `pols_healthy(0)` is the opening healthy share and
+what moves, the whole count. A month later, point 20's state six months on, the shares are
+1, 0 and nothing, and `Data` refuses any other.
+
+## Departures from ADE_FR_S
+
+Of `ADE_FR_S`'s 121 cells 38 have a formula of their own here, and 81 are its text. Two are
+gone, `status()` and `claim_duration_months()`, which the shares replace, and eleven are
+new.
+
+| Cells | `ADE_FR_S` | `ADE_FR_SEC` | Why |
+|---|---|---|---|
+| `duration_mth`, `duration`; `duration_mth_init`, new | `t`, `t // 12` | `duration_mth_init() + t`, `duration_mth(t) // 12` | The policy clock; `policy_year` and `age` follow it |
+| `proj_len` | `loan_term_months()` | that less `duration_mth_init()`, once the point and every Reference are in their domains | The frame starts at the valuation date |
+| `t_entry`, `is_active`, new | — | the first month on the books, and whether one is | A contract may be issued after the valuation date |
+| `pols_if_init`; `policy_count`, `pols_new_biz`, new | the column | `policy_count()` in force, 0 for any other | New business joins the count in its issue month |
+| `pols_healthy`; `pols_healthy_init`, new | the whole count at `t == 0` on a `healthy` point; then `pols_healthy_close(t − 1)` and the transfer | at `t_entry()` the healthy share and the new business; then the month formed from `pols_healthy(t − 1)`; the transfer in the first month too | The opening state, one cell a month, and an anniversary at the valuation date |
+| `itt_cohorts_raw`, `itt_cohorts`; `pols_itt_dur_init`, new | the whole count in cohort `claim_duration_months() + 1` at `t == 0`; then from `itt_cohorts(t − 1)` | at `t_entry()` the shares of the companion; then from `itt_cohorts_raw(t − 1)`, or from nobody past the cover's end | The same |
+| `pols_ipt_raw`; `pols_ipt_init`, new | the whole count at `t == 0` on an `ipt` point; then `pols_ipt_close(t − 1)` | at `t_entry()` the IPT share; then the month formed from `pols_ipt_raw(t − 1)`; 0 on the `crd` IPT basis | The same |
+| `pols_ipt`, `pols_itt_transfer`, `pols_ipt_transfer`, `pols_itt_close`, `pols_ipt_close` | the frame tested on `t` | on `is_active(t)`, or on the cover, which is 0 off the books | The books start at `t_entry()` |
+| `pols_maturity` | in the month `proj_len() − 1` | in the month `duration_mth(t) = loan_term_months() − 1` | The loan's last month is one of the policy clock |
+| `pols_if_at` | `"AFT_DECR"` is `pols_if(t + 1)` | `"BEF_NB"` added, and `"AFT_DECR"` is that at `t + 1` | Next month's new business is not this month's survivors |
+| `pols_exit_cum` | from `t = 0` | from `t_entry()` | The identity is stated on the books |
+| `cover_deces`, `cover_ptia`, `cover_itt` | on the age, at every `t` | the same, and 0 off the books | No age before issue |
+| `mort_rate`, `itt_inception_rate`, `lapse_rate_base`, `crd_rate`, `prem_pp` | at every `t` | the same, and 0 off the books, before a table is read | The same |
+| `benefit_deces_pp`, `result_cf` | `crd(t + 1)` | `crd(duration_mth(t) + 1)`, and 0 off the books | The loan's own time point |
+| `prem_gap` | `max(0.0, …)` | `max(…, 0.0)` | `max` keeps its first argument against a NaN, which `ADE_FR_S` reads as no gap |
+| `lapse_rate` | `min(lapse_rate_max, …)` | `min(…, lapse_rate_max)` | The same, as the bound; and 0 times an uplift past the largest float is one |
+| `echeance`, `crd`; `loan_annuity`, new | a closed form at every rate | the same, and summed below a monthly rate of 0.0001 | A rate near 0 (above) |
+| `inflation_factor` | `(1 + π)^(y − 1)`, on the policy year | `(1 + π)^(t // 12)` | Loads in the euros of the valuation date |
+| `check_crd_resid` | at `t` and `t + 1` | at `duration_mth(t)` and one more, and 0 off the books | The loan's own time point |
+| `check_crd` | the instalments of the frame | those before the valuation date too, the frame asked for first, and no comparison a NaN passes | The balances of a point in force would otherwise be held to one another, and not to the capital |
+| `check_states_resid`; `pols_states_init`, new | on `pols_if_init()` | on the shares the point opened with and its new business, and 0 off the books | The shares come to 1 but for their rounding |
+| `check_states`, `check_pols_roll_fwd` | tolerance on `pols_if_init()` | on `policy_count()` | `pols_if_init()` is 0 on new business here |
+| `check_pols_roll_fwd_resid` | on `pols_if(t + 1)` | on `pols_if_at(t + 1, "BEF_NB")` | The next month's new business is no part of month `t`'s movement |
+| `check_benefit_split` | tolerance on `pols_if_init()` | on `policy_count()`, the frame asked for first, and none where that tolerance is infinite | The same; and an infinite tolerance passes anything |
+| `result_pols`, new | — | the counts, the states and the movements by month | After `basiclife/BasicTerm_SE`'s `result_pols()` |
+
+**The caps are `ADE_FR_S`'s, value first**, `min(q, 1.0)`, on the three rates a factor
+scales: PTIA, ITT inception and IPT mortality. None binds as shipped, and a NaN stays one
+through each. The gap's floor and the *résiliation* bound are turned to the same order
+(above): what they keep is now refused as an input, and shows if a formula ever makes it.
+
+**What this model refuses, and `ADE_FR_S` projects.** Beside the loan that outlives its
+cover, the capital below 0, the IPT on the `crd` basis and the ITT cap of no month, all
+above:
+
+- an `itt` point at 36 payments or more opens in the last cohort, whatever its duration;
+- a blank rate in a table is NaN in every flow it reaches, and one written as text or
+  missing raises pandas' error only where a projection reaches it;
+- a market premium that is not a number, or a rate above 1, 2.2 for 2.2 %, is read as it
+  stands.
+
+A rate of 1 % or less written in per cent is refused by neither model: a
+`premium_rate_annual` of 0.84 for 0.84 % is a premium of EUR 14,000 a month on the anchor
+cell, and no check sees it.
+
+**What is left to the compiled step.** An amount past the largest float is an infinity here,
+or Python's `OverflowError` where a power makes it: `inflation_factor` and `disc_factor` at
+rates near the edge of their domains, over the longest frames, as in `ADE_FR_S`. The next
+step, whose engine would carry the infinity in silence, decides what to refuse. The vector
+of claims is still a list a month, and the sums over it Python's `sum`.
+
+## Tests
+
+- **The twin identity.** `tests/test_model_conventions_fr.py` holds the ten twins issued at
+  the valuation date to `ADE_FR_S` in every cell at every argument its own sweep evaluates,
+  to 1e-9 relative with no absolute floor. `tests/test_assurance_emprunteur_fr_sec.py` holds
+  them bit for bit, and holds points 9 and 10, S's two claims, to S under a flat lapse
+  table, the cells that say when the contract began aside. So `ADE_FR_S`'s worked example,
+  which `tests/test_assurance_emprunteur_fr.py` asserts, holds here with no number restated.
+- **The splice**, in the same module, as are the rest: each point of `ADE_FR_S` restated in
+  force at the months where a cohort first incepts, an IPT is first reached, a policy year
+  turns, the vector fills and the covers end, and at the loan's last two, continues the S
+  projection in every cell and in S's two reports. A core of the cases runs by default,
+  and the full grid with `FRLIB_SEC_FULL=1`; a test asserts that the core reaches every
+  branch, opening share and side of every `min` and `max` the full grid does. Inflation is 0
+  in both models, and what ships neutral is on: a market premium of half, on which the
+  *résiliation* bound binds in some years and not in others, a selection load and an
+  admission below 1. Five variants of S's points, in a copy of S's table that is never
+  committed, reach what S's own cannot: two and a half policies; covers that end a year
+  apart, past the last age a table rates; claims paid for a year at most; an age below the
+  first rated; and an IPT paid as a capital beside a *quotité* and an indemnity, on a loan
+  and a cap that end inside a year.
+- **The comparison itself.** Every cell is compared to 1e-9 relative with no absolute floor,
+  but four of the checks' residuals, whose value is 0, each held to a tenth of what its
+  check tolerates, which no parting comes within a tenth of.
+- **Future new business**: issued one month to ten years after the valuation date, a point
+  is the S projection moved on, with zeros before issue and no table read there.
+- **History**: each opening share is read on a state S reached under other References than
+  today's, and the cell it opens holds it; and the product, written out month by month in
+  the test alone, with the months before the valuation date at the assumptions of then and
+  those from it on at today's, agrees with the model on points in force when each Reference
+  and each table is changed in turn, and when all are.
+- **How it computes**: on every row of the splice's grid no count is negative, no cell on
+  the books reads a month before issue, none reads beyond `t + 1`, and none raises. Every
+  point's reports run under a recursion limit of 40, which a recursion backward over the
+  frame would exceed; and each chain, called cold on the longest loan, runs one cell a month
+  and a few more.
+- **Counts**: the roll-forwards close; multiplying `policy_count` by 2.5 multiplies every
+  flow and moves no per-policy value; a point restated a month on from what this model
+  carries continues its own flows; and the checks close on ten million policies.
+- **Validation and regeneration**: each malformed row of the model point table and of the
+  claims, and each assumption table a reader cannot read, is refused with its whole message,
+  on an extract's labels too, each rule just past what it accepts; each Reference at the
+  nearest value outside its domain, at NaN and at the infinities, in double and in single
+  precision; every state `ADE_FR_S` reaches is accepted, to the last digit and as an
+  extract carries it, each share to six decimals and the claims that round to none left
+  out; and the two committed files are what `ADE_FR_S` generates.
+- **The checks themselves**: each holds its residual to the tolerance it states, a
+  thousandth inside and a thousandth past it; fails where any number it reads is NaN, or
+  where its tolerance is infinite; and fails where what it guards is broken, with the checks
+  that read the same number and no other.
+- **The product's own facts**: the three caps, the gap's floor and the *résiliation* bound;
+  a loan at a rate of 0, near it and on both sides of the threshold, against exact
+  arithmetic; the CRD premium struck on the policy's anniversaries and on another scale; a
+  claim's stay to its cap; the transfer at the covers' end, by an extract of either side of
+  it; an extract of admitted claims, the refusals to come a load on the inception; expense
+  inflation from the valuation date; every cell's value off the books; the block; an extract
+  without the generator's columns, labelled otherwise, and a table without `policy_id`;
+  `run_sec.py`'s numbers, what stops it before it prints, and a block of new business, which
+  needs no claims; what the source's computed cells may hold; the docstrings, read through
+  docutils as the docs build reads them; the columns and the rewritten cells this page
+  names, and, in the full grid, the values and the shares of its two tables under *Why each
+  is carried*, and the five amounts in euros that follow them; and the shared input tables.
+
+```bash
+python -m pytest tests/test_assurance_emprunteur_fr_sec.py -q
+# the full grid
+FRLIB_SEC_FULL=1 python -m pytest tests/test_assurance_emprunteur_fr_sec.py -q
+python -m pytest tests/test_model_conventions_fr.py -q -k ADE_FR_SEC
+```
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[REG-R22]: #frlib-reg-r22
+[REG-R23]: #frlib-reg-r23
+[std]: #frlib-std
+<!-- END generated citation links -->

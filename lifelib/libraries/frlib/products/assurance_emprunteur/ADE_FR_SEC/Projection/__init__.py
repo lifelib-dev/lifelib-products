@@ -3,28 +3,24 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""The by-policy projection of the :mod:`~.ADE_FR_S` model.
+"""The by-policy projection of the :mod:`~.ADE_FR_SEC` model; holds all formulas.
 
 The Space is parameterized by ``point_id``, so ``Projection[1]`` is an ItemSpace
-projecting model point 1::
+projecting model point 1, the twin of :mod:`~.ADE_FR_S`'s anchor cell, issued at the
+valuation date::
 
-    >>> Projection[1].result_cf()          # the worked-example anchor cell
-    >>> Projection.point_id = 9            # a claim in payment at duration 18 months
+    >>> Projection[1].result_cf()          # one row per month from the valuation date
+    >>> Projection[1].result_pols()        # the counts behind it, state by state
+    >>> Projection.point_id = 9            # claims in payment, duration 19 months
 
-``t`` counts **policy months**, 0-based: ``t = 0`` is the first projected month and
-``t = proj_len() - 1 = loan_term_months() - 1`` the last, so the frame is
-``range(proj_len())``. Month ``t`` runs from time ``t`` to time ``t + 1``: the premium
-falls at its beginning, and the instalment, the transitions and all benefit at its end.
-The technical notes carry the loan balance and the state probabilities at a **time
-point**, on their own 0-based index ``k`` with ``k = 0`` at adhesion — ``crd(k)``,
-``l_h(k)``, ``l_itt(k, z)`` and ``l_ipt(k)``, with ``crd(0) = capital_initial`` and
-``l_h(0) = 1``. Month ``t`` therefore **opens** on ``crd(t)`` and ``l_h(t)`` and
-**closes** on ``crd(t + 1)`` and ``l_h(t + 1)``, so :func:`pols_healthy` ``(t)`` is the
-notes' ``l_h(t)`` and :func:`pols_itt_dur` ``(t, z)`` its ``l_itt(t, z)``. That is
-deliberate: every cash flow on a :func:`result_cf` row is then weighted by a state count
-on the same row. The notes' end-of-month quantities are published too — the ``l(t + 1)``
-values — as :func:`pols_healthy_close`, :func:`pols_itt_close` and
-:func:`pols_ipt_close`, so the worked-example table can be read off directly.
+This is :mod:`~.ADE_FR_S` taught to run in force at a valuation date, as lifelib's
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S``. A formula of
+:mod:`~.ADE_FR_S` is rewritten where it depends on where the projection starts, where it
+must answer for a month outside cover, where it read a policy month or the loan's time
+point as ``t``, where a month of a population ran through more than one cells, and where a
+loan at a rate near 0 lost its digits; every other formula is :mod:`~.ADE_FR_S`'s own.
+``products/assurance_emprunteur/model-sec.md`` lists the rewritten cells with the reason for
+each.
 
 .. rubric:: Input data
 
@@ -37,16 +33,19 @@ contrast ``basiclife.BasicTerm_S``, which keeps its inputs *inside* the model th
 modelx's IOSpec machinery.
 
 The consequence worth knowing: **the model is not portable on its own.** Copying the
-``ADE_FR_S`` folder without its parent's CSVs produces a model that reads and then fails
+``ADE_FR_SEC`` folder without its parent's CSVs produces a model that reads and then fails
 on first evaluation.
 
-Each table has a filename Reference and a reader Cells, both on :mod:`~.ADE_FR_S.Data`,
-reached here through the ``data`` Reference:
+The six assumption tables are the files :mod:`~.ADE_FR_S` reads, read in place; the model
+point table and the claim cohorts are this model's own. Each table has a filename Reference
+and a reader Cells, both on :mod:`~.ADE_FR_SEC.Data`, reached here through the ``data``
+Reference:
 
 ========================  ==================================  ==========================
 Reference                 Cells                               File
 ========================  ==================================  ==========================
-model_point_file          data.model_point_table()            model_point_table.csv
+model_point_file          data.model_point_table()            model_point_table_sec.csv
+inforce_cohorts_file      data.inforce_cohorts()              inforce_cohorts_sec.csv
 mort_table_file           data.mort_table()                   mort_table.csv
 itt_inception_file        data.itt_inception_table()          itt_inception_table.csv
 itt_termination_file      data.itt_termination_table()        itt_termination_table.csv
@@ -57,27 +56,138 @@ crd_rate_file             data.crd_rate_table()               crd_rate_table.csv
 
 There is no loan schedule file: the *échéancier* is computed here and checked.
 
+.. rubric:: Three clocks, and the loan's time points
+
+``t`` counts months from the **valuation date**, 0-based, the clock
+``basiclife.BasicTerm_SE`` runs on: ``t = 0`` is the valuation month for every model
+point, however old the contract, month ``t`` runs from time ``t`` to time ``t + 1``, and the
+frame is ``t = 0, 1, ..., proj_len() - 1``, where :func:`proj_len` counts the months from
+the valuation date to the loan's last instalment. Row ``t`` is the same month for every
+point, so the frames of a block line up and sum row by row. The premium falls at the
+beginning of the month, and the instalment, the transitions and all benefit at its end.
+
+``duration_mth(t)`` counts **policy months**, the months the contract has been in force at
+time ``t``: ``duration_mth(t) = duration_mth_init() + t``, where :func:`duration_mth_init`
+is read from the model point — positive for a contract in force at the valuation date, 0
+for one issued at it, ``-k`` for one issued ``k`` months later, at most ten years later. It
+is the technical notes' ``t``. Everything contractual reads it: the completed policy years
+``duration(t) = duration_mth(t) // 12``, the 1-based ``policy_year(t)`` that keys the lapse
+table, the attained age ``age(t) = age_at_entry() + duration(t)`` that mortality, ITT
+inception, the CRD tariff and the three cover ends are read at, and the anniversaries the
+CRD premium is struck on.
+
+``z``, the **claim duration**, is a third clock, 1-based, and the ITT exits read it and
+nothing else. Cohort ``z`` at the start of month ``t`` holds the claims that incepted at the
+end of month ``t - z``, and month ``t`` is their ``z``-th payment.
+
+The loan is on none of the three. :func:`crd` takes a **time point**, ``k`` instalments
+after adhesion, the technical notes' own index, with ``crd(0) = capital_initial`` and
+``crd(T) = 0``. The loan and the contract start together, so month ``t`` opens on
+``crd(duration_mth(t))`` and closes on ``crd(duration_mth(t) + 1)``, and no formula passes
+it ``t``. The notes carry the state probabilities at the same time points, ``l_h(k)``,
+``l_itt(k, z)`` and ``l_ipt(k)`` with ``l_h(0) = 1``, so :func:`pols_healthy` ``(t)`` is
+their ``l_h`` at ``k = duration_mth(t)`` and :func:`pols_itt_dur` ``(t, z)`` their
+``l_itt``. That is deliberate: every cash flow on a :func:`result_cf` row is then weighted
+by a state count on the same row. The notes' end-of-month quantities are published too, the
+values at ``k + 1``, as :func:`pols_healthy_close`, :func:`pols_itt_close` and
+:func:`pols_ipt_close`, so the worked-example table can be read off directly.
+
+Two inputs read the valuation clock instead, for every point alike: expense inflation,
+``inflation_factor(t) = (1 + inflation_rate) ** (t // 12)``, stepping on each anniversary of
+the valuation date, so that the expense loads are in the euros of that date; and the
+discount factor, :func:`disc_factor`, to the end of month ``t`` from the valuation date.
+
+On a point issued at ``t = 0`` the clocks coincide and this model computes what
+:mod:`~.ADE_FR_S` computes: every cells the two share agrees at every argument
+:mod:`~.ADE_FR_S` evaluates in its sweep, but for the two whose meaning changed —
+``pols_if_init``, now the count already in force at the valuation date, and
+``model_point``, a row of another table. ``tests/test_model_conventions_fr.py`` asserts it
+cells by cells.
+
+.. rubric:: Counts
+
+``pols_if(t)`` is the count that weights row ``t``, the lives in health, in ITT and in IPT
+payment together: ``pols_if_at(t, "BEF_DECR")``, the count carried in from ``t - 1``
+(``"BEF_NB"``) plus the month's new business, :func:`pols_new_biz`, before the month's
+transitions. New business enters healthy, in its issue month, and only on an empty book, so
+``"BEF_NB"`` is ``pols_if(t)`` less :func:`pols_new_biz` exactly. A point in force at the
+valuation date opens with :func:`pols_if_init`, its ``policy_count``, shared between the
+three states by its opening state; one issued at or after the valuation date opens with
+none, and takes its ``policy_count`` as new business in its issue month.
+:mod:`~.ADE_FR_S`'s two timings are kept, ``"BEF_DECR"`` and ``"AFT_DECR"``, and
+``"BEF_NB"`` is the one running in force adds.
+
+Each recursion opens at :func:`t_entry`, the first month on the books. Cover is
+:func:`is_active`: outside it, before issue and from ``t = proj_len()`` on, every rate,
+amount, count and flow is 0, and no table is read at a policy year or an age the contract
+does not have. The claim cohorts and the IPT population alone run on, one month: before any
+transfer, at ``t = proj_len()``, they are what the loan's last month closes on.
+
+The three populations are three chains, :func:`pols_healthy`, :func:`itt_cohorts_raw` and
+:func:`pols_ipt_raw`, and each is one cells a month: a month is formed in the cells itself,
+from its own value the month before, asked for first, where :mod:`~.ADE_FR_S` passes through
+as many as four. The chain of calls a cold cells sets off is therefore no longer than the
+loan, 420 months at most, and a few cells more; a compiled model runs it on the C stack.
+
+.. rubric:: The opening state
+
+A point in force carries, beside its count, the state :mod:`~.ADE_FR_S` carries into the
+month it is valued at, measured at the valuation instant, the start of month 0, before any
+month-0 event, the recoveries of month -1 already returned to health:
+
+* :func:`pols_healthy_init`, the healthy share of the count, a life sick but still inside
+  its *franchise* among them, as the inception basis counts it;
+* the claim cohorts, :func:`pols_itt_dur_init`, the share in ITT payment at each claim
+  duration ``z``, read from a sparse companion, ``inforce_cohorts_sec.csv``, keyed
+  ``(point_id, z)``. A point's vector is as long as its months in force, up to the 1 095-day
+  cap;
+* :func:`pols_ipt_init`, the share in IPT payment, one number: IPT has no recovery and its
+  mortality reads the attained age, so nothing asks how long it has run.
+
+Each is history, read from the inputs, never recomputed from a Reference or a table, which
+is an assumption from the valuation date on: a termination basis changed at the valuation
+date reaches back over no recovery already made. The shares are count-free, so
+``policy_count`` is the one weight on every flow; they are of one count, so they come to 1,
+which ``Data`` checks.
+
+Nothing else is history. The level premium is a rate on the capital borrowed, both fixed at
+adhesion; the CRD premium is a scale on the loan's balance, which the model never revises
+**[std]** and reads at today's attained age, never at an earlier one; and the loan is a
+closed form of its capital, rate and term.
+
+On a point valued on the very anniversary its ITT/IPT cover ends, the claims are still in
+payment at the valuation instant, and their move into health is month 0's first event.
+
 .. rubric:: Naming
 
 Cells names follow lifelib's ``basiclife.BasicTerm_S`` and ``savings.CashValue_SE``
 wherever those models have an analogue — ``pols_*`` for population counts, plural nouns
 for cash flows, ``*_rate`` for annual rates and ``*_rate_mth`` for monthly ones,
 ``*_pp`` for per-policy amounts, ``claims(t, kind)`` with an uppercase ``kind`` string.
-The technical notes use compact actuarial symbols and French terms of art instead. The
-mapping is:
+What running in force adds is named as ``basiclife.BasicTerm_SE`` names it: ``duration_mth``
+read from the model point, ``policy_count``, ``pols_new_biz``, ``pols_if_at``'s ``"BEF_NB"``
+timing and ``is_active``. Each opening-state cells is the cells it opens with ``_init``
+added. The technical notes use compact actuarial symbols and French terms of art instead,
+on the policy month, their ``t``, which is ``duration_mth(t)`` here. The mapping is:
 
 =========================  ==================================  ==========================
 Notes symbol               Cells                               Meaning
 =========================  ==================================  ==========================
 (the model point row)      model_point()                       The selected model point
+(none)                     policy_count()                      Policies the point stands for
+(none)                     duration_mth_init()                 Policy months at t = 0
 entry_age                  age_at_entry()                      Age at adhesion
+t                          duration_mth(t)                     Policy months at start of t
 a                          age(t)                              Attained age in month t
 y                          policy_year(t)                      Policy year containing t
-(none)                     duration(t)                         Completed policy years, t // 12
-(none)                     duration_mth(t)                     Months elapsed at the start of t
-T = loan_term_months       proj_len()                          Months projected; last t is T - 1
+(none)                     duration(t)                         Completed policy years
+T = loan_term_months       loan_term_months()                  The loan's term from adhesion
+(none)                     proj_len()                          Months from t = 0 to the term
+(none)                     t_entry()                           The first month on the books
+(none)                     is_active(t)                        Month t inside cover
 i                          loan_rate_mth()                     Monthly loan rate, nominal/12
 ech                        echeance()                          Level monthly instalment
+(1 - (1+i)^(-n)) / i       loan_annuity(n)                     The same, for a rate near 0
 crd(k)                     crd(k)                              Capital restant du at time k
 (none)                     loan_interest_total()               T x ech - capital initial
 Q                          quotite()                           Insured share of the loan
@@ -95,7 +205,7 @@ q_ptia                     ptia_rate_mth(t)                    The same, monthly
 itt_inception_rate(a)      itt_inception_rate(t)               Annual ITT payment inception
 iota                       itt_inception_rate_mth(t)           The same, monthly
 lapse_rate(y)              lapse_rate(t)                       Annual resiliation rate
-(the table)                lapse_rate_base(t)                  Before the substitution uplift
+(the table)                lapse_rate_base(t)                  Before the uplift
 w                          lapse_rate_mth(t)                   The same, monthly
 gap(y)                     prem_gap(t)                         Premium gap to the market
 market_prem_pp(y)          market_prem_pp(t)                   The substitute's price
@@ -111,6 +221,10 @@ q_ipt                      mort_rate_ipt_mth(t)                The same, monthly
 crd_rate(a)                crd_rate(t)                         CRD-basis annual premium rate
 prem_pp(y)                 prem_pp(t)                          Monthly premium per policy
 prem(t)                    premiums(t)                         Premium income
+l_h at t = 0               pols_healthy_init()                 Healthy share of the count
+l_itt(., z) at t = 0       pols_itt_dur_init(z)                Share in ITT at duration z
+l_ipt at t = 0             pols_ipt_init()                     Share in IPT
+(none)                     pols_states_init()                  The count the shares come to
 l_h(t)                     pols_healthy(t)                     In healthy at start of t
 l_h(t+1)                   pols_healthy_close(t)               In healthy at end of t
 l_itt(t, z)                pols_itt_dur(t, z)                  In ITT at duration z
@@ -122,8 +236,9 @@ l_ipt(t)                   pols_ipt(t)                         In IPT at start o
 l_ipt(t+1)                 pols_ipt_close(t)                   In IPT at end of t
 (before the transfer)      pols_ipt_raw(t)                     The same, un-transferred
 (none)                     pols_if(t)                          healthy + ITT + IPT
-(none)                     pols_if_at(t, timing)               BEF_DECR / AFT_DECR
-(none)                     pols_if_init()                      Policies at issue, 1.0
+(none)                     pols_if_at(t, timing)               BEF_NB / BEF_DECR / AFT_DECR
+(none)                     pols_new_biz(t)                     Policies issued in month t
+(none)                     pols_if_init()                      Policies in force at t = 0
 dth_h(t)                   pols_death_healthy(t)               Deaths out of healthy
 ptia_h(t)                  pols_ptia(t)                        PTIA claims out of healthy
 lapses(t)                  pols_lapse(t)                       Resiliations out of healthy
@@ -135,7 +250,7 @@ dth_itt(t)                 pols_itt_death(t)                   Deaths in ITT
 stay(t, .) summed          pols_itt_stay(t)                    ITT mass paid for month t
 cap_itt(t)                 pols_itt_cap(t)                     Reaching the 1 095-day cap
 ipt_share x cap_itt        pols_cap_to_ipt(t)                  Assessed into IPT at the cap
-(1 - share) x cap_itt      pols_cap_return(t)                  Returned to healthy at the cap
+(1 - share) x cap_itt      pols_cap_return(t)                  Back to healthy at the cap
 (none)                     pols_ipt_entry(t)                   All entrants to IPT
 dth_ipt(t)                 pols_ipt_death(t)                   Deaths in IPT
 ipt_stay(t)                pols_ipt_stay(t)                    Surviving in IPT
@@ -158,8 +273,9 @@ e_m(y), ec_m(y)            expense_maint, expense_claim        Expense levels p.
 expenses(t)                expenses(t)                         Maintenance + claim expense
 liability_cf(t)            liability_cf(t)                     The notes' outgo-positive CF
 net_cf(t)                  net_cf(t)                           The same, income positive
-v(t)                       disc_factor(t)                      Worked-example discount factor
+v(t)                       disc_factor(t)                      The notes' discount factor
 (none)                     pv_premiums(), pv_claims()          Present values in Checks
+(none)                     result_pols()                       Counts by state and movement
 =========================  ==================================  ==========================
 
 Four names needed care.
@@ -174,18 +290,17 @@ every other model in this library. Mortality in claim is :func:`itt_mort_rate`, 
 claim duration, and mortality in IPT is :func:`mort_rate_ipt`, keyed by month. Three
 mortality rates on two clocks, and the model never mixes them.
 
-``t`` is the policy month, 0-based, and ``z`` the claim duration, running
-``1 ... itt_max_months()``. Rates out of ``healthy`` take ``t``; rates out of ITT take
-``z``. They are different clocks and the model never mixes them.
+``t`` is the month from the valuation date, 0-based, and ``z`` the claim duration, running
+``1 ... itt_max_months()``. Rates out of ``healthy`` take ``t`` and read the attained age or
+the policy year of that month; rates out of ITT take ``z``. They are different clocks and
+the model never mixes them.
 
-:func:`crd` is **not** on the month index. It is a time-point cells: ``crd(k)`` is the
-balance at time ``k``, the *capital restant dû* after the ``k``-th instalment, with
-``crd(0) = capital_initial`` at adhesion and ``crd(T) = 0``. Month ``t`` therefore opens
-on ``crd(t)`` and closes on ``crd(t + 1)``, and the two differ by that month's capital
-repayment — EUR 609.20 over the first month on the anchor cell. The Décès and PTIA
-capital of month ``t`` is the **closing** balance ``crd(t + 1)``, the instalment falling
-on the day of death being deemed due, and whichever convention is chosen must be used
-everywhere.
+:func:`crd` is on neither. It is a time-point cells: ``crd(k)`` is the balance at time
+``k``, the *capital restant dû* after the ``k``-th instalment from adhesion. The balances a
+month opens and closes on differ by that month's capital repayment — EUR 609.20 over the
+first month on the anchor cell. The Décès and PTIA capital of month ``t`` is the **closing**
+balance, ``crd(duration_mth(t) + 1)``, the instalment falling on the day of death being
+deemed due, and whichever convention is chosen must be used everywhere.
 
 .. rubric:: Four states, and why the model needs all of them
 
@@ -202,7 +317,7 @@ flowing back from ITT to healthy**::
       ▼                      │            (no recovery)
    dead / claimed / lapsed   └──── q_s ───▶ dead
 
-This is the ``income_protection`` / ``IP_UK_S`` three-state chassis with a fourth state
+This is the ``income_protection`` / ``IP_UK_SEC`` three-state chassis with a fourth state
 and one extra mechanism: **IPT has no recovery**. Once a life is assessed above the 66 %
 *barème croisé* threshold the only exits are death and the guarantee's age limit, so the
 IPT annuity can run to the end of the loan while the ITT one is capped at three years.
@@ -229,8 +344,8 @@ inception still in ITT at three years, of which 0.069327 consolidates.
 :func:`cover_deces`, :func:`cover_ptia` and :func:`cover_itt` are three separate
 indicators because the three cover-end ages differ — 85, 70 and 70 on the anchor cell,
 against a loan of 240 months. Collapsing Décès and PTIA into one decrement is
-tempting, since they pay the identical ``crd(t + 1) x quotite``, and it is wrong: a collapsed
-decrement either pays PTIA after 70 or stops paying death before 85.
+tempting, since they pay the identical capital, :func:`benefit_deces_pp`, and it is wrong: a
+collapsed decrement either pays PTIA after 70 or stops paying death before 85.
 
 At the first month where the ITT/IPT cover has ceased, any claim in payment is **moved**
 into healthy at the beginning of the month, before any transition: :func:`pols_itt_transfer`
@@ -267,10 +382,11 @@ All three are model point columns, not variants of the model.
 
 ``premium_basis``
     ``capital_initial`` is a level rate on the original capital; ``capital_restant_du``
-    is a rate on the outstanding balance, re-read at each anniversary with the attained
-    age. **The "decreasing" premium does not decrease**: on the anchor cell's life it
-    rises from EUR 125.33 in year 1 to EUR 164.03 in year 10 before falling to EUR 31.65
-    in year 20, because the attained-age rate climbs faster than the CRD falls.
+    is a rate on the outstanding balance, re-read at each policy anniversary with the
+    attained age, whichever ``t`` it falls on. **The "decreasing" premium does not
+    decrease**: on the anchor cell's life it rises from EUR 125.33 in year 1 to EUR 164.03
+    in year 10 before falling to EUR 31.65 in year 20, because the attained-age rate climbs
+    faster than the CRD falls.
 
 ``indemnity_basis``
     ``forfaitaire`` pays the *échéance* outright; ``indemnitaire`` caps it at the actual
@@ -280,8 +396,9 @@ All three are model point columns, not variants of the model.
 
 ``ipt_benefit_basis``
     ``echeance`` keeps IPT as a state paying monthly; ``crd`` makes it a single payment
-    of ``crd(t + 1) x quotite`` after which the life leaves the model, exactly as a death
-    does — so on that basis :func:`pols_ipt_close` is zero throughout.
+    of the Décès capital, :func:`benefit_deces_pp`, after which the life leaves the model,
+    exactly as a death does — so on that basis :func:`pols_ipt_close` is zero throughout,
+    and a contract in force on it brings no IPT share.
 
 :func:`quotite` scales the benefit **and** the premium, once each. Applying it to the CRD
 and again to the benefit is invisible at ``quotite = 1.00``, which is why model point 3
@@ -294,7 +411,8 @@ and leaves discounting to the layer that consumes them. This one also carries
 :func:`disc_factor`, :func:`pv_premiums`, :func:`pv_claims` and :func:`pv_expenses`,
 because the notes' Checks quote present values over the full 240 months. They are a
 **companion**, not part of the cash flow projection: no line of :func:`result_cf` is
-discounted, and ``disc_rate`` is the notes' flat 2.5 % **[std]**, not a valuation basis.
+discounted, and ``disc_rate`` is the notes' flat 2.5 % **[std]**, not a valuation basis. On
+this clock they are values at the valuation date, of the months from it on.
 A Solvabilité II best estimate discounts these same cash flows on the EIOPA risk-free
 term structure.
 """
@@ -313,7 +431,11 @@ _spaces = []
 # Cells
 
 def model_point():
-    """The selected model point as a Series."""
+    """The selected model point, its row of ``model_point_table_sec.csv``, as a Series.
+
+    A row of this model's own table, which carries the in-force interface beside
+    :mod:`~.ADE_FR_S`'s columns.  Each attribute a formula reads has an accessor below.
+    """
     return data.model_point_table().loc[point_id]                    # noqa: F821
 
 
@@ -327,6 +449,10 @@ def age_at_entry():
 
     One insurer computes age by difference of calendar years and two set the rate by age
     at adhesion, so the annual step in :func:`age` is a pure convention **[std]**.
+
+    The age at adhesion, not at the valuation date: ``age(0)`` is the attained age then.
+    :func:`proj_len` holds it from ``issue_age_min``, 18, to ``issue_age_max``, 64, the
+    entry ages of the full guarantee set, "before the 65th birthday" [S1] [S13] [S6].
     """
     return int(model_point()["entry_age"])
 
@@ -346,7 +472,11 @@ def sex():
 
 
 def capital_initial():
-    """The original capital of the loan, in EUR."""
+    """The original capital of the loan, in EUR: the amount borrowed, at adhesion.
+
+    Not the balance at the valuation date, on a contract in force: that is
+    ``crd(duration_mth_init())``, which the loan's own terms give.
+    """
     return float(model_point()["capital_initial"])
 
 
@@ -371,7 +501,12 @@ def loan_rate_mth():
 
 
 def loan_term_months():
-    """T: the contractual term of the loan in months, over the sourced 1-35 year band."""
+    """T: the contractual term of the loan in months, over the sourced 1-35 year band.
+
+    Counted from adhesion, so the last instalment falls at policy month ``T`` whenever the
+    contract is valued, and all cover ends with it (:func:`proj_len`).  :func:`proj_len`
+    holds it from ``loan_term_min``, 12, to ``loan_term_max``, 420 [S1] [S3] [S9].
+    """
     return int(model_point()["loan_term_months"])
 
 
@@ -407,7 +542,8 @@ def premium_rate_annual():
 
 
 def indemnity_basis():
-    """``forfaitaire`` (the *echeance* outright) or ``indemnitaire`` (capped at income loss)."""
+    """``forfaitaire`` (the *echeance* outright) or ``indemnitaire`` (capped at the income
+    loss)."""
     v = model_point()["indemnity_basis"]
     if v not in ("forfaitaire", "indemnitaire"):
         raise ValueError("invalid indemnity_basis")
@@ -459,7 +595,11 @@ def franchise_factor():
 
 
 def itt_max_days():
-    """The contractual ITT duration cap in days; 1 095 across the sampled market."""
+    """The contractual ITT duration cap in days; 1 095 across the sampled market.
+
+    :func:`proj_len` refuses more than ``itt_max_days_max``, 1 095 [S1] [S11] [S12], and
+    ``Data`` fewer than 16, which round to no month.
+    """
     return int(model_point()["itt_max_days"])
 
 
@@ -477,8 +617,8 @@ def ipt_benefit_basis():
     """``echeance`` (IPT is a state paying monthly) or ``crd`` (a single capital).
 
     On the ``crd`` basis IPT is not a state at all: the mass that would enter it instead
-    triggers one payment of ``crd(t + 1) x quotite`` and leaves the model, exactly as a death
-    does, so :func:`pols_ipt_close` is zero throughout.
+    triggers one payment of the Décès capital, :func:`benefit_deces_pp`, and leaves the
+    model, exactly as a death does, so :func:`pols_ipt_close` is zero throughout.
     """
     v = model_point()["ipt_benefit_basis"]
     if v not in ("echeance", "crd"):
@@ -506,69 +646,344 @@ def itt_ipt_end_age():
     return int(model_point()["itt_ipt_end_age"])
 
 
-def status():
-    """``healthy``, ``itt`` or ``ipt``: the state the population starts in.
+def policy_count():
+    """The number of policies the model point stands for, its ``policy_count`` column.
 
-    An in-force portfolio needs all three - active lives, and claims already in payment
-    carrying their claim duration as an attribute.  An ``itt`` or ``ipt`` cell run to the
-    end of the loan is the disabled-life annuity a claims-in-payment reserve is quoted as,
-    with the post-recovery active phase carried as well.
+    A point in force at the valuation date counts the policies in force then, in health and
+    in claim together, before any month-0 event; any other point counts the policies it
+    issues.  Either way the count enters the projection once: as :func:`pols_if_init` for
+    the first, as :func:`pols_new_biz` in the issue month for the second.  It is the one
+    weight on every flow, the opening state being shares of it, and the scale of the checks'
+    tolerances.
     """
-    v = model_point()["status"]
-    if v not in ("healthy", "itt", "ipt"):
-        raise ValueError("invalid status")
-    return v
-
-
-def claim_duration_months():
-    """z0: the claim duration already elapsed on an ``itt`` cell; 0 at inception.
-
-    The seeded population enters cohort ``z0 + 1``, since cohort 1 is a claim that has
-    just started paying.  Ignored on ``healthy`` and ``ipt`` cells.
-    """
-    return int(model_point()["claim_duration_months"])
+    return float(model_point()["policy_count"])
 
 
 def pols_if_init():
-    """Initial number of policies; 1.0 on a single-policy model point."""
-    return float(model_point()["pols_if_init"])
+    """Policies in force at the valuation date, before any month-0 event.
+
+    ``policy_count()`` for a point already in force at ``t = 0``
+    (``duration_mth_init() > 0``), in health and in claim together, and 0 for one issued at
+    or after it, whose policies enter through :func:`pols_new_biz` in the issue month
+    instead, as in ``basiclife.BasicTerm_SE``.  So on a point issued at ``t = 0`` this is 0,
+    and ``pols_if(0)`` is the issued count, which is what :mod:`~.ADE_FR_S`'s
+    ``pols_if_init`` is.
+    """
+    return policy_count() if duration_mth_init() > 0 else 0.0
+
+
+def duration_mth_init():
+    """Completed policy months at the valuation date, the ``duration_mth`` column.
+
+    The contract's age in months at ``t = 0``, and the instalments the loan has paid by
+    then: 18 for model point 13, 0 for a contract issued at the valuation date, and -13 for
+    one to be issued 13 months after it, which ``Data`` admits up to ``future_horizon_mth``
+    months ahead.  It is read as ``basiclife.BasicTerm_SE`` reads it, and is the one fact
+    the policy clock takes from the model point: a contract may be valued in any month of
+    its policy year.
+    """
+    return int(model_point()["duration_mth"])
+
+
+def pols_healthy_init():
+    """l_h at the valuation date, as a share of the count: the ``pols_healthy_init`` column.
+
+    The lives in ``healthy`` at the start of month 0, before any month-0 event, the
+    recoveries and the returns of month -1 already made, over the policies in force:
+    :mod:`~.ADE_FR_S`'s ``pols_healthy_close`` of the month before over its ``pols_if``.  A
+    life sick but still inside its *franchise* is one of them, since the inception basis is
+    a claim payment one (:func:`franchise_days`).  With :func:`pols_itt_dur_init` and
+    :func:`pols_ipt_init` it comes to 1, which ``Data`` checks.  History, read from the
+    model point: :mod:`~.ADE_FR_S` would rebuild it from adhesion at today's rates.  1 on a
+    point not yet in force, which is issued healthy, as ``Data`` requires.
+    """
+    return float(model_point()["pols_healthy_init"])
+
+
+def pols_itt_dur_init(z):
+    """l_itt(., z) at the valuation date, as a share of the count.
+
+    The lives in ITT payment at the start of month 0 whose claim is in its ``z``-th month of
+    payment, over the policies in force: cohort 1 holds the claims that incepted at the end
+    of month -1, first paid at the end of month 0, and cohort ``z`` those that incepted at
+    the end of month ``-z``, after the exits of the ``z - 1`` months since.  Measured before
+    any month-0 event: :mod:`~.ADE_FR_S`'s ``itt_cohorts_raw`` over its ``pols_if``.  An
+    extract enters the claims it pays, each admitted already, and leaves
+    ``claim_admission``, which scales what each is paid, at 1.00 (:func:`benefit_itt_pp`).
+
+    History, read from the companion ``inforce_cohorts_sec.csv``, keyed ``(point_id, z)``,
+    never recomputed from today's inception or termination rates.  The companion is sparse:
+    a claim duration it holds no row for holds no lives, and this is 0.0 there, on a point
+    not yet in force, and outside ``z = 1 ... itt_max_months()``.
+    """
+    if duration_mth_init() <= 0 or not 1 <= z <= itt_max_months():
+        return 0.0
+    return float(data.inforce_cohorts().get((point_id, z), 0.0))     # noqa: F821
+
+
+def pols_ipt_init():
+    """l_ipt at the valuation date, as a share of the count: the ``pols_ipt_init`` column.
+
+    The lives in IPT payment at the start of month 0, before any month-0 event, over the
+    policies in force: :mod:`~.ADE_FR_S`'s ``pols_ipt_raw`` over its ``pols_if``.  One
+    share, not a vector by duration: IPT has no recovery and its mortality reads the
+    attained age, so nothing asks how long it has run.  History, as the other two shares
+    are.  0 on the ``crd`` IPT basis, where IPT is no state, and on a point not yet in
+    force, as ``Data`` requires.
+    """
+    return float(model_point()["pols_ipt_init"])
+
+
+def pols_states_init():
+    """The policies the opening state holds, over its three states.
+
+    :func:`pols_if_init` times the sum of the shares, :func:`pols_healthy_init`,
+    :func:`pols_itt_dur_init` over every claim duration and :func:`pols_ipt_init`.  The
+    shares are of one count, so this is :func:`pols_if_init` but for the rounding of an
+    extract that writes them to six decimals, which ``Data`` allows them, at half a
+    millionth a share: it is what the projection opens on, and so what :func:`check_states`
+    holds every later month to.  0 on a point not yet in force.
+    """
+    share = pols_healthy_init()
+    for z in range(1, itt_max_months() + 1):
+        share = share + pols_itt_dur_init(z)
+    return pols_if_init() * (share + pols_ipt_init())
 
 
 def proj_len():
-    """The number of months projected: the loan's contractual term.
+    """The number of months from the valuation date to the loan's contractual expiry.
 
-    The **exclusive end** of the frame, counted from ``t = 0``: the projection runs
-    ``t = 0 ... proj_len() - 1``, which is lifelib's ``for t in range(proj_len())``, and
-    ``proj_len()`` is also the time point of the last instalment, where ``crd`` is zero.
-    All cover and any claim in payment terminate at the loan's expiry with no value, so
-    there is nothing after it.  This is what truncates the IPT annuity, which otherwise
-    would have no natural end.
+    ``loan_term_months() - duration_mth_init()``: 240 for the anchor cell issued at
+    ``t = 0``, 222 for model point 13, the same cell in force 18 months, and the loan's term
+    plus ``k`` for a contract issued ``k`` months after the valuation date.  The
+    **exclusive end** of the frame: the projection runs ``t = 0 ... proj_len() - 1``, which
+    is lifelib's ``for t in range(proj_len())``, and at time ``proj_len()`` the last
+    instalment has been paid and ``crd`` is zero.  All cover and any claim in payment
+    terminate at the loan's expiry with no value, so there is nothing after it.  This is
+    what truncates the IPT annuity, which otherwise would have no natural end.
+
+    These raise here, naming the point, rather than project nothing, a frame the contract
+    does not have or numbers no contract can have, each checked in this order:
+
+    * any point while a bound of the contract, ``issue_age_min``, ``issue_age_max``,
+      ``loan_term_min``, ``loan_term_max`` or ``itt_max_days_max``, is not a whole number
+      below ``2**53``, 0 or more: a NaN bound fails every comparison, and so refuses
+      nothing;
+    * a point whose age at adhesion is below ``issue_age_min``, 18, or above
+      ``issue_age_max``, 64;
+    * one whose loan runs for fewer months than ``loan_term_min``, 12, or more than
+      ``loan_term_max``, 420;
+    * one whose ITT cap is above ``itt_max_days_max``, 1 095 days, which sizes the claim
+      cohorts;
+    * one whose loan outlives its death cover, which :mod:`~.ADE_FR_S` projects paying
+      premiums for no cover at all;
+    * one at or past the loan's expiry at the valuation date, ``duration_mth`` at or past
+      :func:`loan_term_months`, which an in-force extract should not carry;
+    * any point while a Reference is off its domain, which the message names.  NaN and the
+      infinities are outside every one:
+
+      - ``ptia_ratio`` and ``ipt_mort_factor``, 0 or more, factors on a probability;
+      - ``ipt_share_at_cap``, from 0 to 1, the share of the capped claims assessed into IPT;
+      - ``selection_load``, -1 or more, a loading on a rate, which below it is negative;
+      - ``claim_admission``, from 0 to 1, the part of its benefit each claim the model holds
+        is paid, 1.00 on an extract of admitted claims (:func:`benefit_itt_pp`);
+      - ``market_prem_ratio``, above 0: :func:`prem_gap` reads a market premium of 0 or less
+        as no gap, and its ``max`` a NaN as none;
+      - ``lapse_beta``, 0 or more, below which a dearer contract would hold its borrowers;
+        ``subst_acceptance``, from 0 to 1, a share of requests; and ``lapse_rate_max``, from
+        0 to 1, the cap on a probability, which :func:`lapse_rate`'s ``min`` keeps where a
+        NaN meets it;
+      - ``expense_maint`` and ``expense_claim``, 0 or more, below which an expense is an
+        income;
+      - ``inflation_rate``, -1 or more, below which the charge changes sign every year;
+      - ``disc_rate``, above -1, the least a power of ``1 + disc_rate`` has a value for.
+
+    The rules read this Space's References, which ``Data`` cannot see, so they are checked
+    here.  The bounds are the product's (``product-spec.md``), the contract a compiled
+    model's caches will be sized from.  Every report and every check reads this cells first,
+    and so, through :func:`is_active`, do the three populations and every rate and amount of
+    a month on the books, so no point outside them is projected.  Each check is a comparison
+    no NaN passes, a finite bound written as the largest float, 1.7976931348623157e308, and
+    met by the Reference as a double, ``float()`` of it: beside a number in single precision
+    numpy casts the bound itself to an infinity, which an infinite one is not past.  Each
+    Reference is printed as the compiled model will type it: one its own domain refuses
+    through ``float()``, and a bound a point is past through ``int()``.
     """
-    return loan_term_months()
+    x = age_at_entry()
+    n = loan_term_months()
+    d = duration_mth_init()
+    if not (issue_age_min >= 0 and issue_age_min < 9007199254740992.0  # noqa: F821
+            and issue_age_min == issue_age_min // 1):                # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: issue_age_min must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(issue_age_min)}")   # noqa: F821
+    if not (issue_age_max >= 0 and issue_age_max < 9007199254740992.0  # noqa: F821
+            and issue_age_max == issue_age_max // 1):                # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: issue_age_max must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(issue_age_max)}")   # noqa: F821
+    if not (loan_term_min >= 0 and loan_term_min < 9007199254740992.0  # noqa: F821
+            and loan_term_min == loan_term_min // 1):                # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: loan_term_min must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(loan_term_min)}")   # noqa: F821
+    if not (loan_term_max >= 0 and loan_term_max < 9007199254740992.0  # noqa: F821
+            and loan_term_max == loan_term_max // 1):                # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: loan_term_max must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(loan_term_max)}")   # noqa: F821
+    if not (itt_max_days_max >= 0                                    # noqa: F821
+            and itt_max_days_max < 9007199254740992.0                # noqa: F821
+            and itt_max_days_max == itt_max_days_max // 1):          # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: itt_max_days_max must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(itt_max_days_max)}")  # noqa: F821
+    if x < issue_age_min:                                            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the age at adhesion, {x}, is below "  # noqa: F821
+            f"issue_age_min, {int(issue_age_min)}")                  # noqa: F821
+    if x > issue_age_max:                                            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the age at adhesion, {x}, is above "  # noqa: F821
+            f"issue_age_max, {int(issue_age_max)}")                  # noqa: F821
+    if n < loan_term_min:                                            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the loan's term, {n} months, is below "  # noqa: F821
+            f"loan_term_min, {int(loan_term_min)}")                  # noqa: F821
+    if n > loan_term_max:                                            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the loan's term, {n} months, is above "  # noqa: F821
+            f"loan_term_max, {int(loan_term_max)}")                  # noqa: F821
+    if itt_max_days() > itt_max_days_max:                            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: itt_max_days, {itt_max_days()}, is above "  # noqa: F821
+            f"itt_max_days_max, {int(itt_max_days_max)}")            # noqa: F821
+    if 12 * x + n > 12 * deces_end_age():
+        raise ValueError(
+            f"point_id {point_id}: the loan runs to policy month {n}, past "  # noqa: F821
+            f"the end of its death cover, policy month "
+            f"{12 * (deces_end_age() - x)}")
+    if d >= n:
+        raise ValueError(
+            f"point_id {point_id}: duration_mth {d} is at or past the "  # noqa: F821
+            f"loan's expiry, policy month {n}")
+    if not (ptia_ratio >= 0.0                                        # noqa: F821
+            and float(ptia_ratio) <= 1.7976931348623157e308):        # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: ptia_ratio must be a finite number, 0 or "  # noqa: F821
+            f"more, not {float(ptia_ratio)}")                        # noqa: F821
+    if not (ipt_mort_factor >= 0.0                                   # noqa: F821
+            and float(ipt_mort_factor) <= 1.7976931348623157e308):   # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: ipt_mort_factor must be a finite number, "  # noqa: F821
+            f"0 or more, not {float(ipt_mort_factor)}")              # noqa: F821
+    if not (ipt_share_at_cap >= 0.0 and ipt_share_at_cap <= 1.0):    # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: ipt_share_at_cap must be a number from 0 "  # noqa: F821
+            f"to 1, not {float(ipt_share_at_cap)}")                  # noqa: F821
+    if not (selection_load >= -1.0                                   # noqa: F821
+            and float(selection_load) <= 1.7976931348623157e308):    # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: selection_load must be a finite number, "  # noqa: F821
+            f"-1 or more, not {float(selection_load)}")              # noqa: F821
+    if not (claim_admission >= 0.0 and claim_admission <= 1.0):      # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: claim_admission must be a number from 0 "  # noqa: F821
+            f"to 1, not {float(claim_admission)}")                   # noqa: F821
+    if not (market_prem_ratio > 0.0                                  # noqa: F821
+            and float(market_prem_ratio) <= 1.7976931348623157e308):  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: market_prem_ratio must be a finite "  # noqa: F821
+            f"number above 0, not {float(market_prem_ratio)}")       # noqa: F821
+    if not (lapse_beta >= 0.0                                        # noqa: F821
+            and float(lapse_beta) <= 1.7976931348623157e308):        # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: lapse_beta must be a finite number, 0 or "  # noqa: F821
+            f"more, not {float(lapse_beta)}")                        # noqa: F821
+    if not (subst_acceptance >= 0.0 and subst_acceptance <= 1.0):    # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: subst_acceptance must be a number from 0 "  # noqa: F821
+            f"to 1, not {float(subst_acceptance)}")                  # noqa: F821
+    if not (lapse_rate_max >= 0.0 and lapse_rate_max <= 1.0):        # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: lapse_rate_max must be a number from 0 "  # noqa: F821
+            f"to 1, not {float(lapse_rate_max)}")                    # noqa: F821
+    if not (expense_maint >= 0.0                                     # noqa: F821
+            and float(expense_maint) <= 1.7976931348623157e308):     # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: expense_maint must be a finite number, 0 "  # noqa: F821
+            f"or more, not {float(expense_maint)}")                  # noqa: F821
+    if not (expense_claim >= 0.0                                     # noqa: F821
+            and float(expense_claim) <= 1.7976931348623157e308):     # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: expense_claim must be a finite number, 0 "  # noqa: F821
+            f"or more, not {float(expense_claim)}")                  # noqa: F821
+    if not (inflation_rate >= -1.0                                   # noqa: F821
+            and float(inflation_rate) <= 1.7976931348623157e308):    # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: inflation_rate must be a finite number, "  # noqa: F821
+            f"-1 or more, not {float(inflation_rate)}")              # noqa: F821
+    if not (disc_rate > -1.0                                         # noqa: F821
+            and float(disc_rate) <= 1.7976931348623157e308):         # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: disc_rate must be a finite number above "  # noqa: F821
+            f"-1, not {float(disc_rate)}")                           # noqa: F821
+    return n - d
+
+
+def t_entry():
+    """The first month the contract is on the books: ``max(0, -duration_mth_init())``.
+
+    0 for a point in force at the valuation date or issued at it, ``k`` for one issued ``k``
+    months later.  It is the base of every recursion over months: the healthy lives, the
+    claim cohorts, the IPT population and the cumulative exits open there, from the opening
+    state, and none reads a month before it.
+    """
+    return max(0, -duration_mth_init())
+
+
+def is_active(t):
+    """Whether month t is inside cover: the contract issued, and its loan still running.
+
+    ``t_entry() <= t < proj_len()``, on the policy clock
+    ``0 <= duration_mth(t) < loan_term_months()``.  False before issue and from the loan's
+    expiry on.  Outside cover every rate, amount, count and flow is 0 and every guarantee
+    indicator 0, and no table is read at a policy year or an attained age the contract does
+    not have.
+    """
+    return t_entry() <= t < proj_len()
 
 
 def duration(t):
-    """Completed policy years at the start of month t: ``t // 12``.
+    """Completed policy years at the start of month t: ``duration_mth(t) // 12``.
 
-    0-based, as ``duration`` is throughout lifelib: 0 through the first policy year.
+    0-based, as ``duration`` is throughout lifelib: 0 through the first policy year.  It
+    steps on the policy anniversary, whichever ``t`` that falls on.  Negative before issue,
+    where nothing reads it.
     """
-    return t // 12
+    return duration_mth(t) // 12
 
 
 def duration_mth(t):
-    """Months elapsed from the start of the projection at the start of month t; equal to t.
+    """Completed policy months at the start of month t, the **policy** clock.
 
-    ``t`` is 0-based and counts from adhesion, so the identity is trivial - the cells
-    exists so the monthly models in this library share one vocabulary.
+    ``duration_mth_init() + t``: ``t`` counts months from the valuation date and
+    ``duration_mth(t)`` months from adhesion, and the two move together.  A closed form,
+    where ``basiclife.BasicTerm_SE`` adds one a month by recursion: the same numbers,
+    without a chain of calls as long as the frame.  Negative before issue.  It is the ``t``
+    of the technical notes and of :mod:`~.ADE_FR_S`, and the loan's time point at the start
+    of the month: ``duration_mth(t)`` instalments have been paid by then (:func:`crd`).
     """
-    return t
+    return duration_mth_init() + t
 
 
 def policy_year(t):
-    """y: the contractual policy year containing month t; 1 for t = 0..11.
+    """y: the contractual policy year containing month t; 1 for the first twelve months.
 
-    The 1-based label ``duration(t) + 1``, derived from the 0-based ``t`` and never
-    indexed by.  It is what the *résiliation* table and the expense inflation are read on.
+    The 1-based label ``duration(t) + 1``, derived from the 0-based policy clock and never
+    indexed by.  It is what the *résiliation* table is read on, and what the CRD premium's
+    anniversaries are counted in.  Expense inflation, which :mod:`~.ADE_FR_S` keys on it,
+    runs on the valuation clock here (:func:`inflation_factor`).
     """
     return duration(t) + 1
 
@@ -576,8 +991,9 @@ def policy_year(t):
 def age(t):
     """a: the attained age in the policy year containing month t.
 
-    ``entry_age + floor(t / 12)``.  The annual step is a **[std]** convention: one
-    sampled insurer computes age by difference of calendar years instead.
+    ``entry_age + duration(t)``, stepping on the policy anniversary, whichever ``t`` it
+    falls on.  The annual step is a **[std]** convention: one sampled insurer computes age
+    by difference of calendar years instead.
     """
     return age_at_entry() + duration(t)
 
@@ -590,9 +1006,34 @@ def echeance():
     ``capital_initial x i / (1 - (1 + i)^(-T))``.  Computed, never read from a table: the
     whole product hangs off the *capital restant du*, and a pasted schedule cannot be
     checked.  EUR 1 109.1952 on the anchor cell.
+
+    Below a monthly rate of 0.0001 it is the same instalment as
+    ``capital_initial / loan_annuity(T)``.  There ``1 - (1 + i)^(-T)`` is the difference of
+    two numbers near 1, and the smaller the rate the fewer digits it keeps: none at 0, where
+    :mod:`~.ADE_FR_S` divides by 0.  An interest-free loan's instalment is its capital over
+    its months.
     """
     i = loan_rate_mth()
+    if i < 0.0001:
+        return capital_initial() / loan_annuity(loan_term_months())
     return capital_initial() * i / (1.0 - (1.0 + i) ** (-loan_term_months()))
+
+
+def loan_annuity(n):
+    """The value of n instalments of 1, the first a month away, at the loan's own rate.
+
+    ``v + v^2 + ... + v^n``, ``v = 1 / (1 + i)``, which :func:`echeance` and :func:`crd`
+    otherwise write in closed form, ``(1 - (1 + i)^(-n)) / i``.  Below a monthly rate of
+    0.0001, 0.12 % a year, they read this instead: every term is added, none subtracted, so
+    it keeps its digits as the rate goes to 0, where it is ``n``.  Formed inline from the
+    last instalment back, ``a = (a + 1) v`` each month, rather than by a recursion over
+    ``n``, whose chain of calls would be as long as the loan.
+    """
+    v = 1.0 / (1.0 + loan_rate_mth())
+    a = 0.0
+    for _ in range(n):
+        a = (a + 1.0) * v
+    return a
 
 
 def crd(k):
@@ -601,18 +1042,24 @@ def crd(k):
     A time-point cells, not a month-index one, and already 0-based: ``k = 0`` is
     adhesion, so ``crd(0) = capital_initial``, and ``crd(T) = 0`` exactly at the last
     instalment.  ``ech x (1 - (1 + i)^(-(T - k))) / i``.  This is the sum insured for
-    Décès and PTIA and the only thing linking the loan to the insurance.  Month ``t``
-    **opens** on ``crd(t)`` and **closes** on ``crd(t + 1)``, the two differing by that
-    month's capital repayment - EUR 609.20 over the first month on the anchor cell - and
-    the benefit is written on the closing balance ``crd(t + 1)``; whichever convention is
-    chosen must be used everywhere.  :func:`check_crd` asserts the schedule against its
-    own roll-forward.
+    Décès and PTIA and the only thing linking the loan to the insurance.  ``k`` counts from
+    adhesion whenever the contract is valued, so month ``t`` **opens** on
+    ``crd(duration_mth(t))`` and **closes** on ``crd(duration_mth(t) + 1)``, never on
+    ``crd(t)``.  The two differ by that month's capital repayment - EUR 609.20 over the
+    first month on the anchor cell - and the benefit is written on the closing balance;
+    whichever convention is chosen must be used everywhere.  :func:`check_crd` asserts the
+    schedule against its own roll-forward.
+
+    Below a monthly rate of 0.0001 it is ``ech x loan_annuity(T - k)``, the same balance
+    without the difference that loses its digits, as :func:`echeance` is.
     """
     if k <= 0:
         return capital_initial()
     if k >= loan_term_months():
         return 0.0
     i = loan_rate_mth()
+    if i < 0.0001:
+        return echeance() * loan_annuity(loan_term_months() - k)
     return echeance() * (1.0 - (1.0 + i) ** (-(loan_term_months() - k))) / i
 
 
@@ -630,18 +1077,20 @@ def cover_deces(t):
     """D(t): 1 while the Décès guarantee is in force in month t, 0 after.
 
     ``age(t) < deces_end_age()``.  Separate from :func:`cover_ptia` because the two ages
-    differ, even though the two guarantees pay the identical capital.
+    differ, even though the two guarantees pay the identical capital.  0 outside cover, and
+    1 in every month inside it, since :func:`proj_len` refuses a loan that outlives its
+    death cover.
     """
-    return 1 if age(t) < deces_end_age() else 0
+    return 1 if is_active(t) and age(t) < deces_end_age() else 0
 
 
 def cover_ptia(t):
     """P(t): 1 while the PTIA guarantee is in force in month t, 0 after.
 
     Above :func:`ptia_end_age` the PTIA decrement switches off while Décès continues -
-    which is the whole reason the two are modelled as separate decrements.
+    which is the whole reason the two are modelled as separate decrements.  0 outside cover.
     """
-    return 1 if age(t) < ptia_end_age() else 0
+    return 1 if is_active(t) and age(t) < ptia_end_age() else 0
 
 
 def cover_itt(t):
@@ -650,9 +1099,10 @@ def cover_itt(t):
     At the first month where this is 0, all ITT and IPT mass moves into ``healthy`` at the
     beginning of the month and before any transition, inception stops, and the benefit
     stops - but the lives remain alive, death covered and premium paying.  See
-    :func:`pols_itt_transfer`.
+    :func:`pols_itt_transfer`.  It is month 0 on a contract valued on that very anniversary.
+    0 outside cover.
     """
-    return 1 if age(t) < itt_ipt_end_age() else 0
+    return 1 if is_active(t) and age(t) < itt_ipt_end_age() else 0
 
 
 # -- Decrement rates ---------------------------------------------------------
@@ -666,8 +1116,10 @@ def mort_rate(t):
     d'age*, which are not redistributable, so the shipped values are shaped from INSEE
     population data.  Mortality in claim is :func:`itt_mort_rate` and mortality in IPT is
     :func:`mort_rate_ipt`; reading either out of this cells is the mistake the naming is
-    there to prevent.
+    there to prevent.  Zero outside cover, before the table is read.
     """
+    if not is_active(t):
+        return 0.0
     sub = data.mort_table().loc[sex()]                               # noqa: F821
     ages = sorted(int(a) for a in sub.index)
     x = age(t)
@@ -728,8 +1180,10 @@ def itt_inception_rate(t):
     ``min(max(r, 0.0) x franchise_factor x (1 + selection_load), 1.0)``, each bound
     second, so that a missing input, a NaN, stays NaN, where ``max(0.0, r)`` would read a
     blank table rate as no claim and ``min(1.0, q)`` a NaN factor as a certain one; past 1
-    the monthly rate would be complex.
+    the monthly rate would be complex.  Zero outside cover, before the table is read.
     """
+    if not is_active(t):
+        return 0.0
     sub = data.itt_inception_table().loc[sex()]                      # noqa: F821
     ages = sorted(int(a) for a in sub.index)
     x = age(t)
@@ -763,7 +1217,12 @@ def lapse_rate_base(t):
     the table take its last row.  Materially higher than a classic protection lapse
     because the cover does not stop, it moves.  The whole table is **[std]**: the
     published French series are counts of substitution *requests*, not lapse rates.
+
+    The year is the contract's own, :func:`policy_year`, so a contract in force reads the
+    year it has reached and not the first.  Zero outside cover, before the table is read.
     """
+    if not is_active(t):
+        return 0.0
     tbl = data.lapse_table()                                         # noqa: F821
     y = policy_year(t)
     return float(tbl.loc[min(y, int(tbl.index.max())), "lapse_rate"])
@@ -786,18 +1245,19 @@ def prem_gap(t):
     """gap(y) = max(0, prem_pp / market_prem_pp - 1): the premium gap driving substitution.
 
     Zero in the base run.  Only a *positive* gap matters - a borrower paying less than the
-    market has no reason to move.
+    market has no reason to move.  The floor is written with the gap first, where
+    :mod:`~.ADE_FR_S` writes the 0, so that a gap that is not a number stays one.
     """
     m = market_prem_pp(t)
     if m <= 0.0:
         return 0.0
-    return max(0.0, prem_pp(t) / m - 1.0)
+    return max(prem_pp(t) / m - 1.0, 0.0)
 
 
 def lapse_rate(t):
     """w_a(y): the **annual** *résiliation* rate out of ``healthy`` in month t.
 
-    ``min(lapse_rate_max, lapse_rate_base x (1 + lapse_beta x subst_acceptance x gap))``.
+    ``min(lapse_rate_base x (1 + lapse_beta x subst_acceptance x gap), lapse_rate_max)``.
     The dynamic uplift is a **[std]** construction, not a calibration, and it is off in
     the base run because :func:`prem_gap` is zero there.  ``subst_acceptance`` multiplies
     the **uplift** rather than the whole rate: lenders accept 88 %-90 % of substitution
@@ -806,9 +1266,13 @@ def lapse_rate(t):
 
     Applied to ``healthy`` only.  Lives in ITT or IPT never lapse **[std]**: their
     premiums are waived and the benefit is in payment.
+
+    The bound is written second, where :mod:`~.ADE_FR_S` writes it first: an uplift past the
+    largest float on a year the table rates at 0 is not a number, which a bound written
+    first would read as ``lapse_rate_max``.
     """
     uplift = 1.0 + lapse_beta * subst_acceptance * prem_gap(t)       # noqa: F821
-    return min(lapse_rate_max, lapse_rate_base(t) * uplift)          # noqa: F821
+    return min(lapse_rate_base(t) * uplift, lapse_rate_max)          # noqa: F821
 
 
 def lapse_rate_mth(t):
@@ -960,7 +1424,15 @@ def crd_rate(t):
     unsupported one.  Used only when ``premium_basis = capital_restant_du``.  A tariff,
     not a decrement, and **[std]**: calibrated so its present value over the anchor cell
     matches the level 0.84 % scale to about 0.11 %.
+
+    The model revises no premium, which one contract on this basis guarantees for the whole
+    term [S2] and is **[std]** for the others, so a contract in force reads the scale it
+    pays on now, at the attained age of each anniversary, the last before the valuation date
+    among them, and carries no premium struck there (:func:`prem_pp`).  Zero outside cover,
+    before the table is read.
     """
+    if not is_active(t):
+        return 0.0
     tbl = data.crd_rate_table()                                      # noqa: F821
     ages = sorted(int(a) for a in tbl.index)
     x = age(t)
@@ -989,7 +1461,15 @@ def prem_pp(t):
     cease.  And the "decreasing" premium does not decrease: on the anchor cell's life the
     CRD basis rises from EUR 125.33 in year 1 to EUR 164.03 in year 10 before falling to
     EUR 31.65 in year 20, because the attained-age rate climbs faster than the CRD falls.
+
+    Neither basis carries anything from before the valuation date.  The first is a rate on
+    the capital borrowed; the second is struck on the loan's balance at the last policy
+    anniversary, ``12 (y - 1)`` instalments after adhesion, which the loan's terms give, and
+    on the scale, which the model never revises **[std]**, at the age reached then, which is
+    today's.  Zero outside cover.
     """
+    if not is_active(t):
+        return 0.0
     if premium_basis() == "capital_initial":
         return capital_initial() * quotite() * premium_rate_annual() / 12.0
     return crd(12 * (policy_year(t) - 1)) * quotite() * crd_rate(t) / 12.0
@@ -1012,28 +1492,30 @@ def itt_cohorts_raw(t):
     """l_itt(t, .) as a list, **before** any cover-cessation transfer.
 
     Element ``z - 1`` is the population in ITT payment at the start of month t with claim
-    duration ``z`` months, for ``z = 1 ... itt_max_months()``.  At ``t = 0`` it is the
-    seeded state: all zeros except on an ``itt`` cell, where ``pols_if_init()`` sits in
-    cohort ``claim_duration_months() + 1``.  Thereafter cohort 1 is the previous month's
-    inceptions and every other cohort is the previous cohort survived one month - the
-    cohort at ``itt_max_months()`` is **not** carried forward, because it is assessed at
-    the cap instead.
+    duration ``z`` months, for ``z = 1 ... itt_max_months()``.  At :func:`t_entry` it is the
+    opening state, :func:`pols_if_init` times the share of each claim duration,
+    :func:`pols_itt_dur_init`: the claims a point in force carries, and all zeros on one
+    issued at or after the valuation date, which enters healthy.  Thereafter cohort 1 is the
+    previous month's inceptions and every other cohort is the previous cohort survived one
+    month - the cohort at ``itt_max_months()`` is **not** carried forward, because it is
+    assessed at the cap instead.
+
+    One cells a month: a month is built from this cells' own value the month before, asked
+    for first, or from zeros where the cover had ceased by then and the claims had moved
+    into ``healthy``.  :mod:`~.ADE_FR_S` passes through :func:`itt_cohorts` there.
 
     Defined one step past the last projected month, at ``t = proj_len()``, so
     :func:`pols_itt_close` can read the closing state of the last month out of the same
-    recursion that produces every other month.  A new list is built on each step rather
-    than the previous one mutated, so a month already computed is never rewritten by a
-    later one.
+    recursion that produces every other month.  All zeros before issue and after that.  A
+    new list is built on each step rather than the previous one mutated, so a month already
+    computed is never rewritten by a later one.
     """
     n = itt_max_months()
-    if t < 0 or t > proj_len():
+    if t < t_entry() or t > proj_len():
         return [0.0] * n
-    if t == 0:
-        if status() != "itt":
-            return [0.0] * n
-        seed = min(claim_duration_months(), n - 1)
-        return [pols_if_init() if z == seed else 0.0 for z in range(n)]
-    prev = itt_cohorts(t - 1)
+    if t == t_entry():
+        return [pols_if_init() * pols_itt_dur_init(z) for z in range(1, n + 1)]
+    prev = itt_cohorts_raw(t - 1) if cover_itt(t - 1) else [0.0] * n
     surv = itt_rate_vectors()[3]
     out = [pols_itt_inception(t - 1)]
     for z in range(1, n):
@@ -1048,11 +1530,10 @@ def itt_cohorts(t):
     zeros once it has ceased - the mass has moved into ``healthy``, and
     :func:`pols_itt_transfer` is that movement.  This is the vector every ITT exit and the
     ITT benefit are computed on, so the benefit is exactly zero from the cover-end month
-    without any further gating.
+    without any further gating.  All zeros outside cover, where :func:`cover_itt` is 0.
     """
-    n = itt_max_months()
-    if t < 0 or t >= proj_len() or not cover_itt(t):
-        return [0.0] * n
+    if not cover_itt(t):
+        return [0.0] * itt_max_months()
     return itt_cohorts_raw(t)
 
 
@@ -1079,9 +1560,10 @@ def pols_itt_transfer(t):
     payment: EUR-free, 0.009266 of a policy on the anchor cell at ``t = 216``.  The mass
     is **moved**, not deleted - those lives are alive, still death covered and still
     premium paying, and deleting them would break :func:`check_states` and destroy cover
-    they still hold.
+    they still hold.  On a contract valued on that anniversary the month is month 0 and the
+    mass its opening claims.  Zero outside cover.
     """
-    if t < 0 or t >= proj_len() or cover_itt(t):
+    if not is_active(t) or cover_itt(t):
         return 0.0
     return sum(itt_cohorts_raw(t))
 
@@ -1089,23 +1571,35 @@ def pols_itt_transfer(t):
 def pols_ipt_raw(t):
     """l_ipt(t) **before** any cover-cessation transfer.
 
+    At :func:`t_entry` it is the opening state, :func:`pols_if_init` times
+    :func:`pols_ipt_init`.  Thereafter it is the notes' ``l_ipt(t + 1)`` of the month
+    before, :func:`pols_ipt_close`: the survivors plus the month's entrants.
+
+    One cells a month: a month is formed here from this cells' own value the month before,
+    asked for first, or from 0 where the cover had ceased by then and the lives had moved
+    into ``healthy``.  :mod:`~.ADE_FR_S` passes through :func:`pols_ipt_close`,
+    :func:`pols_ipt_stay` and :func:`pols_ipt` there, the same operations in the same order.
+
     Defined one step past the last projected month for the same reason as
-    :func:`itt_cohorts_raw`.  Seeded with ``pols_if_init()`` on an ``ipt`` cell.
+    :func:`itt_cohorts_raw`.  Zero before issue and after that, and zero throughout on the
+    ``crd`` IPT basis.
     """
-    if t < 0 or t > proj_len():
+    if t < t_entry() or t > proj_len() or ipt_benefit_basis() == "crd":
         return 0.0
-    if t == 0:
-        return pols_if_init() if status() == "ipt" else 0.0
-    return pols_ipt_close(t - 1)
+    if t == t_entry():
+        return pols_if_init() * pols_ipt_init()
+    prev = pols_ipt_raw(t - 1) if cover_itt(t - 1) else 0.0
+    return prev - prev * mort_rate_ipt_mth(t - 1) + pols_ipt_entry(t - 1)
 
 
 def pols_ipt(t):
     """l_ipt(t): the population in IPT payment at the start of month t.
 
     Zero once the ITT/IPT cover has ceased, and zero throughout on the ``crd`` IPT
-    benefit basis, where IPT is not a state at all.
+    benefit basis, where IPT is not a state at all.  Zero outside cover, where
+    :func:`cover_itt` is 0.
     """
-    if t < 0 or t >= proj_len() or not cover_itt(t):
+    if not cover_itt(t):
         return 0.0
     return pols_ipt_raw(t)
 
@@ -1115,9 +1609,11 @@ def pols_ipt_transfer(t):
 
     0.013982 of a policy on the anchor cell at ``t = 216``.  An IPT annuitant whose
     guarantee has expired is not dead and has not lapsed: the annuity stops and the life
-    resumes paying for the death cover it still holds.
+    resumes paying for the death cover it still holds.  On a contract valued on that
+    anniversary the month is month 0 and the mass its opening IPT share.  Zero outside
+    cover.
     """
-    if t < 0 or t >= proj_len() or cover_itt(t):
+    if not is_active(t) or cover_itt(t):
         return 0.0
     return pols_ipt_raw(t)
 
@@ -1125,16 +1621,29 @@ def pols_ipt_transfer(t):
 def pols_healthy(t):
     """l_h(t): the population in ``healthy`` at the start of month t.
 
-    ``pols_if_init()`` at ``t = 0`` on a ``healthy`` cell and zero on an in-claim one,
-    then the previous month's closing healthy population plus anything the cover-cessation
-    transfer moved in.
+    At :func:`t_entry` it is the opening state, :func:`pols_if_init` times
+    :func:`pols_healthy_init`, plus the month's new business, :func:`pols_new_biz`, which
+    enters healthy, one of the two being 0; then the previous month's closing healthy
+    population, :func:`pols_healthy_close`.  To either is added anything the cover-cessation
+    transfer moves in at the start of the month, month 0 included, where a contract is
+    valued on the anniversary its ITT/IPT cover ends.
+
+    One cells a month: a month is formed here from this cells' own value the month before,
+    asked for first, less the four exits, plus the recoveries and the returns.
+    :mod:`~.ADE_FR_S` passes through :func:`pols_healthy_close` and
+    :func:`pols_healthy_stay` there, the same operations in the same order.  Zero outside
+    cover.
     """
-    if t < 0 or t >= proj_len():
+    if not is_active(t):
         return 0.0
-    if t == 0:
-        return pols_if_init() if status() == "healthy" else 0.0
-    return (pols_healthy_close(t - 1)
-            + pols_itt_transfer(t) + pols_ipt_transfer(t))
+    if t == t_entry():
+        h = pols_if_init() * pols_healthy_init() + pols_new_biz(t)
+    else:
+        h = pols_healthy(t - 1)
+        h = (h - pols_death_healthy(t - 1) - pols_ptia(t - 1)
+             - pols_lapse(t - 1) - pols_itt_inception(t - 1)
+             + pols_itt_recovery(t - 1) + pols_cap_return(t - 1))
+    return h + pols_itt_transfer(t) + pols_ipt_transfer(t)
 
 
 def pols_death_healthy(t):
@@ -1280,7 +1789,7 @@ def pols_ipt_entry(t):
     """All entrants to IPT at the end of month t: the transitions plus the cap share.
 
     On the ``crd`` IPT basis these lives do not enter a state at all - they take a single
-    payment of ``crd(t + 1) x quotite`` and leave, which is :func:`pols_ipt_capital`.
+    payment of the Décès capital and leave, which is :func:`pols_ipt_capital`.
     """
     return pols_itt_to_ipt(t) + pols_cap_to_ipt(t)
 
@@ -1303,9 +1812,9 @@ def pols_ipt_stay(t):
 def pols_ipt_capital(t):
     """The mass leaving the model with an IPT capital, on the ``crd`` basis; else zero.
 
-    On that basis IPT is not a state: the entrants take ``crd(t + 1) x quotite`` once and are
-    gone, exactly as a death is.  The cells exists so that :func:`check_states` closes on
-    both bases without a special case.
+    On that basis IPT is not a state: the entrants take the Décès capital,
+    :func:`benefit_deces_pp`, once and are gone, exactly as a death is.  The cells exists so
+    that :func:`check_states` closes on both bases without a special case.
     """
     return pols_ipt_entry(t) if ipt_benefit_basis() == "crd" else 0.0
 
@@ -1314,9 +1823,11 @@ def pols_healthy_close(t):
     """l_h(t + 1): the population in ``healthy`` at the **end** of month t.
 
     Those staying, plus the month's recoveries, plus the share of the capped cohort sent
-    back.  This is the notes' own ``l_h(t + 1)``, the state at time ``t + 1`` - 0.995344
-    at ``t = 0`` on the anchor cell - and it is :func:`pols_healthy` ``(t + 1)`` less
-    anything the cover-cessation transfer moves in at the start of the next month.
+    back.  This is the notes' own ``l_h(t + 1)``, the state at the time point the month
+    closes on - 0.995344 at ``t = 0`` on the anchor cell - and it is :func:`pols_healthy`
+    ``(t + 1)`` less anything the cover-cessation transfer moves in at the start of the next
+    month.  :func:`pols_healthy` forms the same sum in its own cells, so that its chain is
+    one cells a month.
     """
     return pols_healthy_stay(t) + pols_itt_recovery(t) + pols_cap_return(t)
 
@@ -1327,9 +1838,11 @@ def pols_itt_close(t):
     Read out of :func:`itt_cohorts_raw` ``(t + 1)`` - the *next* month's un-transferred
     opening vector - so it travels through the cohort recursion rather than repeating its
     arithmetic.  That is what makes :func:`check_benefit_split` a real check rather than
-    an identity: a mis-indexed duration shift moves this number and not the benefit.
+    an identity: a mis-indexed duration shift moves this number and not the benefit.  Zero
+    outside cover: the claims a contract in force opens with are the state month 0 opens on,
+    and no month's close.
     """
-    if t < 0 or t >= proj_len():
+    if not is_active(t):
         return 0.0
     return sum(itt_cohorts_raw(t + 1))
 
@@ -1337,9 +1850,10 @@ def pols_itt_close(t):
 def pols_ipt_close(t):
     """l_ipt(t + 1): the population in IPT at the **end** of month t.
 
-    The survivors plus the month's entrants.  Zero throughout on the ``crd`` IPT basis.
+    The survivors plus the month's entrants, what :func:`pols_ipt_raw` ``(t + 1)`` forms in
+    its own cells.  Zero throughout on the ``crd`` IPT basis, and outside cover.
     """
-    if t < 0 or t >= proj_len():
+    if not is_active(t):
         return 0.0
     if ipt_benefit_basis() == "crd":
         return 0.0
@@ -1349,9 +1863,11 @@ def pols_ipt_close(t):
 def pols_if(t):
     """The number of policies in force at the start of month t: healthy + ITT + IPT.
 
-    The weight on the maintenance expense, and the count a reader of :func:`result_cf`
-    reconciles the rest of the row against.  It is **not** the weight on premium income,
-    which comes from :func:`pols_healthy` alone because premiums are waived in claim.
+    ``pols_if_at(t, "BEF_DECR")``: the month's new business is in it and the month's
+    transitions are not.  The weight on the maintenance expense, and the count a reader of
+    :func:`result_cf` reconciles the rest of the row against.  It is **not** the weight on
+    premium income, which comes from :func:`pols_healthy` alone because premiums are waived
+    in claim.  Zero outside cover.
     """
     return pols_healthy(t) + pols_itt(t) + pols_ipt(t)
 
@@ -1359,25 +1875,48 @@ def pols_if(t):
 def pols_if_at(t, timing):
     """The number of policies in force at a point inside month t.
 
+    ``"BEF_NB"``
+        the count carried in from month t - 1, before month t's new business:
+        :func:`pols_if` less :func:`pols_new_biz`, exactly, since new business
+        enters only in the issue month, on an empty book.  At :func:`t_entry`
+        on a point in force it is the opening population.
+
     ``"BEF_DECR"``
         the start of the month, before any transition; the same number as
         :func:`pols_if`.
 
     ``"AFT_DECR"``
         the end of the month, once deaths, PTIA claims, *résiliations* and
-        any IPT capital have been taken.  Equal to ``pols_if(t + 1)``
-        everywhere but the last month, where it is zero.
+        any IPT capital have been taken.  Equal to ``"BEF_NB"`` at t + 1,
+        which counts no new business of that month, everywhere but the last
+        month, where it is zero, the loan having expired; and zero outside
+        cover.
 
-    The intermediate points of the other models have no single-population meaning here,
-    because four states are moving at once; the ``pols_*`` cells expose them instead.
+    ``"BEF_NB"`` is the one timing running in force adds, as ``basiclife.BasicTerm_SE``
+    names it; the other two are :mod:`~.ADE_FR_S`'s, and any other raises.  The intermediate
+    points of the other models have no single-population meaning here, because four states
+    are moving at once; the ``pols_*`` cells expose them instead.
     """
+    if timing == "BEF_NB":
+        return pols_if(t) - pols_new_biz(t)
     if timing == "BEF_DECR":
         return pols_if(t)
     if timing == "AFT_DECR":
-        if t < 0 or t >= proj_len() - 1:
+        if not is_active(t) or duration_mth(t) >= loan_term_months() - 1:
             return 0.0
-        return pols_if(t + 1)
+        return pols_if_at(t + 1, "BEF_NB")
     raise ValueError("invalid timing")
+
+
+def pols_new_biz(t):
+    """The number of policies issued in month t: ``policy_count()`` in the issue month.
+
+    The issue month is the one with ``duration_mth(t) == 0``: ``t = 0`` for a contract
+    issued at the valuation date, ``t = k`` for one issued ``k`` months later.  They enter
+    healthy, and are exposed to that month's transitions.  A point already in force at the
+    valuation date has none.
+    """
+    return policy_count() if duration_mth(t) == 0 else 0.0
 
 
 def pols_exit(t):
@@ -1393,8 +1932,12 @@ def pols_exit(t):
 
 
 def pols_exit_cum(t):
-    """Cumulative exits from the model before the start of month t; zero at t = 0."""
-    if t <= 0:
+    """Cumulative exits from the model from :func:`t_entry` to the start of month t.
+
+    Zero at :func:`t_entry` and before it: the exits a contract in force made before the
+    valuation date are counted nowhere, the opening state holding the policies left.
+    """
+    if t <= t_entry():
         return 0.0
     return pols_exit_cum(t - 1) + pols_exit(t - 1)
 
@@ -1402,12 +1945,13 @@ def pols_exit_cum(t):
 def pols_maturity(t):
     """The population still in force when the loan reaches its contractual expiry.
 
-    Non-zero only in the last projected month, where all cover **and any claim in
+    Non-zero only in the loan's last month, ``duration_mth(t) = loan_term_months() - 1`` on
+    the policy clock, the frame's last row, where all cover **and any claim in
     payment** terminate without value.  Not a decrement and not a benefit - but without
     it the last month appears to lose lives with no cause and
     :func:`check_pols_roll_fwd` would not close.
     """
-    if t != proj_len() - 1:
+    if duration_mth(t) != loan_term_months() - 1:
         return 0.0
     return pols_healthy_close(t) + pols_itt_close(t) + pols_ipt_close(t)
 
@@ -1415,14 +1959,16 @@ def pols_maturity(t):
 # -- Benefits, expenses and net cash flow ------------------------------------
 
 def benefit_deces_pp(t):
-    """The Décès and PTIA capital per policy in month t: ``crd(t + 1) x quotite``.
+    """The Décès and PTIA capital per policy in month t: the closing balance x quotite.
 
-    The benefit falls at the **end** of month t, so it is written on that month's closing
-    balance ``crd(t + 1)`` - the instalment falling on the day of death being deemed due.
-    One expression for both guarantees, because they pay the identical amount - what
-    separates them is :func:`cover_deces` against :func:`cover_ptia`, not the benefit.
+    ``crd(duration_mth(t) + 1) x quotite``.  The benefit falls at the **end** of month t, so
+    it is written on that month's closing balance - the instalment falling on the day of
+    death being deemed due - and the loan's time point there is one past the policy months
+    completed at its start.  One expression for both guarantees, because they pay the
+    identical amount - what separates them is :func:`cover_deces` against
+    :func:`cover_ptia`, not the benefit.  Zero outside cover.
     """
-    return crd(t + 1) * quotite()
+    return crd(duration_mth(t) + 1) * quotite() if is_active(t) else 0.0
 
 
 def benefit_itt_pp():
@@ -1432,7 +1978,13 @@ def benefit_itt_pp():
     is 1.00 in the base run **[std]**: the model has no way to distinguish an admitted
     claim from a declined one, the only public French figures being portfolio decline
     rates by guarantee and contract type with no split between late notice, cover-age
-    breach and medical dispute.  A portfolio calibration sets it from its own register.
+    breach and medical dispute.
+
+    It scales every claim the model holds in ITT or IPT, and so those a contract in force
+    opens with, which an extract takes from a register of claims already admitted
+    (:func:`pols_itt_dur_init`).  On an extract it therefore stays at 1.00, and a portfolio
+    calibration carries the refusals to come in ``selection_load``
+    (``products/assurance_emprunteur/model-sec.md``).
     """
     return echeance() * quotite() * indemnity_ratio() * claim_admission  # noqa: F821
 
@@ -1441,12 +1993,12 @@ def claims(t, kind=None):
     """Benefit outgo in month t, by kind; the total when kind is omitted.
 
     ``"DEATH"``
-        ``crd(t + 1) x Q`` on deaths from **all three states**, while
+        :func:`benefit_deces_pp` on deaths from **all three states**, while
         :func:`cover_deces` holds.  A life dying in ITT or IPT is still a
         death claim.
 
     ``"PTIA"``
-        ``crd(t + 1) x Q`` on PTIA claims out of ``healthy``.  The same
+        :func:`benefit_deces_pp` on PTIA claims out of ``healthy``.  The same
         capital as death, on a decrement that switches off fifteen years
         earlier.
 
@@ -1458,8 +2010,8 @@ def claims(t, kind=None):
         on the ``echeance`` basis, ``ech x Q x IR`` on the IPT survivors
         **plus the month's ITT to IPT transitions** - so a life moving at
         the end of month t is paid exactly once for it.  On the ``crd``
-        basis, ``crd(t + 1) x Q`` once on every entrant, after which they
-        leave.
+        basis, :func:`benefit_deces_pp` once on every entrant, after which
+        they leave.
 
     ``"LAPSE"``, ``"MATURITY"``
         zero.  There is **no surrender value** at any time and **no
@@ -1490,21 +2042,26 @@ def claims(t, kind=None):
 
 
 def inflation_factor(t):
-    """The expense inflation factor in month t: ``(1 + pi)^(y - 1)`` **[std]**.
+    """The expense inflation factor in month t: ``(1 + pi)^(t // 12)`` **[std]**.
 
-    Steps on policy anniversaries, not monthly, which is how the notes write it.
+    On the **valuation** clock: ``t`` counts months from the valuation date, so the expense
+    loads it inflates are in the euros of the valuation date, whatever the contract's age,
+    and every point of a block inflates alike, stepping on each anniversary of the valuation
+    date (USLIB-SEC-PLAN.md D7).  :mod:`~.ADE_FR_S` steps on policy anniversaries,
+    ``(1 + pi)^(y - 1)``, which is how the notes write it; the step stays annual here and
+    only its clock moves, so on a contract issued at ``t = 0`` the two are the same.
     """
-    return (1.0 + inflation_rate) ** (policy_year(t) - 1)            # noqa: F821
+    return (1.0 + inflation_rate) ** (t // 12)                       # noqa: F821
 
 
 def expenses(t):
     """Maintenance and claim-management expense in month t **[std]**.
 
     EUR 30 per policy a year on every policy in force, plus EUR 250 a year on every claim
-    in payment, both a twelfth at a time and both inflating at 1.8 %.  No French ADE
-    expense study was retrieved; EUR 30 is about 1.8 % of the anchor cell's annual
-    premium, and the claim load reflects that an incapacity claim is medically managed
-    while a death claim is not.
+    in payment, both a twelfth at a time, in the euros of the valuation date, and both
+    inflating at 1.8 % from it.  No French ADE expense study was retrieved; EUR 30 is about
+    1.8 % of the anchor cell's annual premium, and the claim load reflects that an
+    incapacity claim is medically managed while a death claim is not.
     """
     maint = expense_maint / 12.0 * inflation_factor(t) * pols_if(t)   # noqa: F821
     claim_mgmt = (expense_claim / 12.0 * inflation_factor(t)          # noqa: F821
@@ -1537,28 +2094,41 @@ def net_cf(t):
 def check_crd_resid(t):
     """The amortisation roll-forward residual over month t; zero everywhere.
 
-    ``crd(t + 1) - (crd(t) (1 + i) - ech)``: the instalment of month t falls at its end,
-    carrying the opening balance ``crd(t)`` to the closing one ``crd(t + 1)``.  The loan
-    spine, two ways: the annuity form against the recursion.  This is the check a pasted
-    *échéancier* fails - and it also catches the wrong rate conversion, since computing
-    ``i`` as ``(1 + nominal)^(1/12) - 1`` moves the *échéance* and breaks the
-    roll-forward against the annuity form.
+    ``crd(k + 1) - (crd(k) (1 + i) - ech)`` at ``k = duration_mth(t)``: the instalment of
+    month t falls at its end, carrying the balance the month opens on to the one it closes
+    on.  The loan spine, two ways: the annuity form against the recursion.  This is the
+    check a pasted *échéancier* fails - and it also catches the wrong rate conversion, since
+    computing ``i`` as ``(1 + nominal)^(1/12) - 1`` moves the *échéance* and breaks the
+    roll-forward against the annuity form.  Zero outside cover.
     """
-    return crd(t + 1) - (crd(t) * (1.0 + loan_rate_mth()) - echeance())
+    if not is_active(t):
+        return 0.0
+    k = duration_mth(t)
+    return crd(k + 1) - (crd(k) * (1.0 + loan_rate_mth()) - echeance())
 
 
 def check_crd():
     """True when the loan amortises exactly: the roll-forward closes and crd(T) = 0.
 
     Three statements at once - ``crd(0) = capital_initial``, ``crd(T) = 0`` at the final
-    instalment, and ``crd(k) = crd(k-1)(1 + i) - ech`` at every k.  The whole product
-    hangs off the *capital restant du*, so this is the first thing that must be true.
-    :func:`check_crd_resid` gives the signed residual of the month that failed.
+    instalment, and ``crd(k) = crd(k-1)(1 + i) - ech`` at every instalment of the loan,
+    those paid before the valuation date among them.  Over the frame alone the balances of a
+    point in force are held to one another and never to the capital borrowed, and an
+    *échéance* wrong by any part of itself would pass.  The whole product hangs off the
+    *capital restant du*, so this is the first thing that must be true.
+    :func:`check_crd_resid` gives the signed residual of the month that failed, on the
+    frame.  Each is a comparison no NaN passes.  :func:`proj_len` is asked first: a loan of
+    no month, or one past its expiry, has instalments no balance rolls over, and is refused
+    by name rather than found wrong.
     """
+    proj_len()
     tol = 1e-9 * max(capital_initial(), 1.0)
-    if abs(crd(proj_len())) > tol:
+    if not abs(crd(loan_term_months())) <= tol:
         return False
-    if abs(crd(0) - capital_initial()) > tol:
+    if not abs(crd(0) - capital_initial()) <= tol:
+        return False
+    if not all(abs(crd(k + 1) - (crd(k) * (1.0 + loan_rate_mth()) - echeance())) <= tol
+               for k in range(duration_mth_init())):
         return False
     return all(abs(check_crd_resid(t)) <= tol
                for t in range(proj_len()))
@@ -1567,45 +2137,52 @@ def check_crd():
 def check_states_resid(t):
     """The four-state population identity residual at the start of month t; zero.
 
-    ``healthy + ITT + IPT + cumulative exits`` must equal the starting population in every
-    month.  This is the check that catches a leak in the cohort machinery: a mis-indexed
+    ``healthy + ITT + IPT + cumulative exits`` must equal the population on the books in
+    every month: what the opening state holds, :func:`pols_states_init`, or the policies
+    issued.  This is the check that catches a leak in the cohort machinery: a mis-indexed
     duration shift, or a cover-cessation transfer that deletes the in-claim mass instead
     of moving it, drops population with no corresponding exit and nothing else in the
-    model would notice.
+    model would notice.  Zero outside cover.
     """
+    if not is_active(t):
+        return 0.0
     return (pols_healthy(t) + pols_itt(t) + pols_ipt(t) + pols_exit_cum(t)
-            - pols_if_init())
+            - (pols_states_init() + pols_new_biz(t_entry())))
 
 
 def check_states():
     """True when the four-state population identity holds in every projected month.
 
     No argument, one bool over all t, the library-wide shape of a ``check_*`` cells;
-    :func:`check_states_resid` gives the signed residual of the month that failed.
+    :func:`check_states_resid` gives the signed residual of the month that failed.  The
+    tolerance scales with ``policy_count()``, the policies in force at the valuation date or
+    issued after it.
     """
-    return all(abs(check_states_resid(t)) <= 1e-10 * max(pols_if_init(), 1.0)
+    return all(abs(check_states_resid(t)) <= 1e-10 * max(policy_count(), 1.0)
                for t in range(proj_len()))
 
 
 def check_pols_roll_fwd_resid(t):
     """The in-force roll-forward residual in month t; zero everywhere.
 
-    ``pols_if(t) - pols_if(t+1)`` less exits and, in the last month, the expiry.
-    Inceptions, recoveries, IPT transitions and the cover-cessation transfer are absent
-    because they move lives *between* states rather than out of the policy count - which
-    is the point of running the check on the whole population rather than on one state.
+    ``pols_if(t) - pols_if_at(t+1, "BEF_NB")`` less exits and, in the last month, the
+    expiry, where the count carried into the next month is taken before its new business,
+    which is no part of month t's movement.  Inceptions, recoveries, IPT transitions and
+    the cover-cessation transfer are absent because they move lives *between* states rather
+    than out of the policy count - which is the point of running the check on the whole
+    population rather than on one state.
     """
-    return (pols_if(t) - pols_if(t + 1)
+    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB")
             - pols_exit(t) - pols_maturity(t))
 
 
 def check_pols_roll_fwd():
     """True when the in-force roll-forward closes in every projected month.
 
-    The tolerance scales with :func:`pols_if_init`, since the residual accumulates
-    rounding on that many policies.
+    The tolerance scales with ``policy_count()``, since the residual accumulates rounding on
+    that many policies, in force at the valuation date or issued after it.
     """
-    return all(abs(check_pols_roll_fwd_resid(t)) <= 1e-10 * max(pols_if_init(), 1.0)
+    return all(abs(check_pols_roll_fwd_resid(t)) <= 1e-10 * max(policy_count(), 1.0)
                for t in range(proj_len()))
 
 
@@ -1639,9 +2216,15 @@ def check_benefit_split_resid(t):
 
 
 def check_benefit_split():
-    """True when the ITT / IPT paying-mass identity holds in every projected month."""
-    scale = max(benefit_itt_pp(), 1.0) * max(pols_if_init(), 1.0)
-    return all(abs(check_benefit_split_resid(t)) <= 1e-10 * scale
+    """True when the ITT / IPT paying-mass identity holds in every projected month.
+
+    The tolerance scales with the benefit and with ``policy_count()``, the most policies it
+    is paid on.  Where their product overflows it is infinite and passes nothing.
+    :func:`proj_len` is asked first, which refuses by name a loan that has no instalment.
+    """
+    proj_len()
+    tol = 1e-10 * (max(benefit_itt_pp(), 1.0) * max(policy_count(), 1.0))
+    return all(abs(check_benefit_split_resid(t)) <= tol <= 1.7976931348623157e308
                for t in range(proj_len()))
 
 
@@ -1674,8 +2257,10 @@ def check_cover_end():
 def disc_factor(t):
     """v(t) = (1 + i)^(-(t + 1)/12): the notes' flat discount factor **[std]**.
 
-    The cash flows of month t fall at its end, time ``t + 1`` months from adhesion, so
-    ``disc_factor(0)`` discounts one month and ``disc_factor(11)`` exactly one year.
+    The cash flows of month t fall at its end, time ``t + 1`` months from the valuation
+    date, so ``disc_factor(0)`` discounts one month and ``disc_factor(11)`` exactly one
+    year.  On a contract issued at the valuation date that is the notes' month from
+    adhesion.
 
     A **companion to** the cash flow projection, not part of it: no line of
     :func:`result_cf` is discounted, and every other model in this library projects
@@ -1691,8 +2276,9 @@ def disc_factor(t):
 def pv_premiums():
     """The present value of premium income over the whole projection, at ``disc_rate``.
 
-    EUR 12 602.19 on the anchor cell, against EUR 12 588.82 for the same cover on the CRD
-    premium basis - a ratio of 1.001062, which is the calibration of the CRD scale.
+    A value at the valuation date, of the premiums from it on.  EUR 12 602.19 on the anchor
+    cell, against EUR 12 588.82 for the same cover on the CRD premium basis - a ratio of
+    1.001062, which is the calibration of the CRD scale.
     """
     return sum(premiums(t) * disc_factor(t)
                for t in range(proj_len()))
@@ -1729,14 +2315,17 @@ def pv_outgo():
 # -- Result tables -----------------------------------------------------------
 
 def result_cf():
-    """Result table of cashflows, indexed by policy month t.
+    """Result table of cashflows, one row per month ``t = 0 ... proj_len() - 1``.
 
-    ``pols_if`` is healthy plus ITT plus IPT at the start of the month.  ``pols_healthy``
-    is published beside it because it, and not ``pols_if``, is the weight on premium
-    income - the difference between the two columns is the population whose premiums are
-    waived.  ``crd`` is the loan balance at the **end** of the month, ``crd(t + 1)`` on
-    the loan's own time-point index, which is the sum insured for the Décès and PTIA
-    columns.  Nothing here is discounted; see :func:`disc_factor`.
+    Row 0 is the valuation month for every model point, so the frames of a block line up and
+    sum row by row, and a point issued after the valuation date has zeros in every column
+    until its issue month.  ``pols_if`` is healthy plus ITT plus IPT at the start of the
+    month.  ``pols_healthy`` is published beside it because it, and not ``pols_if``, is the
+    weight on premium income - the difference between the two columns is the population
+    whose premiums are waived.  ``crd`` is the loan balance at the **end** of the month,
+    ``crd(duration_mth(t) + 1)`` on the loan's own time-point index, which is the sum
+    insured for the Décès and PTIA columns.  Nothing here is discounted; see
+    :func:`disc_factor`.  The columns are :mod:`~.ADE_FR_S`'s.
     """
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
@@ -1745,7 +2334,7 @@ def result_cf():
             "pols_healthy": [pols_healthy(t) for t in ts],
             "pols_itt": [pols_itt(t) for t in ts],
             "pols_ipt": [pols_ipt(t) for t in ts],
-            "crd": [crd(t + 1) for t in ts],
+            "crd": [crd(duration_mth(t) + 1) if is_active(t) else 0.0 for t in ts],
             "premiums": [premiums(t) for t in ts],
             "claims_death": [claims(t, "DEATH") for t in ts],
             "claims_ptia": [claims(t, "PTIA") for t in ts],
@@ -1762,11 +2351,13 @@ def result_cf():
 
 
 def result_states():
-    """Result table of state movements and rates, indexed by policy month t.
+    """Result table of state movements and rates, one row per month ``t``.
 
-    The closing states are the notes' own ``l_h(t + 1)``, ``l_itt(t + 1)`` and
-    ``l_ipt(t + 1)`` - the state at the end of month t - so the worked example's table
-    can be read straight off this frame.
+    The same rows as :func:`result_cf`, ``t = 0 ... proj_len() - 1``, and
+    :mod:`~.ADE_FR_S`'s columns.  The closing states are the notes' own ``l_h(t + 1)``,
+    ``l_itt(t + 1)`` and ``l_ipt(t + 1)`` - the state at the end of month t - so the worked
+    example's table can be read straight off this frame.  Every column is 0 before issue,
+    where no table is read.
     """
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
@@ -1791,12 +2382,66 @@ def result_states():
     )
 
 
+def result_pols():
+    """Result table of policy counts, state by state, and of the amounts per policy.
+
+    The same rows as :func:`result_cf`, ``t = 0 ... proj_len() - 1``.  First the counts
+    :func:`result_cf` weights its rows by, and how they move, as
+    ``basiclife.BasicTerm_SE``'s ``result_pols`` sets them out: ``pols_if``, the count of
+    month t; ``pols_new_biz``, the part of it issued in month t, all healthy; and the three
+    states it is the sum of.  Then what moved into health at the start of the month because
+    the ITT/IPT cover had ceased, out of ITT and out of IPT; the month's movements out of
+    each state, in the notes' processing order; and the expiry of the last month.  Row by
+    row, ``pols_if`` at ``t + 1`` is ``pols_if`` less its deaths in the three states, its
+    PTIA claims, its *résiliations*, its IPT capitals and its expiry of month t, plus the
+    new business of month ``t + 1``; every other movement is between states.  Then the
+    premium and the Décès capital per policy.  Every column is 0 before issue.
+    """
+    ts = list(range(proj_len()))
+    return pd.DataFrame(                                             # noqa: F821
+        {
+            "pols_if": [pols_if(t) for t in ts],
+            "pols_new_biz": [pols_new_biz(t) for t in ts],
+            "pols_healthy": [pols_healthy(t) for t in ts],
+            "pols_itt": [pols_itt(t) for t in ts],
+            "pols_ipt": [pols_ipt(t) for t in ts],
+            "pols_itt_transfer": [pols_itt_transfer(t) for t in ts],
+            "pols_ipt_transfer": [pols_ipt_transfer(t) for t in ts],
+            "pols_death_healthy": [pols_death_healthy(t) for t in ts],
+            "pols_ptia": [pols_ptia(t) for t in ts],
+            "pols_lapse": [pols_lapse(t) for t in ts],
+            "pols_itt_inception": [pols_itt_inception(t) for t in ts],
+            "pols_itt_recovery": [pols_itt_recovery(t) for t in ts],
+            "pols_itt_to_ipt": [pols_itt_to_ipt(t) for t in ts],
+            "pols_itt_death": [pols_itt_death(t) for t in ts],
+            "pols_cap_to_ipt": [pols_cap_to_ipt(t) for t in ts],
+            "pols_cap_return": [pols_cap_return(t) for t in ts],
+            "pols_ipt_death": [pols_ipt_death(t) for t in ts],
+            "pols_ipt_capital": [pols_ipt_capital(t) for t in ts],
+            "pols_maturity": [pols_maturity(t) for t in ts],
+            "prem_pp": [prem_pp(t) for t in ts],
+            "benefit_deces_pp": [benefit_deces_pp(t) for t in ts],
+        },
+        index=pd.Index(ts, name="t"),                                # noqa: F821
+    )
+
+
 # ---------------------------------------------------------------------------
 # References
 
 data = ("Interface", ("..", "Data"), "auto")
 
 point_id = 1
+
+issue_age_min = 18
+
+issue_age_max = 64
+
+loan_term_min = 12
+
+loan_term_max = 420
+
+itt_max_days_max = 1095
 
 ptia_ratio = 0.1
 

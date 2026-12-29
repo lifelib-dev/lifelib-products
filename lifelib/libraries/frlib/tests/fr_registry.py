@@ -129,6 +129,8 @@ MODELS = {
                                  "benefit_schedule_id", "sex", "smoker",
                                  "premium_rate_id", "prem_freq", "issue_date")}),
     "ADE_FR_S": ("products/assurance_emprunteur/ADE_FR_S", MONTHLY),
+    "ADE_FR_SEC": ("products/assurance_emprunteur/ADE_FR_SEC",
+                   {**MONTHLY, "twin": "ADE_FR_S", "stage": "E"}),
     "Obseques_FR_S": ("products/obseques/Obseques_FR_S", MONTHLY),
     "Dep_FR_S": ("products/dependance/Dep_FR_S", MONTHLY),
 }
@@ -146,6 +148,10 @@ INPUT_FILES = {
         "crd_rate_table.csv", "franchise_table.csv", "itt_inception_table.csv",
         "itt_termination_table.csv", "lapse_table.csv", "model_point_table.csv",
         "mort_table.csv"},
+    "ADE_FR_SEC": {
+        "crd_rate_table.csv", "franchise_table.csv", "inforce_cohorts_sec.csv",
+        "itt_inception_table.csv", "itt_termination_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv"},
     "Dep_FR_S": {
         "cause_mix_table.csv", "lapse_table.csv", "model_point_table.csv",
         "mort_table.csv", "prevalence_table.csv", "reduction_table.csv",
