@@ -1057,7 +1057,9 @@ def proj_len():
     and the future horizon, and attained ages 18 to 74 on both age tables.  Every report and
     every check reads this cells first, so no point outside them is projected.  Each check
     is a comparison no NaN passes, a finite bound written as the largest float,
-    1.7976931348623157e308, and each Reference is printed as the compiled model types it, so
+    1.7976931348623157e308, and met by the Reference as a double, ``float()`` of it: beside
+    a number in single precision numpy casts the bound itself to an infinity, which an
+    infinite one is not past.  Each Reference is printed as the compiled model types it, so
     that the messages are the same in both engines whether it is set as an int or a float:
     one its own domain refuses through ``float()``, and a bound a point is past through
     ``int()``.  The three bounds are ints there, which a fraction set on one is cut to,
@@ -1104,7 +1106,8 @@ def proj_len():
         raise ValueError(
             f"point_id {point_id()}: duration_mth {d} is at or past the end of "
             f"cover, policy month {expiry_mth()}")
-    if not (ptia_ratio >= 0.0 and ptia_ratio <= 1.7976931348623157e308):  # noqa: F821
+    if not (ptia_ratio >= 0.0                                        # noqa: F821
+            and float(ptia_ratio) <= 1.7976931348623157e308):        # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: ptia_ratio must be a finite number, 0 or "
             f"more, not {float(ptia_ratio)}")                        # noqa: F821
@@ -1116,26 +1119,28 @@ def proj_len():
         raise ValueError(
             f"point_id {point_id()}: acc_share must be a number from 0 to 1, "
             f"not {float(acc_share)}")                               # noqa: F821
-    if not (tech_rate > -1.0 and tech_rate <= 1.7976931348623157e308):  # noqa: F821
+    if not (tech_rate > -1.0                                         # noqa: F821
+            and float(tech_rate) <= 1.7976931348623157e308):         # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: tech_rate must be a finite number above "
             f"-1, not {float(tech_rate)}")                           # noqa: F821
-    if not (tariff_drift > -1.0 and tariff_drift <= 1.7976931348623157e308):  # noqa: F821
+    if not (tariff_drift > -1.0                                      # noqa: F821
+            and float(tariff_drift) <= 1.7976931348623157e308):      # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: tariff_drift must be a finite number "
             f"above -1, not {float(tariff_drift)}")                  # noqa: F821
     if not (shock_lapse_beta >= 0.0                                  # noqa: F821
-            and shock_lapse_beta <= 1.7976931348623157e308):         # noqa: F821
+            and float(shock_lapse_beta) <= 1.7976931348623157e308):  # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: shock_lapse_beta must be a finite number, "
             f"0 or more, not {float(shock_lapse_beta)}")             # noqa: F821
-    if not (shock_lapse_g0 >= -1.7976931348623157e308                # noqa: F821
-            and shock_lapse_g0 <= 1.7976931348623157e308):           # noqa: F821
+    if not (float(shock_lapse_g0) >= -1.7976931348623157e308         # noqa: F821
+            and float(shock_lapse_g0) <= 1.7976931348623157e308):    # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: shock_lapse_g0 must be a finite number, "
             f"not {float(shock_lapse_g0)}")                          # noqa: F821
     if not (sel_lapse_lambda >= 0.0                                  # noqa: F821
-            and sel_lapse_lambda <= 1.7976931348623157e308):         # noqa: F821
+            and float(sel_lapse_lambda) <= 1.7976931348623157e308):  # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: sel_lapse_lambda must be a finite number, "
             f"0 or more, not {float(sel_lapse_lambda)}")             # noqa: F821
@@ -1143,35 +1148,38 @@ def proj_len():
         raise ValueError(
             f"point_id {point_id()}: sel_lapse_ref must be a number from 0 to "
             f"1, not {float(sel_lapse_ref)}")                        # noqa: F821
-    if not (acq_expense >= 0.0 and acq_expense <= 1.7976931348623157e308):  # noqa: F821
+    if not (acq_expense >= 0.0                                       # noqa: F821
+            and float(acq_expense) <= 1.7976931348623157e308):       # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: acq_expense must be a finite number, 0 or "
             f"more, not {float(acq_expense)}")                       # noqa: F821
     if not (maint_expense >= 0.0                                     # noqa: F821
-            and maint_expense <= 1.7976931348623157e308):            # noqa: F821
+            and float(maint_expense) <= 1.7976931348623157e308):     # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: maint_expense must be a finite number, 0 "
             f"or more, not {float(maint_expense)}")                  # noqa: F821
     if not (claim_expense >= 0.0                                     # noqa: F821
-            and claim_expense <= 1.7976931348623157e308):            # noqa: F821
+            and float(claim_expense) <= 1.7976931348623157e308):     # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: claim_expense must be a finite number, 0 "
             f"or more, not {float(claim_expense)}")                  # noqa: F821
     if not (comm_rate_init >= 0.0                                    # noqa: F821
-            and comm_rate_init <= 1.7976931348623157e308):           # noqa: F821
+            and float(comm_rate_init) <= 1.7976931348623157e308):    # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: comm_rate_init must be a finite number, 0 "
             f"or more, not {float(comm_rate_init)}")                 # noqa: F821
     if not (comm_rate_renew >= 0.0                                   # noqa: F821
-            and comm_rate_renew <= 1.7976931348623157e308):          # noqa: F821
+            and float(comm_rate_renew) <= 1.7976931348623157e308):   # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: comm_rate_renew must be a finite number, "
             f"0 or more, not {float(comm_rate_renew)}")              # noqa: F821
-    if not (expense_infl >= -1.0 and expense_infl <= 1.7976931348623157e308):  # noqa: F821
+    if not (expense_infl >= -1.0                                     # noqa: F821
+            and float(expense_infl) <= 1.7976931348623157e308):      # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: expense_infl must be a finite number, -1 "
             f"or more, not {float(expense_infl)}")                   # noqa: F821
-    if not (roll_fwd_tol >= 0.0 and roll_fwd_tol <= 1.7976931348623157e308):  # noqa: F821
+    if not (roll_fwd_tol >= 0.0                                      # noqa: F821
+            and float(roll_fwd_tol) <= 1.7976931348623157e308):      # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: roll_fwd_tol must be a finite number, 0 "
             f"or more, not {float(roll_fwd_tol)}")                   # noqa: F821
