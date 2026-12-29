@@ -1004,6 +1004,10 @@ still owes at a given date [S9]. Cardif's lexique is equivalent [S1].
   without tobacco) and may revise the **perte d'emploi rate only**, at renewal, with three months'
   notice, if the unemployment risk's actuarial characteristics justify it — the member may then
   cancel [S1][S3]. APRIL and MAIF pass on tax changes [S5][S11].
+  - Read again 2026-12-29: the *cotisations variables* notice, on the CRD, gives the same
+    guarantee in the same words at its article 11.2 [S2]. S5 names a change of taxes or of law
+    as what alters the amount (article 9.1), S10 has the rate stated in the loan offer (2.3), and
+    neither they nor S7 speak of a revision of the scale. S8 could not be fetched again.
 - Frequency and lapse mechanics: premiums payable in advance monthly, quarterly, half-yearly or
   annually [S1][S9][S11][S12]; Cardif reserves the right to change the frequency if a fraction
   falls below €15 and charges a one-off €10 file fee [S1][S3]. Non-payment follows art. L. 113-3

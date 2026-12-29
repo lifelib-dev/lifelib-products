@@ -193,7 +193,7 @@ Footnotes to [std] rows:
 | Monthly premium | €140.00, payable monthly in advance | **[std]** (7); frequency [S1] [S9] [S11] [S12] |
 | Levelling | The rate is *nivelé* over the loan term, so the cessation of the PTIA/ITT/IPT guarantees at the age limit does **not** reduce the premium | [S13] |
 | Tariff drivers | Age at adhesion, loan term, loan type, guarantees and options including the chosen *franchise*; elsewhere also occupation, smoker status and declared medical and sporting risks | [S9]; wider list [S1] [S11]; unisex tariff at one insurer [S3] |
-| Premium guarantee | Net-of-tax premium guaranteed for the whole term; revised downward on a risk-reducing change of life habits | [S1]; level for the term [S11] |
+| Premium guarantee | Net-of-tax premium guaranteed for the whole term; revised downward on a risk-reducing change of life habits | [S1], and on the CRD base [S2]; level for the term [S11] |
 | Waiver during claim | Premiums waived (or advanced and refunded) throughout an ITT/IPT/IPP claim | [S11] [S5]; refund mechanics [S1] [S9] |
 | Partial early repayment | Premium rebased on the guaranteed CRD less the amount repaid | [S9] [S10]; on the original capital elsewhere [S1] |
 | Non-payment | Group contract: exclusion 40 days after formal notice, art. L. 141-3 C. ass. | [S9] [S10]; individual contracts follow art. L. 113-3 [S1] [S5] |
