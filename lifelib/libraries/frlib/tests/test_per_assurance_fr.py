@@ -137,13 +137,36 @@ def model_files(folder):
             if p.is_file() and "__pycache__" not in p.parts}
 
 
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in PRODUCT_DIR.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
 def alt_model_point_file(model, rows, name):
     """Write a one-row model point table beside the model and point the model at it.
 
     The only way to assert that an invalid model point *raises* is to build one, and the
-    shipped table cannot hold one — every row in it has to project.  The caller is
-    responsible for deleting the file.
+    shipped table cannot hold one — every row in it has to project.  ``model`` is read
+    from a copy of the model (:func:`_copied_into`), so the table is written beside the
+    copy in ``tmp_path``; a model read from the product folder is refused, since the table
+    would be written beside the product's SEC model too.
     """
+    assert model.Data.input_dir().resolve() != PRODUCT_DIR.resolve(), (
+        "read the model from a copy (_copied_into) before writing a table beside it")
     path = model.Data.input_dir() / name
     pd.DataFrame(rows).to_csv(path, index=False)
     model.Data.model_point_file = name
@@ -219,7 +242,7 @@ def test_the_worked_example_settlement(fr_per_anchor):
 
 
 def test_the_aggregate_benefits_over_the_twelve_years(fr_per_anchor):
-    """claims_death 2,106.52, claims_early_release 6,772.42, claims_transfer 4,211.07.
+    """claims_death 2,106.52, claims_early_release 6,772.42, claims_transfer 4,208.48.
 
     These are the three figures the monthly grid **moved**, and they are recomputed
     goldens rather than the annual model's.  The annual grid produced 2,160.30, 6,878.40
@@ -229,12 +252,15 @@ def test_the_aggregate_benefits_over_the_twelve_years(fr_per_anchor):
     the annual grid paid it on; and the *split* between the three decrements moves as the
     ordered chain is walked twelve times with small steps instead of once with large ones,
     which takes deaths and releases down and transfers up.  The two effects partly cancel
-    on the transfer line, which is why it moves least.
+    on the transfer line, which is why it moves least on the grid: to 4,211.07 on the
+    annual grid's four-year indemnity window.  The five years of art. L. 224-6 charge the
+    1% through plan year 5 as well, months 24 to 35 on this cell, which takes 2.59 more
+    off it.
     """
     df = fr_per_anchor.result_cf()
     assert df["claims_death"].sum() == pytest.approx(2106.52, abs=CENT)
     assert df["claims_early_release"].sum() == pytest.approx(6772.42, abs=CENT)
-    assert df["claims_transfer"].sum() == pytest.approx(4211.07, abs=CENT)
+    assert df["claims_transfer"].sum() == pytest.approx(4208.48, abs=CENT)
     # Each is below the annual grid's figure, and by how much.
     assert df["claims_death"].sum() < 2160.30
     assert df["claims_early_release"].sum() < 6878.40
@@ -578,8 +604,10 @@ def test_an_early_release_pays_the_whole_account_value(fr_per_anchor):
 
 
 def test_the_transfer_indemnity_window_runs_from_the_first_versement(fr_per_anchor):
-    """duration_ifo = 2, so the window covers t = 0 and t = 1 and nothing after.
+    """duration_ifo = 2, so the window covers projected years 0 to 2 and nothing after.
 
+    Art. L. 224-6 makes the indemnity nil at the end of five years from the first
+    *versement*, so it is charged through plan year 5; this cell opens in plan year 3.
     Measuring it from the projection start instead would charge the indemnity for five
     projected years on a plan that is already three years old.
     """
@@ -588,35 +616,38 @@ def test_the_transfer_indemnity_window_runs_from_the_first_versement(fr_per_anch
     # duration(t) is the 0-based elapsed count the plan year opens with; plan_year(t) is
     # the 1-based label the ancienneté schedules are written in.  Both step at the
     # anniversary, not monthly.
-    assert [p.duration(t) for t in (0, 12, 24)] == [2, 3, 4]
-    assert [p.plan_year(t) for t in (0, 12, 24)] == [3, 4, 5]
+    assert [p.duration(t) for t in (0, 12, 24, 36)] == [2, 3, 4, 5]
+    assert [p.plan_year(t) for t in (0, 12, 24, 36)] == [3, 4, 5, 6]
     assert [p.duration(t) for t in (0, 11)] == [2, 2]
     # The plan-year test is EXACTLY a month test on the monthly grid, not an
     # approximation of one, because duration_ifo is a whole number of years: the window
-    # runs to 12 x (transfer_indemnity_years - 1) = 48 months from the first versement,
-    # which on this cell is months 0 to 23 and nothing after.  Identical on either grid.
-    window = 12 * (5 - 1)                        # transfer_indemnity_years - 1, in years
+    # runs to 12 x transfer_indemnity_years = 60 months from the first versement, which
+    # on this cell is months 0 to 35 and nothing after.  Identical on either grid.
+    window = 12 * 5                              # transfer_indemnity_years, in months
     for t in range(p.proj_len()):
-        assert (p.plan_year(t) < 5) == (12 * p.duration_ifo() + t < window), t
-    assert window == 48
-    for t in (0, 11, 12, 23):
+        assert (p.plan_year(t) <= 5) == (12 * p.duration_ifo() + t < window), t
+    assert window == 60
+    for t in (0, 11, 12, 23, 24, 35):
         assert p.transfer_indemnity_rate(t) == 0.01
         assert p.claims(t, "TRANSFER") / (p.pols_transfer(t) * p.av_pp(t)) == (
             pytest.approx(0.99, rel=1e-12))
-    for t in (24, 84, 143):
+    for t in (36, 84, 143):
         assert p.transfer_indemnity_rate(t) == 0.0
         assert p.claims(t, "TRANSFER") / (p.pols_transfer(t) * p.av_pp(t)) == (
             pytest.approx(1.00, rel=1e-12))
 
 
-def test_a_new_plan_carries_the_indemnity_for_four_projected_years(per_assurance):
-    """Model point 3 opens at duration 0, so its window closes at month 48."""
+def test_a_new_plan_carries_the_indemnity_for_five_projected_years(per_assurance):
+    """Model point 3 opens at duration 0, so its window closes at month 60.
+
+    Five years from the first *versement*, art. L. 224-6: plan years 1 to 5.
+    """
     p = per_assurance.Projection[3]
     assert p.duration_ifo() == 0
-    assert [p.transfer_indemnity_rate(bom(y)) for y in range(6)] == [
-        0.01, 0.01, 0.01, 0.01, 0.0, 0.0]
-    # To the month: the last covered month is 47 and the first uncovered one is 48.
-    assert [p.transfer_indemnity_rate(t) for t in (0, 36, 47, 48, 60)] == [
+    assert [p.transfer_indemnity_rate(bom(y)) for y in range(7)] == [
+        0.01, 0.01, 0.01, 0.01, 0.01, 0.0, 0.0]
+    # To the month: the last covered month is 59 and the first uncovered one is 60.
+    assert [p.transfer_indemnity_rate(t) for t in (0, 48, 59, 60, 72)] == [
         0.01, 0.01, 0.01, 0.0, 0.0]
 
 
@@ -910,7 +941,7 @@ def test_the_projection_stops_at_the_declared_horizon(per_assurance):
         assert p.check_horizon() is True, point_id
 
 
-def test_the_deduction_election_is_carried_and_inert(per_assurance):
+def test_the_deduction_election_is_carried_and_inert(per_assurance, tmp_path):
     """It changes what the holder keeps, never what the insurer pays.
 
     The anchor cell with the election flipped produces the identical cash flow table, to
@@ -924,17 +955,14 @@ def test_the_deduction_election_is_carried_and_inert(per_assurance):
     assert set(per_assurance.Data.model_point_table()["deduction_elected"]) == {
         True, False}
 
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_ded")
+    model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_ded")
     try:
-        path = alt_model_point_file(
+        alt_model_point_file(
             model, [anchor_row(deduction_elected=False)],
             "model_point_table_ded.csv")
-        try:
-            p = model.Projection[1]
-            assert p.deduction_elected() is False
-            flipped = p.result_cf()
-        finally:
-            path.unlink(missing_ok=True)
+        p = model.Projection[1]
+        assert p.deduction_elected() is False
+        flipped = p.result_cf()
     finally:
         model.close()
 
@@ -945,34 +973,28 @@ def test_the_deduction_election_is_carried_and_inert(per_assurance):
 # Model points the shipped tables must refuse
 
 
-def test_a_c3_cell_electing_capital_raises():
+def test_a_c3_cell_electing_capital_raises(tmp_path):
     """The compartment rule is enforced, not assumed - and the table cannot hold the row."""
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_c3")
+    model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_c3")
     try:
-        path = alt_model_point_file(
+        alt_model_point_file(
             model, [anchor_row(compartment="c3", exit_form="mixed")],
             "model_point_table_c3.csv")
-        try:
-            with pytest.raises(FormulaError):
-                model.Projection[1].exit_form()
-        finally:
-            path.unlink(missing_ok=True)
+        with pytest.raises(FormulaError):
+            model.Projection[1].exit_form()
     finally:
         model.close()
 
 
-def test_an_annuity_share_contradicting_the_exit_form_raises():
+def test_an_annuity_share_contradicting_the_exit_form_raises(tmp_path):
     """capital_single with a 30% annuity share is two statements, not one."""
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_share")
+    model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_share")
     try:
-        path = alt_model_point_file(
+        alt_model_point_file(
             model, [anchor_row(exit_form="capital_single", annuity_share=0.30)],
             "model_point_table_share.csv")
-        try:
-            with pytest.raises(FormulaError):
-                model.Projection[1].annuity_share()
-        finally:
-            path.unlink(missing_ok=True)
+        with pytest.raises(FormulaError):
+            model.Projection[1].annuity_share()
     finally:
         model.close()
 
@@ -1285,36 +1307,45 @@ def test_pols_if_is_the_start_of_period_count(per_assurance):
 
 
 def test_inputs_live_beside_the_model():
-    """Five external CSVs, and the glide path is one of them."""
+    """Five external CSVs, and the glide path is one of them.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's are present, as uslib's and
+    uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "allocation_grid.csv", "mort_table.csv",
                 "exit_table.csv", "annuity_factor.csv"}
-    assert expected == {p.name for p in PRODUCT_DIR.iterdir() if p.suffix == ".csv"}
+    assert expected <= {p.name for p in PRODUCT_DIR.iterdir() if p.suffix == ".csv"}
     assert model_files(MODEL_DIR) == {"__init__.py", "_system.json"}
 
 
-def test_the_glide_path_can_be_swapped_without_touching_formulas():
-    """This is what a user does with an insurer's own twenty-band ladder."""
-    src = PRODUCT_DIR / "allocation_grid.csv"
-    grid = pd.read_csv(src, index_col=["allocation_profile", "years_to_horizon"])
+def test_the_glide_path_can_be_swapped_without_touching_formulas(tmp_path):
+    """This is what a user does with an insurer's own twenty-band ladder.
+
+    The harder ladder is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
+    copy = _copied_into(tmp_path)
+    grid = pd.read_csv(tmp_path / "allocation_grid.csv",
+                       index_col=["allocation_profile", "years_to_horizon"])
     # A ladder that de-risks harder: 10 points more euro everywhere, capped at 1.
     harder = grid.copy()
     harder["euro_share"] = (harder["euro_share"] + 0.10).clip(upper=1.0)
     harder["uc_share"] = 1.0 - harder["euro_share"]
+    alt = "allocation_grid_hard.csv"
+    harder.to_csv(tmp_path / alt)
 
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_grid")
+    model = mx.read_model(copy, name="PER_FR_S_grid")
     try:
-        alt = "allocation_grid_hard.csv"
-        harder.to_csv(model.Data.input_dir() / alt)
-        try:
-            base = model.Projection[1].av_pp(143)
-            model.Data.allocation_grid_file = alt
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # More euro support means less of the 5.00% UC return, so a smaller balance.
-            assert model.Projection[1].av_pp(143) < base
-            assert model.Projection[1].check_euro_share_min() is True
-        finally:
-            (model.Data.input_dir() / alt).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].av_pp(143)
+        model.Data.allocation_grid_file = alt
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # More euro support means less of the 5.00% UC return, so a smaller balance.
+        assert model.Projection[1].av_pp(143) < base
+        assert model.Projection[1].check_euro_share_min() is True
     finally:
         model.close()
 

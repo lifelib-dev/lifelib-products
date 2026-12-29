@@ -86,7 +86,7 @@ sous risque`, the 300,000 € cap with the excess reducing the floor, cessation 
 age 75, the charge on the net amount at risk by attained age, the levy from the euro
 support first, the pro-rata split of a partial surrender, the surrender value as the
 account value with no exit charge, the `prélèvements sociaux` at 17.2% levied on the UC
-leg only at `dénouement`, and the Spirica tariff itself. Every **rate** is a
+leg only at `dénouement`, and the [S4] tariff itself. Every **rate** is a
 standardization. No insurer publishes the mortality table, the age definition, the
 loading or the margin behind a plancher tariff, no French persistency or arbitrage study
 was retrieved, and no unit-return assumption is published, so the mortality basis, the

@@ -145,19 +145,29 @@ ppb_discr_rel_pp(y) = min(max(0, pb_target_pp(y) − pb_min_pp(y)), ppb_pp(y))
 ppb_forced_pp(y)    = Σ_v { ppb_vintage_pp(y, v) : v + 8 ≤ y }
 ppb_release_pp(y)   = max(ppb_discr_rel_pp(y), ppb_forced_pp(y))
 pb_credited_pp(y)   = pb_min_pp(y) − ppb_dotation_pp(y) + ppb_release_pp(y)
-ts_net(y)           = max(tmg_rate(), ts_raw(y))
+ts_net(y)           = max(ts_guar(y), ts_raw(y))
 int_credited_mth_pp(t) = int_credited_pp(y) if is_anniv(t) else 0
 ```
 
 The last line is all the monthly grid does here: the rate is fixed for the closing
 financial year and credited at 31 December value date, so the whole of the year's
 revalorisation arrives in one month and eleven months of twelve carry none of it — which
-is also why a `dénouement` in one of those eleven is paid the account value without it.
+is also why a `dénouement` in one of those eleven is paid the account value without it, and
+is charged for its part of the year on its own.
 
 A dotation and a forced release **coexist** in the worked example's first three rows —
 this year's excess goes in while an eight-year-old vintage comes out — and where the
 forced release wins the credited rate goes *above* the target: `y = 5` wants EUR 426.99
 and must release EUR 500.00, so it credits 2.3589% against a 2.30% target.
+
+`ts_guar(y)` is the least the contract allows, and `guarantee_form` decides it. On the
+`garantie nette` it is `tmg_rate() − fee_rate()`, the TMG flooring the PB rate and the
+charge then coming off it [S1]; on the `garantie brute` it is `tmg_rate()`. So at the nil
+TMG every shipped point carries, a year whose PB does not cover the charge has a negative
+rate on the first, down to `−fee_rate()`, and a nil one on the second, where the insurer
+pays the difference as `insurer_topup_pp(y)`. The charge takes no more than the account
+holds **[std]**: withdrawals that all but empty an account cannot make the charge carry it
+below zero. No shipped year reaches its floor.
 
 Note what the invariant is not. `ts_net(y) ≥ ts_stat(y)` is **not** an invariant: a dotation
 year credits less than the statutory floor rate and that is legal, because the balance goes
@@ -167,28 +177,42 @@ exactly that at `y = 0`. `check_pb_allocation()` therefore states an allocation 
 
 ## What a mid-year `dénouement` is paid
 
-`db_pp(t) = cv_pp(t) = av_pp(t + 1)`: the claim is always the balance closing the month of
-exit. On a monthly grid that has a consequence the annual grid could not express. In the
-**anniversary month** the closing balance carries the whole year's `taux servi`, exactly
-as before. In the other **eleven months of twelve** it carries no in-year revalorisation
-at all — which is the contractual rule, the announced floor rate `pro rata temporis`
-[S1] [S2] [S3], nil at the `tmg_rate() = 0` every shipped model point carries.
+`db_pp(t) = cv_pp(t) = av_pp(t + 1) − fee_exit_pp(t)`: the claim is always struck on the
+balance closing the month of exit. On a monthly grid that has a consequence the annual grid
+could not express. In the **anniversary month** the closing balance carries the whole year's
+`taux servi`, exactly as before. In the other **eleven months of twelve** it carries no
+in-year revalorisation at all — which is the contractual rule, the announced floor rate
+`pro rata temporis` [S1] [S2] [S3], nil at the `tmg_rate() = 0` every shipped model point
+carries.
 
-That is the one place the finer grid changes an answer rather than its resolution, and it
-retires a pitfall, a sensitivity and an out-of-scope bullet the annual model carried at
-once. An annual step could only pay a March exit the following 31 December's balance,
-which is a forward-looking payment at a date it is not yet due; it did so because the exit
-and the crediting were the same instant. Measured on the anchor cell over forty years,
-that correction together with the monthly collection of instalments moves `claims_death`
-−4.14%, `claims_lapse` −0.55% and `liability_cf` −1.57%.
+`fee_exit_pp(t)` is the rest of that rule: the year's `frais de gestion` to date, which the
+notices take from a contract that closes before the 31 December it is levied on [S1] [S2]
+[S3] [S4]. It is `fee_rate()` on `pm_ytd_pp(t)`, the base run up since 1 January by a
+twelfth of each month's average balance, which December brings to `pm_avg_pp(y)`. On the
+anchor cell it is EUR 50.05 at the end of the first January and EUR 556.05 at the end of
+November, against the year's EUR 607.20. It is nil in the anniversary month, whose `taux
+servi` is net of the whole charge already. Deaths and surrenders bear it alike, and no more
+of it than the account holds; and on the `garantie brute` it is nil, the insurer bearing it
+as it bears the charge of a year without PB **[std]**. Over forty years the anchor cell's
+exits bear EUR 353.11, 0.27% of what they would otherwise be paid. No column of
+`result_cf()` shows it: the claims are net of it, and `check_av_roll_fwd()` counts it out of
+the fund with them.
 
-The **Afer variant** [S11] — the declared rate accrued `pro rata temporis`, one twelfth a
-month — is a documented alternative rather than the base, and it is the bracket on what is
-left uncertain: it gives `claims_death` −3.52%, `claims_lapse` +0.18% and `liability_cf`
-−0.88% instead. It preserves the anniversary equivalence just as exactly, because the
-year's interest still sums to `I(y)`, so nothing measurable decides between them — only
-the sources do, and they favour the floor rate: BoursoVie's credit of the annual PB to
-sums surrendered during the year is expressly conditional on the adhesion being in force
+What such an exit is paid is the one place the finer grid changes an answer rather than its
+resolution, and it retires a pitfall, a sensitivity and an out-of-scope bullet the annual
+model carried at once. An annual step could only pay a March exit the following 31
+December's balance, which is a forward-looking payment at a date it is not yet due; it did
+so because the exit and the crediting were the same instant. Measured on the anchor cell
+over forty years, that correction, the charge with it, and the monthly collection of
+instalments move `claims_death` −4.40%, `claims_lapse` −0.82% and `liability_cf` −1.84%.
+
+The **Afer variant** [S11] — the declared rate, net of the charge, accrued `pro rata
+temporis`, one twelfth a month — is a documented alternative rather than the base, and it is
+the bracket on what is left uncertain: it gives `claims_death` −3.52%, `claims_lapse` +0.18%
+and `liability_cf` −0.88% instead. It preserves the anniversary equivalence just as exactly,
+because the year's interest still sums to `I(y)`, so nothing measurable decides between them
+— only the sources do, and they favour the floor rate: BoursoVie's credit of the annual PB
+to sums surrendered during the year is expressly conditional on the adhesion being in force
 on the following 1 January [S1], which a `rachat total` is not.
 
 ## The PPB vintage ledger, and why it is a ledger
@@ -246,21 +270,21 @@ surrender-value tables insurers publish for exactly that case prove it: Suraveni
 publishes two separate checks:
 
 - `check_cliquet()` — `pb_cum_pp` is non-decreasing over each year,
-  `int_credited_pp(y) ≥ 0` and `ts_net(y) ≥ tmg_rate()`. The ledger `pb_cum_pp(t)` carries
-  a monthly index and steps once a year, in the month after the 31 December that credited
-  the PB, so the ratchet is read at the year's boundaries. **Half of this is zero by
-  construction**, because the
-  `max(tmg_rate(), …)` in `ts_net` enforces the non-negativity; it is published because the
-  constraint is a contractual fact, and a re-implementation that netted the charge against
-  the revalorisation, or carried a negative `pb_acct_pp` through to the account, would break
-  it. The ratchet half compares two independent recursions and is not by construction.
+  `pb_credited_pp(y) ≥ 0` and `int_credited_pp(y) ≥ ts_guar(y)·pm_avg_pp(y)`. The ledger
+  `pb_cum_pp(t)` carries a monthly index and steps once a year, in the month after the
+  31 December that credited the PB, so the ratchet is read at the year's boundaries. **Part
+  of this is zero by construction**, because the `max(0, …)` in `pb_min_pp` and the
+  `max(ts_guar(y), …)` in `ts_net` enforce the two inequalities; it is published because
+  they are contractual facts, and a re-implementation that carried a negative `pb_acct_pp`
+  through to the account, or passed the charge on to a `garantie brute` contract, would
+  break it. The ratchet part compares two independent recursions and is not by construction.
 - `check_guar_floor()` — the weaker and correct statement about the balance,
-  `av_pp(t) + soc_levy_cum_pp(t) ≥ guar_floor_pp(t)` at **every month**: a genuine
-  inequality that nothing in the recursions enforces, measured **before** cumulative social
-  levies because the published minimum surrender-value tables are [S1] [S2] [S3]. The floor
-  steps down once a year, at the anniversary, while the account only catches up at the same
-  date, so the monthly sweep looks at the tightest month of each year rather than at the
-  year-end alone. On the anchor cell it reaches EUR 99,061.85 at `t = 144` against
+  `av_pp(t) + soc_levy_cum_pp(t) ≥ guar_floor_pp(t)` at **every month**, measured **before**
+  cumulative social levies because the published minimum surrender-value tables are [S1]
+  [S2] [S3]. The floor takes every instalment and withdrawal the account does, so the gap
+  between the two moves at the anniversary alone, and `ts_guar(y)` keeps it from narrowing:
+  a year without PB leaves it where it was, and no number of them takes the account through
+  its floor. On the anchor cell it reaches EUR 99,061.85 at `t = 144` against
   EUR 139,600.82 — it never binds on a path with a positive `taux servi`, and knowing that
   it does not bind is the reason to check it.
 
@@ -336,8 +360,10 @@ subscription, and the floor on the year's *total* revalorisation, which is what 
 A132-2/A132-3 actually guarantees [R3] [R4] [REG-R18]. Above zero they are different
 quantities, and the product specification is explicit that the ACPR's average `taux
 technique` of 0.32% must not be substituted for a TMG [R14] (product-spec footnote 7). A
-positive-TMG cell would have to choose, so none is shipped and `insurer_topup_pp` — the
-cells that would carry the guarantee's cost to the insurer — is nil throughout. On a
+positive-TMG cell would have to choose, so none is shipped. `insurer_topup_pp`, the cells
+that carries the guarantee's cost to the insurer, is nil throughout too: at a nil TMG it
+takes a year whose PB does not cover the charge, on the `garantie brute` or on an account
+all but emptied, and no shipped year is one. On a
 monthly grid a positive TMG would also have to be credited month by month inside the year
 and squared up at 31 December against `ts_net`; no such cells is shipped either, for the
 same reason. Also out of scope, per the notes:
@@ -455,15 +481,15 @@ the opening of month 66.
 | `av_pp` leaving the year | 126,177.84 | 126,177.84 |
 | Premiums | 1,771.44 | 1,723.18 |
 | `Rachats partiels` | 2,214.30 | 2,153.97 |
-| Death claims | 862.56 | 829.63 |
-| Surrender claims | 4,613.46 | 4,561.82 |
+| Death claims | 862.56 | 827.36 |
+| Surrender claims | 4,613.46 | 4,549.36 |
 | Expenses | 339.56 | 330.31 |
-| `liability_cf` | 6,258.43 | 6,152.55 |
+| `liability_cf` | 6,258.43 | 6,137.82 |
 
 Every state figure is unchanged and every flow figure moved down, which is the whole of
 what the conversion did: the instalments are collected from a block that decrements every
 month, the expense is borne by the in force of each month, and a claim falls at the end of
-the month of exit carrying no in-year revalorisation.
+the month of exit carrying no in-year revalorisation and less the year's charge to date.
 
 The `taux servi` from a different direction —
 `0.85·fin/base + (technical share)/base − fee_rate + (PPB flow)/base` — gives
@@ -504,8 +530,9 @@ Most names carry across from the notes unchanged; these needed care.
 | `t`, `y` | (the cells argument), `proj_year(t)` | `t` is the 0-based policy **month** and `y = t // 12` the projection year. A cells that states a **financial-year account** takes `y`; a cells that states a month takes `t`; the decrement rates take `t` and return the year's annual rate. The mixed convention is deliberate — art. A132-11 builds one participation account per financial year and A132-16 counts financial years, so restating that machinery at 480 months would carry two clocks in one signature |
 | (none) | `is_anniv(t)` | `t % 12 == 11`, the 31 December of year `y` and this model's policy anniversary: where the revalorisation, the levy and the charge land whole |
 | `B(y)` | `pm_avg_pp(y)` | Not an average of anything the model computes: it is the opening balance plus each month's movement at the mid-month weight `prem_wt_mth(k) = (11.5 − k)/12`, which on a level schedule is `AV(12y) + 0.5·P(y) − 0.5·W(y)`. `av_avg_pp` would suggest it came out of `av_pp_at` |
+| `b(t)`, `f(t)` | `pm_ytd_pp(t)`, `fee_exit_pp(t)` | `pm_avg_pp` as it stands at the end of month `t`, the year to date, and the charge on it that a contract closing then bears. By month, where `fee_pp(y)` is by year, because it is the month of the exit that decides it |
 | `ŝ(y)`, `σ(y)` | `ts_stat(y)`, `ts_net(y)` | Both are **net of the management charge**. `pb_min_pp` is gross of it, and the charge is subtracted once, on the way from a PB amount to a rate |
-| (the `max`) | `ts_raw(y)`, `insurer_topup_pp(y)` | The two halves of `max(g, ·)`: what the allocation produces, and what the guarantee costs the insurer in euros when it cannot |
+| (the `max`) | `ts_raw(y)`, `ts_guar(y)`, `insurer_topup_pp(y)` | The parts of `max(ts_guar, ·)`: what the allocation produces, the least the contract allows, and what that floor costs the insurer in euros when the allocation falls short of it |
 | `Q_v(y)` | `ppb_vintage_pp(y, v)`, `ppb_vintage_release_pp(y, v)`, `ppb_ledger_pp(y)` | The ledger, the FIFO draw and the ledger's total — the last computed independently of `ppb_pp` so that the check compares two things. Both indices are financial years |
 | `W(y)`, `P(y)` | `withdrawals_pp(y)`, `prem_to_av_pp(y)` | The **year's** amounts; `withdrawals_mth_pp(t)` and `prem_to_av_mth_pp(t)` are the month's twelfth of each, and `expenses_mth_pp(t)` likewise. The `*_mth_pp` suffix marks the monthly instalment of a per-policy annual amount. `wd_prog_pp()` is the *elected* amount before the start year and the balance cap apply |
 | `q(y)`, `w(y)` | `mort_rate(t)`, `lapse_rate(t)` / `mort_rate_mth(t)`, `lapse_rate_mth(t)` | The unsuffixed name stays the **annual** rate the notes tabulate, read at `age(t)` and `policy_year(t)`; the `*_mth` companion is `1 − (1 − r)^(1/12)`, the rate actually applied in the month. Naming the monthly rate `lapse_rate` is a retired spelling the conventions suite rejects |
@@ -521,11 +548,14 @@ up to the target, FIFO order, no year-on-year cap on the rate; the per-policy at
 of a collective PPB and its split into eight equal vintages; the 0.60% management charge
 level and the `pro rata temporis` charge base; the nil TMG and nil entry charge on the
 composite; the `garantie nette` as the composite's guarantee form and its seeding at
-`av_pp_init` for an in-force cell; the **monthly grid** and the mid-month weight
+`av_pp_init` for an in-force cell; the limit of the charge to what the account holds; the
+**monthly grid** and the mid-month weight
 `(11.5 − k)/12` from which the notes' 0.5 follows; the constant-force conversion
 `1 − (1 − r)^(1/12)` of every annual decrement, since no retrieved French source states
 one; the contractual `pro rata temporis` floor rate paid to a mid-year exit, nil at a zero
-TMG, with the Afer top-up named as the documented alternative; collecting the `versement`
+TMG, with the Afer top-up named as the documented alternative; the charge such an exit
+bears, its base run up by the month, the same on a death as on a surrender, nil on the
+`garantie brute` and left out of the `compte technique`; collecting the `versement`
 and the `rachat partiel programmé` in twelve equal instalments and striking the withdrawal
 cap once a year on the year-open balance; accruing the expense a twelfth a month while the
 inflation factor steps at the anniversary; the levy base being interest net of the charge;
@@ -548,7 +578,19 @@ or accreted, a LIFO release or an overdue vintage, the statutory minimum lost ra
 allocated, the levy deferred to surrender or struck on the account, the cliquet tested as
 "the account never falls", a death-benefit uplift, and the mid-year exit taking a full
 year's rate — which is now asserted the other way round, as
-`claim_pp(t, "LAPSE") == av_pp_at(t, "AFT_WD")` in a non-anniversary month.
+`claim_pp(t, "LAPSE") == av_pp_at(t, "AFT_WD") − fee_exit_pp(t)` in a non-anniversary month.
+The charge an exit bears is held in every month of every shipped point to the closed form of
+its base, and on the anchor cell to what it comes to over forty years.
+
+No shipped path takes a year's PB below its charge, so seven tests run on paths that do, in
+a copy of the inputs. Eight years without PB leave the minimum surrender values the
+insurers print, to the cent: four tables of the `garantie nette`, which fall by the charge
+[S1] [S2] [S3] [S4], and two of the `garantie brute`, which stand still [S4] [S9]; and an
+exit between two of those values is paid on the line from one to the other. What the PB does
+not cover is borne by the account on the first form and by the insurer on the second. A TMG
+floors the PB rate on the first and the net rate on the second. The charge of an account all
+but emptied takes what is left of it and no more, at 31 December and on an exit before it.
+And `check_cliquet()` fails where a year credits less than its guarantee, or a PB below 0.
 
 Then one test per timing decision the monthly grid forced: that twelve monthly decrement
 rates compound back to the annual ones and that `pols_if(12y)` therefore reproduces the

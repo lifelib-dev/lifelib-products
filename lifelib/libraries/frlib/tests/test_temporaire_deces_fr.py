@@ -1233,12 +1233,17 @@ def test_the_shipped_tables_mark_their_own_provenance():
     tariff grid is the one real French artefact and marks its own entry cap.  Every rate
     in both is an **annual** rate; the monthly grid converts them rather than re-keying
     them, so not one input file changed in the conversion.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's six are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
     """
     import pandas as pd
 
     expected = {"model_point_table.csv", "premium_rate_table.csv", "mort_table.csv",
                 "lapse_table.csv", "freq_loading_table.csv", "benefit_schedule.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir() if p.suffix == ".csv"}
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir() if p.suffix == ".csv"}
 
     mort = pd.read_csv(MODEL_DIR.parent / "mort_table.csv", index_col="age")
     assert all(p.startswith("[std]") for p in mort["provenance"])
@@ -1265,29 +1270,84 @@ def test_the_shipped_tables_mark_their_own_provenance():
     assert "12 instalments" in freq.loc["monthly", "provenance"]
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
-    """This is what a production user does with a company or licensed mortality basis."""
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
+    """This is what a production user does with a company or licensed mortality basis.
+
+    The lighter table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    lighter = pd.read_csv(MODEL_DIR.parent / "mort_table.csv", index_col="age")
+    copy = _copied_into(tmp_path)
+    lighter = pd.read_csv(tmp_path / "mort_table.csv", index_col="age")
     lighter["mort_rate"] = lighter["mort_rate"] * 0.5
+    alt_name = "mort_table_light.csv"
+    lighter.to_csv(tmp_path / alt_name)
 
-    model = mx.read_model(MODEL_DIR, name="TD_FR_S_swap")
+    model = mx.read_model(copy, name="TD_FR_S_swap")
     try:
-        alt_name = "mort_table_light.csv"
-        lighter.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[1].result_cf()["claims_death"].sum()
-            model.Data.mort_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # Lighter mortality means fewer death claims and more premium collected.
-            assert model.Projection[1].result_cf()["claims_death"].sum() < base
-            assert model.Projection[1].result_cf()["premiums"].sum() > 31999.13
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].result_cf()["claims_death"].sum()
+        model.Data.mort_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # Lighter mortality means fewer death claims and more premium collected.
+        assert model.Projection[1].result_cf()["claims_death"].sum() < base
+        assert model.Projection[1].result_cf()["premiums"].sum() > 31999.13
     finally:
         model.close()
+
+
+def test_the_count_at_issue_is_the_model_point_s(tmp_path):
+    """``pols_if_init()`` reads the model point's ``pols_if_init`` column, as the library's
+    other models read theirs, and every count and cash flow of the point scales with it.
+
+    Every shipped point holds 1.0, so a ``pols_if_init()`` that returned 1.0 whatever the
+    table held would pass every other test here.  A copy whose point 2 holds 2.0, written
+    beside the model in ``tmp_path`` (:func:`_copied_into`), opens point 2 with two
+    policies: its counts are twice the shipped point's, exactly, since doubling is exact in
+    binary floating point, and so are its cash flows; point 1 is as shipped.
+    """
+    import pandas as pd
+
+    copy = _copied_into(tmp_path)
+    table = pd.read_csv(tmp_path / "model_point_table.csv")
+    assert (table["pols_if_init"] == 1.0).all()
+    table.loc[table["point_id"] == 2, "pols_if_init"] = 2.0
+    table.to_csv(tmp_path / "model_point_table.csv", index=False)
+    model = mx.read_model(copy, name="TD_FR_S_count")
+    shipped = mx.read_model(MODEL_DIR, name="TD_FR_S_count_shipped")
+    try:
+        p, s = model.Projection[2], shipped.Projection[2]
+        assert (p.pols_if_init(), s.pols_if_init()) == (2.0, 1.0)
+        assert [p.pols_if(t) for t in range(0, 204, 12)] == [
+            2.0 * s.pols_if(t) for t in range(0, 204, 12)]
+        got, base = p.result_cf(), s.result_cf()
+        for column in ("premiums", "claims_death", "claims_ptia", "expenses", "net_cf"):
+            assert got[column].sum() == pytest.approx(2.0 * base[column].sum(), rel=1e-14)
+        assert model.Projection[1].pols_if(24) == shipped.Projection[1].pols_if(24)
+    finally:
+        model.close()
+        shipped.close()
 
 
 def test_round_trip_is_stable(tmp_path):

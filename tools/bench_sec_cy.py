@@ -2,12 +2,13 @@
 
 Phase 2 of USLIB-SEC-PLAN.md makes each ``<Name>_US_SEC`` model compile, and its C6 asks
 what that buys: the same block run, timed on three engines, with peak memory beside each
-time (§8.1, K2).  This script is that benchmark, and each uklib, jplib, delib and krlib
-product's C step, which makes its ``<Name>_UK_SEC``, ``<Name>_JP_SEC``, ``<Name>_DE_SEC`` or
-``<Name>_KR_SEC`` compile, takes C6 from it too (UKLIB-SEC-PLAN.md U2, §5; JPLIB-SEC-PLAN.md
-J2, §5; DELIB-SEC-PLAN.md G2, §5; KRLIB-SEC-PLAN.md KR2, §5).  It is a script, not a test,
-because what it measures depends on the machine and on what else the machine is doing, so it
-reports both, and what it prints goes into the product's ``model-sec.md`` with them.
+time (§8.1, K2).  This script is that benchmark, and each uklib, jplib, delib, frlib and
+krlib product's C step, which makes its ``<Name>_UK_SEC``, ``<Name>_JP_SEC``,
+``<Name>_DE_SEC``, ``<Name>_FR_SEC`` or ``<Name>_KR_SEC`` compile, takes C6 from it too
+(UKLIB-SEC-PLAN.md U2, §5; JPLIB-SEC-PLAN.md J2, §5; DELIB-SEC-PLAN.md G2, §5;
+FRLIB-SEC-PLAN.md V2, V4; KRLIB-SEC-PLAN.md KR2, §5).  It is a script, not a test, because
+what it measures depends on the machine and on what else the machine is doing, so it reports
+both, and what it prints goes into the product's ``model-sec.md`` with them.
 
 **The engines.**  ``modelx`` reads the model folder.  ``export`` imports the
 ``<Model>_nomx`` package that modelx's ``Model.export`` writes, the pure-Python form mx2cy
@@ -85,8 +86,8 @@ Usage::
         --export-copies 10 --modelx-copies 2                        # a quick look
 
 The product is named as ``tools/build_sec_cy.py`` names it: a product directory, or a uslib,
-uklib, jplib, delib or krlib product, ``<lib>/<product>`` or its folder name alone where
-only one library's product of that name holds a ``*_SEC`` model.  ``term_life`` and
+uklib, jplib, delib, frlib or krlib product, ``<lib>/<product>`` or its folder name alone
+where only one library's product of that name holds a ``*_SEC`` model.  ``term_life`` and
 ``whole_life`` are folder names of uslib's, jplib's and krlib's products alike, ``cancer``
 of jplib's and krlib's, and ``immediate_annuity`` and ``variable_annuity`` of uslib's and
 krlib's, so a bare ``term_life`` or ``whole_life`` is refused as ambiguous, naming each
@@ -433,11 +434,11 @@ def report(name, results, engines, loops, copies, argv, collect, loads):
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="python tools/bench_sec_cy.py",
-        description="Time a compiled uslib, uklib, jplib, delib or krlib SEC model against "
-                    "its export and modelx (USLIB-SEC-PLAN.md C6).")
+        description="Time a compiled uslib, uklib, jplib, delib, frlib or krlib SEC model "
+                    "against its export and modelx (USLIB-SEC-PLAN.md C6).")
     parser.add_argument(
-        "product", help="a product directory, or a uslib, uklib, jplib, delib or krlib "
-                        "product: <lib>/<product>, or its folder name where only one "
+        "product", help="a product directory, or a uslib, uklib, jplib, delib, frlib or "
+                        "krlib product: <lib>/<product>, or its folder name where only one "
                         "library's product of that name holds a *_SEC model")
     parser.add_argument(
         "--model", help="the model folder to time (default: the product's *_SEC model)")

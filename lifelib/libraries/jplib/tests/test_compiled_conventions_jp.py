@@ -1392,8 +1392,9 @@ def _marks(test):
 
 def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     """CI's ``test`` job has a step that runs, on Python 3.11 on Linux, exactly the jplib
-    tests that reach the guard of the sums' bits, by node id, beside uklib's and delib's
-    (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md J7; DELIB-SEC-PLAN.md G7).
+    tests that reach the guard of the sums' bits, by node id, beside uklib's, krlib's and
+    frlib's (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md J7; KRLIB-SEC-PLAN.md KR7;
+    FRLIB-SEC-PLAN.md V7).
 
     A test that holds a total to ``sum``'s last bit reaches :data:`SUMS_GUARD`, directly
     or through a function of its module, and the guard skips the rest of it where ``sum()``
@@ -1409,17 +1410,17 @@ def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     either could leave a test out; and its node ids under jplib's tests must be exactly the
     tests that reach the guard, read from the sources (:func:`_guarded_tests`), each once,
     so that a test given a guard later fails here until its node id is added.  The step is
-    shared with uklib, and from krlib's first guarded test with krlib (KRLIB-SEC-PLAN.md
-    KR7), whose node ids under each library's tests that library's suite holds to its own
-    guarded tests, as this holds jplib's (J7); krlib's suite, the newest, holds every node
-    id of the step to one of the three libraries' tests, as this did before krlib's M0.
-    None may carry a ``cython`` or ``docutils`` mark, which the job installs nothing for.
-    And each must make before it first reaches the guard as many assertions as
-    :data:`HELD_BEFORE_THE_GUARD` pins for it (:func:`_held_before`), so that on 3.11 it
-    holds what rests on no ``sum``, as its skip says, and does not skip having held less.
-    It skips where the workflow is absent, as from a ``lifelib.create()`` copy, and while no
-    jplib test reaches the guard, none is pinned and the step runs no node id under jplib's
-    tests; a jplib node id there with no jplib test to hold it to fails.
+    shared with uklib, and with krlib and frlib each from its first guarded test on
+    (KRLIB-SEC-PLAN.md KR7, FRLIB-SEC-PLAN.md V7), whose node ids under each library's tests
+    that library's suite holds to its own guarded tests, as this holds jplib's (J7);
+    krlib's suite holds every node id of the step to one of the four libraries' tests, as
+    this did before krlib's M0.  None may carry a ``cython`` or ``docutils`` mark, which the
+    job installs nothing for.  And each must make before it first reaches the guard as many
+    assertions as :data:`HELD_BEFORE_THE_GUARD` pins for it (:func:`_held_before`), so that
+    on 3.11 it holds what rests on no ``sum``, as its skip says, and does not skip having
+    held less.  It skips where the workflow is absent, as from a ``lifelib.create()`` copy,
+    and while no jplib test reaches the guard, none is pinned and the step runs no node id
+    under jplib's tests; a jplib node id there with no jplib test to hold it to fails.
     """
     if not WORKFLOW.is_file():
         pytest.skip("the test job's workflow is this repository's, and it is absent")

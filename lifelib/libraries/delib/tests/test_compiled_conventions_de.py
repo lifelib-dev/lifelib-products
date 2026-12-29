@@ -1411,9 +1411,9 @@ def _marks(test):
 
 def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     """CI's ``test`` job has a step that runs, on Python 3.11 on Linux, exactly the delib
-    tests that reach the guard of the sums' bits, by node id, beside uklib's, jplib's and
-    krlib's (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md J7; KRLIB-SEC-PLAN.md KR7;
-    DELIB-SEC-PLAN.md G7).
+    tests that reach the guard of the sums' bits, by node id, beside uklib's, jplib's,
+    krlib's and frlib's (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md J7; KRLIB-SEC-PLAN.md
+    KR7; FRLIB-SEC-PLAN.md V7; DELIB-SEC-PLAN.md G7).
 
     A test that holds a total to ``sum``'s last bit reaches :data:`SUMS_GUARD`, directly
     or through a function of its module, and the guard skips the rest of it where ``sum()``
@@ -1429,16 +1429,17 @@ def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     either could leave a test out; and its node ids under delib's tests must be exactly the
     tests that reach the guard, read from the sources (:func:`_guarded_tests`), each once,
     so that a test given a guard later fails here until its node id is added.  The step is
-    shared with uklib, jplib and krlib, whose node ids each holds to its own guarded tests
-    in its own suite, as this holds delib's (G7); and krlib's suite holds every node id of
-    the step to one of the libraries' tests, where delib's are to join them with the first
-    of delib's the step runs.  None may carry a ``cython`` or ``docutils`` mark, which the
-    job installs nothing for.  And each must make before it first reaches the guard as many
-    assertions as :data:`HELD_BEFORE_THE_GUARD` pins for it (:func:`_held_before`), so that
-    on 3.11 it holds what rests on no ``sum``, as its skip says, and does not skip having
-    held less.  It skips where the workflow is absent, as from a ``lifelib.create()`` copy,
-    and while no delib test reaches the guard, none is pinned and the step runs no node id
-    under delib's tests; a delib node id there with no delib test to hold it to fails.
+    shared with uklib, jplib, krlib and frlib, whose node ids each holds to its own guarded
+    tests in its own suite, as this holds delib's (G7); and krlib's suite holds every node
+    id of the step to one of the libraries' tests, where delib's are to join them with the
+    first of delib's the step runs.  None may carry a ``cython`` or ``docutils`` mark, which
+    the job installs nothing for.  And each must make before it first reaches the guard as
+    many assertions as :data:`HELD_BEFORE_THE_GUARD` pins for it (:func:`_held_before`), so
+    that on 3.11 it holds what rests on no ``sum``, as its skip says, and does not skip
+    having held less.  It skips where the workflow is absent, as from a ``lifelib.create()``
+    copy, and while no delib test reaches the guard, none is pinned and the step runs no
+    node id under delib's tests; a delib node id there with no delib test to hold it to
+    fails.
     """
     if not WORKFLOW.is_file():
         pytest.skip("the test job's workflow is this repository's, and it is absent")

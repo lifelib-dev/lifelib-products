@@ -102,6 +102,7 @@ those in `product-spec.md`. Cells names, model-point columns and CSV headers are
 | `waiting_period_y` | int (*délai d'attente*, years) | 0 |
 | `accident_multiplier` | float (additional accidental capital, 1.00 = option off) | 1.00 |
 | `issue_date` | date | — |
+| `pols_if_init` | float, policies the model point represents | 1.0 |
 
 `premium_form` is the column a UK or US reader is most likely to get wrong, and it is the
 first entry in Known modeling pitfalls. `sex` is carried but **must not** enter pricing:
@@ -131,10 +132,10 @@ art. L. 111-7 forbids sex-based premium and benefit differences for contracts wr
 | `benefit_pp(t)` | Capital payable on a month-t death or PTIA claim | annual, on the anniversary (schedule) |
 | `mort_rate(t)` | **Annual** dependent rate of the death decrement at `age(t)` | annual, on the anniversary |
 | `ptia_rate(t)` | **Annual** dependent rate of the PTIA decrement; **0** once `age(t) ≥ ptia_end_age` | annual, on the anniversary |
-| `decr_rate(t)` | The combined annual insured decrement `mort_rate(t) + ptia_rate(t)` | annual, on the anniversary |
+| `decr_rate(t)` | The combined annual insured decrement `min(mort_rate(t) + ptia_rate(t), 1)` | annual, on the anniversary |
 | `decr_rate_mth(t)` | `1 − (1 − decr_rate(t))^(1/12)`, the monthly insured decrement applied | monthly |
-| `mort_rate_mth(t)` | `decr_rate_mth(t) × mort_rate(t) / decr_rate(t)`, the monthly death rate applied | monthly |
-| `ptia_rate_mth(t)` | `decr_rate_mth(t) × ptia_rate(t) / decr_rate(t)`, the monthly PTIA rate applied | monthly |
+| `mort_rate_mth(t)` | `decr_rate_mth(t) × mort_rate(t) / (mort_rate(t) + ptia_rate(t))`, the monthly death rate applied | monthly |
+| `ptia_rate_mth(t)` | `decr_rate_mth(t) × ptia_rate(t) / (mort_rate(t) + ptia_rate(t))`, the monthly PTIA rate applied | monthly |
 | `lapse_rate(t)` | **Annual** lapse rate of month t's policy year; **0** through the final policy year | annual, on the anniversary |
 | `lapse_rate_mth(t)` | `1 − (1 − lapse_rate(t))^(1/12)`, applied at EOM after the insured decrements | monthly |
 | `suicide_factor(t)` | Death-benefit exclusion factor; < 1 through policy year 1 only, never applied to PTIA | annual, on the anniversary |
@@ -270,7 +271,7 @@ therefore carries **no shift**, for both reasons: the rule does not reach a deat
 shift applied to a proxy that was never a homologated table would be theatre.
 
 **PTIA incidence.** No retrieved French source gives a PTIA incidence rate at any age. The model
-uses `ptia_rate(x) = ptia_ratio × mort_rate(x)` with `ptia_ratio = 0.20` **[std]** for
+uses `ptia_rate(x) = min(ptia_ratio × mort_rate(x), 1)` with `ptia_ratio = 0.20` **[std]** for
 `age(t) < ptia_end_age`, and **0** thereafter. The only public French figure that touches PTIA at
 all is an underwriting-outcome statistic — 87 % of aggravated-risk applications received a PTIA
 offer with no surprime and no exclusion, against 65 % for death [REG-R37] — which says nothing
@@ -377,7 +378,7 @@ applying it to PTIA, or applying it beyond the first year, both of which are pit
 | `B(t)` | `benefit_pp(t)`, the capital payable on a month-t claim |
 | `q_d(t)` | `mort_rate(t)`, dependent **annual** rate of the death decrement of month t's policy year |
 | `q_p(t)` | `ptia_rate(t)`, dependent **annual** rate of the PTIA decrement of the same year |
-| `q(t)` | `decr_rate(t) = q_d(t) + q_p(t)`, the combined annual insured decrement; `q_m(t)` is the monthly rate applied |
+| `q(t)` | `decr_rate(t) = min(q_d(t) + q_p(t), 1)`, the combined annual insured decrement; `q_m(t)` is the monthly rate applied |
 | `q_dm(t)`, `q_pm(t)` | `mort_rate_mth(t)`, `ptia_rate_mth(t)`: `q_m(t)` split in the ratio `q_d : q_p` — see *Monthly rates from annual assumptions* |
 | `w(t)` | `lapse_rate(t)`, the **annual** lapse rate of month t's policy year; `w = 0` through the final projected policy year **[std]** |
 | `w_m(t)` | `lapse_rate_mth(t) = 1 − (1 − w(t))^(1/12)`, applied at EOM after both insured decrements **[std order]** |
@@ -399,9 +400,9 @@ mortality proxy is an annual table by attained age, the PTIA rate is a ratio on 
 vector is by policy year. The monthly rates the recursion applies are derived from them at the
 constant-force conversion, so that twelve months compound back to **exactly** the annual rate:
 
-    q_m(t)  = 1 − (1 − q_d(t) − q_p(t))^(1/12)
+    q_m(t)  = 1 − (1 − min(q_d(t) + q_p(t), 1))^(1/12)
     q_dm(t) = q_m(t) × q_d(t) / (q_d(t) + q_p(t))          zero-safe: 0 when q_d + q_p = 0
-    q_pm(t) = q_m(t) × q_p(t) / (q_d(t) + q_p(t))          ( = ptia_ratio × q_dm(t) )
+    q_pm(t) = q_m(t) × q_p(t) / (q_d(t) + q_p(t))          ( = ptia_ratio × q_dm(t) where ptia_ratio × q_d(t) ≤ 1 )
     w_m(t)  = 1 − (1 − w(t))^(1/12)
 
 **The two insured rates are converted together and split afterwards, not converted apart.**
@@ -412,9 +413,13 @@ has to reproduce — is their **sum**. Converting each separately and adding the
 0,9952029339 against the annual 0,9952000000 at the anchor cell: an error of 2,6 × 10⁻⁶ in `l`
 at the very first anniversary and 1,0 × 10⁻⁵ by month 204, which would break both the
 anniversary equivalence and the closure split. The proportional split also keeps
-`q_pm / q_dm = ptia_ratio` exactly, so the acceleration ratio the product is built on survives
-the conversion untouched; and where the PTIA gate has closed, `q_p = 0` and the formula
-degenerates to the plain `1 − (1 − q_d)^(1/12)`.
+`q_pm / q_dm = ptia_ratio` exactly wherever `ptia_ratio × q_d ≤ 1`, the PTIA rate's own cap
+not binding, so the acceleration ratio the product is built on survives the conversion
+untouched; and where the PTIA gate has closed, `q_p = 0` and the formula
+degenerates to the plain `1 − (1 − q_d)^(1/12)`. The sum is capped at 1 in `q_m` and not in
+the split: where loaded rates take `q_d + q_p` past 1, against the recursion's requirement
+that it stay below 1, every life in force leaves through a claim in the month, shared
+between death and PTIA in the ratio `q_d : q_p`, so that `q_dm + q_pm = q_m` still holds.
 
 **No exception is made for any rate.** Unlike `uslib`'s `Term_US_S`, this product carries no
 shock lapse tied to a named date inside a policy year, so there is nothing to leave unspread;
@@ -484,7 +489,7 @@ independent single-decrement rates. Therefore they are **additive**:
     l(t+1)        = l(t) × (1 − q_dm(t) − q_pm(t)) × (1 − w_m(t)),    l(0) = 1
 
 with `q_d(t) + q_p(t) < 1` required at every `t`, and the PTIA switch-off a hard gate on the
-attained age rather than a taper: `q_p(t) = ptia_ratio × q_d(t)` if `x(t) < ptia_end_age`, else
+attained age rather than a taper: `q_p(t) = min(ptia_ratio × q_d(t), 1)` if `x(t) < ptia_end_age`, else
 `0`. Because `x(t)` steps on the anniversary, the gate closes on an anniversary too. This is what
 "the PTIA capital is an anticipated payment of the death capital, and its payment ends the
 contract" means arithmetically [S1] [S2] [S3] [S6]: a life that leaves through the PTIA decrement
@@ -582,9 +587,9 @@ spread at `1 − (1 − r)^(1/12)`, **[M]** a genuinely monthly quantity.
 6. **[A-anniv]** Compute `B(t)` from the benefit schedule, read at `policy_year(t) = dur(t) + 1`,
    and `σ(t)`, which is 0,98 through the whole of policy year 1 and 1 thereafter.
 7. **[A-spread] Decrements.** Look up the **annual** `q_d(t)`; set `q_p(t) = 0` if
-   `x(t) ≥ ptia_end_age`, else `ptia_ratio × q_d(t)`. Convert the **sum** to the month and split
-   it: `q_m = 1 − (1 − q_d − q_p)^(1/12)`, `q_dm = q_m q_d/(q_d + q_p)`,
-   `q_pm = q_m q_p/(q_d + q_p)`.
+   `x(t) ≥ ptia_end_age`, else `min(ptia_ratio × q_d(t), 1)`. Convert the **sum**, capped at
+   1, to the month and split it: `q_m = 1 − (1 − min(q_d + q_p, 1))^(1/12)`,
+   `q_dm = q_m q_d/(q_d + q_p)`, `q_pm = q_m q_p/(q_d + q_p)`.
 8. **[M] EOM — claims:** `claims_death(t)` (with `σ(t)`) and `claims_ptia(t)`, plus the claim
    expense on both, settled at the end of the **month** of claim. Claimants have already paid the
    month's instalment in step 3; this is the model's reading of "premium payment ceases at death
@@ -686,8 +691,9 @@ one is a test.
     sum that must compound back. Converting each apart,
     `(1 − (1 − q_d)^(1/12)) + (1 − (1 − q_p)^(1/12))`, misses the annual insured-decrement factor
     by 2,6 × 10⁻⁶ at the first anniversary and leaves 1,0 × 10⁻⁵ of error in `l` by month 204 —
-    enough to break the anniversary equivalence and the closure split, and enough to lose the
-    exact `q_pm / q_dm = ptia_ratio`. Convert the sum and split it in the rates' own proportion.
+    enough to break the anniversary equivalence and the closure split, and enough to lose
+    `q_pm / q_dm = ptia_ratio`, which the split keeps exact wherever `ptia_ratio × q_d ≤ 1`.
+    Convert the sum and split it in the rates' own proportion.
 16. **Spreading a contract term because the grid is finer.** The repricing, the benefit
     schedule, the suicide year, the first-year commission rate, the *constante* equivalence and
     the zero lapse of the final year are all **contractual** and land on the policy year, whole.

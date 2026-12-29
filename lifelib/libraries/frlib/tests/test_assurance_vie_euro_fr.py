@@ -144,10 +144,10 @@ MONTHS = {
 # y: (lapse_rate(12y), pols_if(12y), premiums, withdrawals, claims_death, claims_lapse,
 #     expenses, liability_cf)
 DECREMENTS = {
-    0: (0.040000, 1.000000, 2349.24, 0.00, 597.66, 4046.14, 370.20, 2664.76),
-    2: (0.080000, 0.910080, 2096.12, 0.00, 693.89, 8054.76, 360.21, 7012.73),
-    5: (0.050000, 0.738099, 1723.18, 2153.97, 829.63, 4561.82, 330.31, 6152.55),
-    8: (0.062873, 0.613775, 1422.28, 1777.85, 931.07, 4967.10, 284.49, 6538.23),
+    0: (0.040000, 1.000000, 2349.24, 0.00, 596.03, 4035.15, 370.20, 2652.14),
+    2: (0.080000, 0.910080, 2096.12, 0.00, 692.01, 8032.94, 360.21, 6989.04),
+    5: (0.050000, 0.738099, 1723.18, 2153.97, 827.36, 4549.36, 330.31, 6137.82),
+    8: (0.062873, 0.613775, 1422.28, 1777.85, 928.52, 4953.54, 284.49, 6522.13),
 }
 
 
@@ -229,7 +229,8 @@ def test_the_decrement_and_cash_flow_extract(fr_euro_anchor, y):
     figures unchanged.  The flow columns are read off ``result_cf_annual()`` - the
     monthly frame summed into its projection years - and are not: instalments are now
     collected from a block that decrements every month, expenses accrue on the in force
-    of each month, and claims fall at the end of the month of exit.
+    of each month, and claims fall at the end of the month of exit, without the year's
+    interest and less its charge to date.
     """
     lapse, pols, prem, wd, death, lapse_cl, exp, liab = DECREMENTS[y]
     p = fr_euro_anchor
@@ -292,9 +293,9 @@ def test_the_twelve_year_identities_close(fr_euro_anchor):
     The same total the other way: PB credited gross of the charge is EUR 40,538.97 less
     `frais de gestion` of EUR 8,738.15.  All of that is unchanged by the grid.  The
     fund-level identity is not, and is restated at a **month**: month 0 pays
-    100,000 + 200.00 - 0.00 + 0.00 - 0.00 - 50.24 - 340.11 = 99,809.65, which is
-    ``pols_if(1) x av_pp(1)``.  It closes in each of the 480 months, not just twelve
-    times in twelve years.
+    100,000 + 200 - 0 + 0 - 0 - 50.2132 - 339.9440 - 0.1950 = 99,809.6478, the last taken
+    off being the charge its exits bear, which is ``pols_if(1) x av_pp(1)``.  It closes in
+    each of the 480 months, not just twelve times in twelve years.
     """
     p = fr_euro_anchor
     interest = sum(p.int_credited_pp(y) for y in range(12))
@@ -314,10 +315,13 @@ def test_the_twelve_year_identities_close(fr_euro_anchor):
     # The month-0 roll-forward, term for term, at fund level.
     assert p.av(0) == pytest.approx(100000.00, abs=CENT)
     assert p.premiums(0) == pytest.approx(200.00, abs=CENT)
-    assert p.claims(0, "DEATH") == pytest.approx(50.24, abs=CENT)
-    assert p.claims(0, "LAPSE") == pytest.approx(340.11, abs=CENT)
-    assert p.av(1) == pytest.approx(99809.65, abs=CENT)
-    assert p.pols_if(1) * p.av_pp(1) == pytest.approx(99809.65, abs=CENT)
+    assert p.claims(0, "DEATH") == pytest.approx(50.2132, abs=1e-4)
+    assert p.claims(0, "LAPSE") == pytest.approx(339.9440, abs=1e-4)
+    assert p.fee_exit_pp(0) * (p.pols_death(0) + p.pols_lapse(0)) == pytest.approx(
+        0.1950, abs=1e-4)
+    assert p.liability_cf(0) == pytest.approx(221.67, abs=CENT)
+    assert p.av(1) == pytest.approx(99809.6478, abs=1e-4)
+    assert p.pols_if(1) * p.av_pp(1) == pytest.approx(99809.6478, abs=1e-4)
     assert p.check_av_roll_fwd() is True
 
 
@@ -370,12 +374,14 @@ def test_the_management_charge_is_not_deducted_twice(fr_euro_anchor):
 def test_the_management_charge_lands_whole_at_the_anniversary(fr_euro_anchor):
     """The `frais de gestion` is levied at 31 December value date, not a twelfth a month.
 
-    Its "pro rata temporis" is about the **base** - which :func:`pm_avg_pp` already
-    carries - and not about the date, and it is never a cash flow: it is a credit to the
-    `compte technique` and lives inside ``ts_net``.  The one place it is visible on the
-    monthly grid is the `garantie nette` floor, which steps down once a year.  So there
-    is no ``fee`` column and no monthly fee cells, and ``AFT_INT`` equals ``AFT_WD`` in
-    the eleven months that carry no crediting.
+    On a contract that reaches the date, its "pro rata temporis" is about the **base** -
+    which :func:`pm_avg_pp` already carries - and not about the date, and it is never a cash
+    flow: it is a credit to the `compte technique` and lives inside ``ts_net``.  The one
+    place it is visible on the monthly grid is the `garantie nette` floor, which steps down
+    once a year.  So there is no ``fee`` column and no monthly fee cells, and ``AFT_INT``
+    equals ``AFT_WD`` in the eleven months that carry no crediting.  What a contract that
+    closes before the date bears is
+    :func:`test_a_contract_closed_during_the_year_bears_the_charge_to_date`'s.
     """
     p = fr_euro_anchor
     assert "fee" not in p.result_cf().columns
@@ -731,8 +737,8 @@ def test_the_cliquet_ratchets_credited_pb_not_the_account_balance(
     p = fr_euro_anchor
     assert p.check_cliquet() is True and p.pb_cum_pp(0) == 0.0
     for y in range(12):
-        assert p.int_credited_pp(y) >= 0.0
-        assert p.ts_net(y) >= p.tmg_rate()
+        assert p.pb_credited_pp(y) >= 0.0
+        assert p.ts_net(y) >= p.ts_guar(y)
         assert p.pb_cum_pp(opens(y + 1)) == pytest.approx(
             p.pb_cum_pp(opens(y)) + p.pb_credited_pp(y), abs=1e-9)
         # The ledger steps once a year, in the month after the 31 December that credited.
@@ -746,16 +752,285 @@ def test_the_cliquet_ratchets_credited_pb_not_the_account_balance(
     assert drawdown.pb_cum_pp(opens(19)) > drawdown.pb_cum_pp(opens(9))
 
 
+# The minimum surrender values insurers print for a contract credited no PB, at the end of
+# each of its first eight years, as (guarantee_form, what is invested net of the entry
+# charge, the management charge, the values).  Those of the garantie nette fall by the
+# charge and those of the garantie brute stand still.
+PUBLISHED_MINIMA = {
+    "[S1] 0.75 %": ("net", 5000.0, 0.0075, (
+        4962.50, 4925.28, 4888.34, 4851.68, 4815.29, 4779.18, 4743.33, 4707.76)),
+    "[S2] 0.50 %": ("net", 970.0, 0.005, (
+        965.15, 960.32, 955.52, 950.75, 945.99, 941.26, 936.56, 931.87)),
+    "[S3] [S4] 0.60 %": ("net", 1000.0, 0.006, (
+        994.00, 988.03, 982.10, 976.21, 970.35, 964.53, 958.74, 952.99)),
+    "[S3] [S4] 3.00 %": ("net", 1000.0, 0.03, (
+        970.00, 940.90, 912.67, 885.29, 858.73, 832.97, 807.98, 783.74)),
+    "[S4] brute": ("gross", 1000.0, 0.006, (1000.0,) * 8),
+    "[S9] brute": ("gross", 5000.0, 0.00475, (5000.0,) * 8),
+}
+
+# Contracts drawn 12,000 in their first year, all they hold or nearly, as (the account they
+# open with, the year's versements, the TMG): the charge struck on the average balance, what
+# the account bears of it, and what the account closes the year on.  The first holds 10.00
+# past its withdrawals, the second 50.00 and the third nothing; the fourth is still paid
+# into, and holds the 10.00 for that; and the last is the first with a guaranteed 0.30 %,
+# which would leave it half the charge to bear, 18.03, where it holds 10.00.
+DRAWN_CELLS = {
+    (12010.0, 0.0, 0.0): (36.06, 10.00, 0.00),
+    (12050.0, 0.0, 0.0): (36.30, 36.30, 13.70),
+    (12000.0, 0.0, 0.0): (36.00, 0.00, 0.00),
+    (9610.0, 2400.0, 0.0): (28.86, 10.00, 0.00),
+    (12010.0, 0.0, 0.003): (36.06, 10.00, 0.00),
+}
+
+# A contract drawn all of its 12,000 in twelve instalments, at a charge of 30 % a year: by
+# month, what it holds at the close, and what an exit then bears.  It has run up 1,750.00
+# by the end of October, less than it still holds, and 1,787.50 by the end of November,
+# more.
+STEEP_CHARGE = {8: (3000.0, 1687.5), 9: (2000.0, 1750.0), 10: (1000.0, 1000.0),
+                11: (0.0, 0.0)}
+
+# More contracts for the paths no shipped point is on, each as the shipped point it changes
+# and the columns changed: the anchor cell on either garantie, without a PPB, so that no
+# release tops the year's result up; the same guaranteed 2 %; those drawn out, one of them
+# at a charge no contract has; and one for each published table.
+_NO_PPB = {"ppb_pp_init": 0.0}
+LOW_CELLS = {
+    **{(form, path): (1, {**_NO_PPB, "guarantee_form": form, "scenario_id": path})
+       for form in ("net", "gross") for path in ("loss", "short")},
+    **{(form, "tmg"): (1, {**_NO_PPB, "guarantee_form": form, "scenario_id": "loss",
+                           "tmg_rate": 0.02}) for form in ("net", "gross")},
+    **{(opening, paid, tmg): (1, {**_NO_PPB, "scenario_id": "loss", "av_pp_init": opening,
+                                  "prem_gross_pp": paid, "tmg_rate": tmg,
+                                  "wd_pp": 12000.0, "wd_start_year": 0})
+       for opening, paid, tmg in DRAWN_CELLS},
+    "steep": (1, {**_NO_PPB, "scenario_id": "loss", "av_pp_init": 12000.0,
+                  "prem_gross_pp": 0.0, "wd_pp": 12000.0, "wd_start_year": 0,
+                  "fee_rate": 0.30}),
+    **{table: (4, {**_NO_PPB, "guarantee_form": form, "scenario_id": "loss",
+                   "av_pp_init": invested, "fee_rate": charge})
+       for table, (form, invested, charge, _) in PUBLISHED_MINIMA.items()},
+}
+
+
+def _low_model(folder, name):
+    """A copy of the model holding :data:`LOW_CELLS`, and the point_id of each cell of it.
+
+    The contracts are on two paths lower than any shipped.  On ``loss`` the assets lose 1 %
+    every year, so no year has a PB; on ``short`` they earn 0.55 %, and the PB covers a part
+    of the charge.  The rows and the paths are written beside the copy, in ``folder``
+    (:func:`_copied_into`).
+    """
+    import pandas as pd
+
+    copy = _copied_into(folder)
+    beside = copy.parent
+    table = pd.read_csv(beside / "model_point_table.csv", index_col="point_id")
+    ids = {cell: 101 + i for i, cell in enumerate(LOW_CELLS)}
+    rows = [table.loc[[LOW_CELLS[cell][0]]].assign(
+                policy_id=f"FR-AVE-L{point_id}", **LOW_CELLS[cell][1]).set_axis([point_id])
+            for cell, point_id in ids.items()]
+    pd.concat(rows).rename_axis("point_id").to_csv(beside / "model_point_table_low.csv")
+    base = pd.read_csv(beside / "fin_rate_table.csv").query("scenario_id == 'base'")
+    pd.concat([base.assign(scenario_id=path, r_fin=r_fin)
+               for path, r_fin in (("loss", -0.01), ("short", 0.0055))]).to_csv(
+        beside / "fin_rate_table_low.csv", index=False)
+    model = mx.read_model(copy, name=name)
+    model.Data.model_point_file = "model_point_table_low.csv"
+    model.Data.fin_rate_file = "fin_rate_table_low.csv"
+    return model, ids
+
+
+@pytest.fixture(scope="module")
+def low(tmp_path_factory):
+    """:data:`LOW_CELLS`, projected on the paths of :func:`_low_model`: ``low(cell)``."""
+    model, ids = _low_model(tmp_path_factory.mktemp("low"), "Euro_FR_S_low")
+    yield lambda cell: model.Projection[ids[cell]]
+    model.close()
+
+
+@pytest.mark.parametrize("table", PUBLISHED_MINIMA)
+def test_years_without_pb_leave_the_minimum_values_insurers_publish(low, table):
+    """Eight years without PB are worth what the contracts' own tables print, to the cent.
+
+    The notes' pitfall 10, on both forms of the guarantee: the account of a `garantie nette`
+    falls by the management charge, taken once a year on the balance, and that of a
+    `garantie brute` stands still.  The tables are stated before social levies, and there
+    are none here, no interest being credited; and each value is the contract's capital
+    floor too, so the account stands on its floor and no lower.
+    """
+    form, invested, charge, published = PUBLISHED_MINIMA[table]
+    p = low(table)
+    assert (p.guarantee_form(), p.av_pp(0), p.fee_rate()) == (form, invested, charge)
+    values = [p.cv_pp(anniv(y)) for y in range(8)]
+    assert values == pytest.approx(published, abs=CENT)
+    assert values == pytest.approx([p.guar_floor_pp(opens(y + 1)) for y in range(8)],
+                                   abs=1e-9)
+    assert all(p.pb_credited_pp(y) == p.soc_levy_pp(y) == 0.0 for y in range(8))
+
+
+@pytest.mark.parametrize("table", PUBLISHED_MINIMA)
+def test_an_exit_between_two_published_values_is_paid_on_the_line_between_them(low, table):
+    """In a year without PB the charge runs up evenly, so a contract closed during it is
+    worth its part of the way from one published value to the next.
+
+    The notes' pitfall 12 on the insurers' own figures.  Nothing moves on these contracts
+    but the charge: after ``n`` months of a year one of the `garantie nette` has borne
+    ``n/12`` of what the 31 December will show it bearing, and one of the `garantie brute`
+    nothing.  An exit paid the account in full would bear nothing in November and the whole
+    year's charge in December.
+    """
+    form, invested, _, published = PUBLISHED_MINIMA[table]
+    p = low(table)
+    for y, (opening, closing) in enumerate(zip((invested, *published), published)):
+        for n in range(1, 13):
+            t = opens(y) + n - 1
+            due = opening - n / 12.0 * (opening - closing)
+            assert p.cv_pp(t) == pytest.approx(due, abs=CENT), (y, n)
+            assert p.db_pp(t) == p.cv_pp(t)
+            assert (p.fee_exit_pp(t) == 0.0) is (form == "gross" or n == 12)
+
+
+@pytest.mark.parametrize("form", ["net", "gross"])
+def test_who_bears_the_charge_the_pb_does_not_cover(low, form):
+    """The account does on the `garantie nette`, and the insurer on the `garantie brute`.
+
+    The anchor cell without a PPB, in each of forty years of no PB and in forty whose PB is
+    a part of the charge.  On the first form the `taux servi` is negative, ``-fee_rate()``
+    where there is no PB, and the insurer adds nothing (the notes' pitfall 1: the charge is
+    taken once).  On the second it is nil, and the insurer adds what the PB leaves
+    uncovered.  On neither does the account before levies come nearer its capital floor than
+    it opened, which is at it, and every check holds.
+    """
+    for path in ("loss", "short"):
+        p = low((form, path))
+        for y in range(PROJ_YEARS):
+            pb, fee, base = p.pb_credited_pp(y), p.fee_pp(y), p.pm_avg_pp(y)
+            assert (pb == 0.0) if path == "loss" else (0.0 < pb < fee), (path, y)
+            borne = (pb - fee, 0.0) if form == "net" else (0.0, fee - pb)
+            assert (p.int_credited_pp(y), p.insurer_topup_pp(y)) == pytest.approx(
+                borne, abs=1e-9), (path, y)
+            assert p.ts_guar(y) == (-p.fee_rate() if form == "net" else 0.0)
+            assert p.ts_net(y) == max(p.ts_guar(y), p.ts_raw(y)) <= 0.0
+            assert p.ts_net(y) * base == p.int_credited_pp(y) and p.soc_levy_pp(y) == 0.0
+            gap = p.av_pp(opens(y + 1)) - p.guar_floor_pp(opens(y + 1))
+            assert gap >= -1e-9 and (gap <= 1e-9 or path == "short"), (path, y, gap)
+        for name in CHECKS:
+            assert getattr(p, name)() is True, (path, name)
+
+
+def test_the_tmg_floors_the_pb_rate_on_one_form_and_the_net_rate_on_the_other(low):
+    """A guaranteed 2 % is 1.40 % to a `garantie nette` account and 2 % to the other's.
+
+    [S1]'s notice floors the PB rate at the TMG and takes its charge from the account
+    after; on the `garantie brute` the TMG stands after the charge.  In a year without PB
+    the insurer adds the TMG on the first form, and the TMG and the charge on the second.
+    """
+    for form, rate, added in (("net", 0.02 - 0.006, 0.02), ("gross", 0.02, 0.026)):
+        p = low((form, "tmg"))
+        for y in (0, 9, 29):
+            assert p.pb_credited_pp(y) == 0.0
+            assert p.ts_net(y) == p.ts_guar(y) == rate
+            assert p.insurer_topup_pp(y) == pytest.approx(added * p.pm_avg_pp(y), rel=1e-12)
+        for name in CHECKS:
+            assert getattr(p, name)() is True, (form, name)
+
+
+@pytest.mark.parametrize("cell", DRAWN_CELLS, ids=str)
+def test_the_charge_takes_no_more_than_the_account_holds(low, cell):
+    """An account all but emptied closes the year at 0, and never below it **[std]**.
+
+    The charge is struck on the average balance, so where 12,000 are drawn from 12,010 in
+    the year it is 0.60 % of 6,010, 36.06, for the 10.00 the withdrawals leave.  It takes
+    the 10.00 and the insurer bears the rest.  With 40 more the account bears its charge
+    whole.  Taken whole each time, it would leave the first at -26.06, and every claim after
+    it negative.  What the account holds counts the year's `versements`, and a TMG makes it
+    bear no more (:data:`DRAWN_CELLS`).
+    """
+    charge, taken, closes = DRAWN_CELLS[cell]
+    p = low(cell)
+    assert p.guarantee_form() == "net" and p.pb_credited_pp(0) == 0.0
+    assert p.fee_pp(0) == pytest.approx(charge, abs=1e-9)
+    assert p.int_credited_pp(0) == pytest.approx(-taken, abs=1e-9)
+    assert p.insurer_topup_pp(0) == pytest.approx(charge - taken, abs=1e-9)
+    assert p.av_pp(opens(1)) == pytest.approx(closes, abs=1e-9)
+    assert min(p.av_pp(t) for t in range(PROJ_LEN + 1)) > -1e-9
+    assert p.av_pp(PROJ_LEN) == pytest.approx(0.0, abs=1e-9)
+    for name in CHECKS:
+        assert getattr(p, name)() is True, name
+
+
+def test_a_year_credited_less_than_the_contract_allows_fails_the_ratchet_check(tmp_path):
+    """`check_cliquet` says so, for a rate below the guaranteed one and for a PB below 0.
+
+    The model credits neither, so each is written into a copy of it, and read off the
+    check's residual in the first year.  A rate floored at the TMG less the charge on every
+    contract passes 607.20 of charge on to one of the `garantie brute`, whose insurer owes
+    it, and takes 36.06 from one that holds 10.00.  No other check says the second in that
+    year, the capital floor falling by the whole of the charge too.  A contract of the
+    `garantie nette` that can pay its charge is credited what it was.  And of a PB of -1.00
+    the check says 1.00 on any contract.
+    """
+    model, ids = _low_model(tmp_path, "Euro_FR_S_broken")
+    contracts = [ids[cell] for cell in (("net", "loss"), ("gross", "loss"),
+                                        (12010.0, 0.0, 0.0))]
+
+    def residuals(cell, text, broken):
+        cells = model.Projection.cells[cell]
+        source = cells.formula.source
+        assert source.count(text) == 1, (cell, text)
+        cells.formula = source.replace(text, broken)
+        points = [model.Projection[point_id] for point_id in contracts]
+        found = [p.check_cliquet_resid(0) for p in points]
+        assert [p.check_cliquet() for p in points] == [abs(r) < 1e-9 for r in found]
+        model.Projection.cells[cell].formula = source
+        return found
+
+    try:
+        rate = "return max(ts_guar(y), ts_raw(y))"
+        assert residuals("ts_net", rate, rate) == pytest.approx([0.0] * 3, abs=1e-9)
+        assert residuals(
+            "ts_net", rate, "return max(tmg_rate() - fee_rate(), ts_raw(y))") == (
+            pytest.approx([0.0, 607.20, 26.06], abs=1e-9))
+        credited = "return pb_min_pp(y) - ppb_dotation_pp(y) + ppb_release_pp(y)"
+        assert residuals("pb_credited_pp", credited, "return -1.0") == pytest.approx(
+            [1.0] * 3, abs=1e-9)
+    finally:
+        model.close()
+
+
+def test_the_charge_on_an_exit_takes_no_more_than_the_account_holds(low):
+    """A contract closed during the year is paid 0 at the least, whatever it has run up.
+
+    The limit ``ts_guar`` sets on the year's charge, on an exit's.  It takes a charge above
+    16 % a year to reach it, on a contract drawn all it holds (:data:`STEEP_CHARGE`):
+    without it the claim would be below 0, and the insurer be paid to settle it.
+    """
+    p = low("steep")
+    assert p.guarantee_form() == "net" and p.fee_rate() == 0.30
+    for t, (holds, bears) in STEEP_CHARGE.items():
+        assert p.av_pp(t + 1) == pytest.approx(holds, abs=1e-9), t
+        assert p.fee_exit_pp(t) == pytest.approx(bears, abs=1e-9), t
+        assert p.cv_pp(t) == p.db_pp(t) == pytest.approx(holds - bears, abs=1e-9), t
+    assert p.fee_rate() * p.pm_ytd_pp(10) == pytest.approx(1787.5, abs=1e-9)
+    assert min(p.claims(t) for t in range(PROJ_LEN)) > -1e-9
+    assert p.check_av_roll_fwd() is True
+
+
 def test_the_death_benefit_is_the_account_value_with_no_uplift(fr_euro_anchor):
-    """DB = CV = av_pp(t+1), no uplift and no surrender penalty; and no maturity kind.
+    """DB = CV = av_pp(t+1) less the year's charge to date, no uplift and no surrender
+    penalty; and no maturity kind.
 
     The identity holds in **every** month, anniversary or not, which is what makes the
-    claim the balance its own month closes on.
+    claim the balance its own month closes on.  In the anniversary month it is that balance,
+    whose `taux servi` is net of the year's charge already.
     """
     p = fr_euro_anchor
     for t in (0, 11, 64, anniv(5), 143, 359):
-        assert p.db_pp(t) == pytest.approx(p.av_pp(t + 1), rel=1e-15)
-        assert p.cv_pp(t) == pytest.approx(p.av_pp(t + 1), rel=1e-15)
+        paid = p.av_pp(t + 1) - p.fee_exit_pp(t)
+        assert p.db_pp(t) == pytest.approx(paid, rel=1e-15)
+        assert p.cv_pp(t) == pytest.approx(paid, rel=1e-15)
+        assert (p.cv_pp(t) == p.av_pp(t + 1)) is p.is_anniv(t)
         assert p.claim_pp(t, "DEATH") == pytest.approx(p.claim_pp(t, "LAPSE"), rel=1e-15)
     with pytest.raises(FormulaError):
         p.claim_pp(0, "MATURITY")
@@ -769,7 +1044,7 @@ def test_mid_year_exits_take_no_in_year_revalorisation(fr_euro_anchor):
     year's revalorisation accrued only at the announced floor rate `pro rata temporis` -
     which at ``tmg_rate() = 0``, the value every shipped model point carries, is nil.  So
     the claim is exactly ``av_pp_at(t, "AFT_WD")``, the balance after that month's
-    instalments and nothing else.
+    instalments, less the charge it bears (the next test's) and nothing else.
 
     In the anniversary month the whole year's `taux servi` net of the levy is there, as it
     was on the annual grid.  The annual-step model this replaced gave *every* exit that
@@ -782,9 +1057,9 @@ def test_mid_year_exits_take_no_in_year_revalorisation(fr_euro_anchor):
     for t in (0, 5, 64, 70, 130, 300):
         assert p.is_anniv(t) is False
         assert p.claim_pp(t, "LAPSE") == pytest.approx(
-            p.av_pp_at(t, "AFT_WD"), rel=1e-15)
+            p.av_pp_at(t, "AFT_WD") - p.fee_exit_pp(t), rel=1e-15)
         assert p.claim_pp(t, "DEATH") == pytest.approx(
-            p.av_pp_at(t, "AFT_WD"), rel=1e-15)
+            p.av_pp_at(t, "AFT_WD") - p.fee_exit_pp(t), rel=1e-15)
     for y in (0, 5, 11):
         t = anniv(y)
         assert p.claim_pp(t, "LAPSE") - p.av_pp_at(t, "AFT_WD") == pytest.approx(
@@ -794,6 +1069,58 @@ def test_mid_year_exits_take_no_in_year_revalorisation(fr_euro_anchor):
     assert p.pols_if_at(65, "AFT_DECR") == pytest.approx(
         p.pols_if(65) * (1 - p.mort_rate_mth(65)) * (1 - p.lapse_rate_mth(65)),
         abs=1e-12)
+
+
+def test_a_contract_closed_during_the_year_bears_the_charge_to_date(assurance_vie_euro):
+    """An exit before 31 December pays the `frais de gestion` run up since 1 January.
+
+    The charge of the year falls at 31 December, when such a contract is gone, and the
+    notices take its part as it closes, `pro rata temporis` [S1] [S2] [S3] [S4], from a
+    death as from a surrender.  Every month of every shipped point is held here to the
+    closed form of what the model runs up month by month: a year's movements being level,
+    the average balance is, after ``n`` months, ``n/12`` of the balance the year opened on
+    and ``n^2/288`` of its net movement.  At ``n = 12`` that is the year's own base, and the
+    exit bears nothing, its `taux servi` being net of the whole charge.  On the `garantie
+    brute`, points 2 and 10, the insurer bears it and an exit is paid the account whole.
+    """
+    gross = []
+    for point_id in assurance_vie_euro.Data.model_point_table().index:
+        p = assurance_vie_euro.Projection[point_id]
+        rate = p.fee_rate() if p.guarantee_form() == "net" else 0.0
+        gross += [point_id] if rate == 0.0 else []
+        for t in range(PROJ_LEN):
+            y, n = t // 12, t % 12 + 1
+            base = (n / 12.0 * p.av_pp(opens(y))
+                    + n ** 2 / 288.0 * (p.prem_to_av_pp(y) - p.withdrawals_pp(y)))
+            bears = rate * base if n < 12 else 0.0
+            assert p.pm_ytd_pp(t) == pytest.approx(base, rel=1e-12), (point_id, t)
+            assert p.fee_exit_pp(t) == pytest.approx(bears, rel=1e-12), (point_id, t)
+            assert p.cv_pp(t) == p.db_pp(t) == p.av_pp(t + 1) - p.fee_exit_pp(t)
+        for y in range(PROJ_YEARS):
+            assert p.pm_ytd_pp(anniv(y)) == pytest.approx(p.pm_avg_pp(y), rel=1e-12)
+    assert gross == [2, 10]
+
+
+def test_what_the_charge_on_the_exits_comes_to(assurance_vie_euro):
+    """EUR 353.11 over forty years on the anchor cell, 0.27% of what its exits are paid.
+
+    The notes' figures.  A contract closed in January bears EUR 50.05 of the first year's
+    EUR 607.20 and one closed in November EUR 556.05.  Point 2, the same cell on the
+    `garantie brute`, has the same account in every month and the same exits, so its claims
+    are the anchor's and the whole of that charge, which its insurer bears.
+    """
+    p, gross = assurance_vie_euro.Projection[1], assurance_vie_euro.Projection[2]
+    assert [p.fee_exit_pp(0), p.fee_exit_pp(10), p.fee_pp(0)] == pytest.approx(
+        [50.05, 556.05, 607.20], abs=1e-9)
+    borne = 0.0
+    for t in range(PROJ_LEN):
+        charge = p.fee_exit_pp(t) * (p.pols_death(t) + p.pols_lapse(t))
+        assert gross.av_pp(t + 1) == p.av_pp(t + 1)
+        assert gross.claims(t) - p.claims(t) == pytest.approx(charge, abs=1e-9), t
+        borne += charge
+    assert borne == pytest.approx(353.11, abs=CENT)
+    assert borne / sum(gross.claims(t) for t in range(PROJ_LEN)) == pytest.approx(
+        0.0027, abs=5e-5)
 
 
 # ---------------------------------------------------------------------------
@@ -859,9 +1186,11 @@ def test_the_annual_layer_is_keyed_by_the_projection_year(fr_euro_anchor):
                "tech_acct_pp", "insurer_tech_share_pp", "pb_acct_pp", "pb_min_pp",
                "ts_stat", "pb_target_pp", "ppb_pp", "ppb_ledger_pp", "ppb_dotation_pp",
                "ppb_discr_rel_pp", "ppb_forced_pp", "ppb_release_pp", "pb_credited_pp",
-               "ts_raw", "ts_net", "insurer_topup_pp", "int_credited_pp", "soc_levy_pp")
+               "ts_raw", "ts_guar", "ts_net", "insurer_topup_pp", "int_credited_pp",
+               "soc_levy_pp")
     by_month = ("av_pp", "guar_floor_pp", "soc_levy_cum_pp", "pb_cum_pp", "pols_if",
-                "pols_death", "pols_lapse", "db_pp", "cv_pp", "premiums", "withdrawals",
+                "pols_death", "pols_lapse", "pm_ytd_pp", "fee_exit_pp", "db_pp", "cv_pp",
+                "premiums", "withdrawals",
                 "expenses", "int_credited", "soc_levy", "liability_cf", "net_cf",
                 "prem_to_av_mth_pp", "withdrawals_mth_pp", "expenses_mth_pp",
                 "int_credited_mth_pp", "soc_levy_mth_pp", "proj_year", "duration",
@@ -910,7 +1239,7 @@ def test_result_cf_annual_is_the_monthly_frame_regrouped(fr_euro_anchor):
     # The state column is the one the two grids still agree on; the flows are not.
     assert ann["premiums"].sum() == pytest.approx(30060.87, abs=CENT)
     assert ann["expenses"].sum() == pytest.approx(5886.79, abs=CENT)
-    assert ann["liability_cf"].sum() == pytest.approx(130122.44, abs=CENT)
+    assert ann["liability_cf"].sum() == pytest.approx(129769.34, abs=CENT)
 
 
 def test_the_expense_accrues_monthly_and_inflates_annually(fr_euro_anchor):
@@ -1017,11 +1346,13 @@ def test_the_dynamic_surrender_cap_binds_when_the_gap_is_wide():
 def test_the_shipped_variants_behave_as_their_columns_say(assurance_vie_euro):
     """Points 2, 3, 9 and 11 against the anchor cell.
 
-    The `garantie brute` (2) leaves the account path untouched and lifts only the floor, by
-    the cumulative charge.  A 2.90% target (3) drains the PPB by ``y = 6`` and then credits
-    the statutory floor rate.  The small new-business cell (9) carries a 0.50% entry charge and
-    a 0.80% management charge, and the fixed part of its expense loading dominates its
-    `compte technique`.  The grouped cell (11) scales every flow by 250 and no state at all.
+    The `garantie brute` (2) leaves the account path untouched, lifts the floor by the
+    cumulative charge and pays an exit during the year the whole of the account, which the
+    `garantie nette` does not.  A 2.90% target (3) drains the PPB by ``y = 6`` and then
+    credits the statutory floor rate.  The small new-business cell (9) carries a 0.50% entry
+    charge and a 0.80% management charge, and the fixed part of its expense loading
+    dominates its `compte technique`.  The grouped cell (11) scales every flow by 250 and no
+    state at all.
     """
     anchor = assurance_vie_euro.Projection[1]
 
@@ -1031,6 +1362,7 @@ def test_the_shipped_variants_behave_as_their_columns_say(assurance_vie_euro):
     assert gross.guar_floor_pp(opens(12)) == pytest.approx(
         anchor.guar_floor_pp(opens(12)) + 8738.15, abs=CENT)
     assert gross.guar_floor_pp(opens(12)) == pytest.approx(107800.00, abs=CENT)
+    assert gross.cv_pp(4) == gross.av_pp(5) == anchor.av_pp(5) > anchor.cv_pp(4)
 
     eager = assurance_vie_euro.Projection[3]
     assert eager.ts_target() == pytest.approx(0.0290, abs=1e-12)
@@ -1073,6 +1405,38 @@ def test_no_model_point_elects_an_avance_or_carries_a_positive_tmg(assurance_vie
         assert p.pb_min_pp(2) == pytest.approx(max(0.0, p.pb_acct_pp(2)), abs=1e-12)
         assert all(p.insurer_topup_pp(y) == 0.0 for y in (0, 9, 29))
         assert all(p.ts_net(y) == p.ts_raw(y) for y in (0, 9, 29))
+
+
+def test_a_point_with_an_avance_is_refused_by_every_report(tmp_path):
+    """:func:`avance_on` refuses an `avance` by name, and every report and check calls it.
+
+    No one cell is reached first by all of them, the monthly reports opening on
+    ``proj_len()`` and the financial-year ones on their own year-0 cells, so each calls
+    ``avance_on()`` before anything else, and each refuses such a point, naming the
+    `avance`; the other points of the same table project.  The table electing it is
+    written beside a copy of the model in ``tmp_path`` (:func:`_copied_into`).
+    """
+    import pandas as pd
+
+    copy = _copied_into(tmp_path)
+    table = pd.read_csv(tmp_path / "model_point_table.csv", index_col="point_id")
+    table.loc[1, "avance_on"] = 1
+    table.to_csv(tmp_path / "model_point_table_avance.csv")
+    model = mx.read_model(copy, name="Euro_FR_S_avance")
+    try:
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        model.Data.model_point_file = "model_point_table_avance.csv"
+        reports = sorted(name for name, cells in model.Projection.cells.items()
+                         if name.startswith(("result_", "check_")) and not cells.parameters)
+        assert len(reports) == 11
+        for name in reports:
+            with pytest.raises(FormulaError) as refused:
+                getattr(model.Projection[1], name)()
+            assert "avance terms are unpublished; no avance cell is supported" in str(
+                refused.value), name
+        assert model.Projection[2].check_ppb_clock() is True
+    finally:
+        model.close()
 
 
 # ---------------------------------------------------------------------------
@@ -1139,7 +1503,8 @@ def test_docstrings_carry_their_reference_material(assurance_vie_euro):
     proj = assurance_vie_euro.Projection.doc
     assert "Notes symbol" in proj
     for cells in ("proj_len", "model_point", "av_pp_at", "ppb_vintage_pp",
-                  "pm_avg_pp", "ts_net", "insurer_topup_pp", "lapse_dyn_add",
+                  "pm_avg_pp", "pm_ytd_pp", "fee_exit_pp", "ts_guar", "ts_net",
+                  "insurer_topup_pp", "lapse_dyn_add",
                   "proj_year", "duration", "duration_mth", "is_anniv",
                   "mort_rate_mth", "lapse_rate_mth", "prem_wt_mth",
                   "prem_to_av_mth_pp", "withdrawals_mth_pp", "expenses_mth_pp",
@@ -1149,7 +1514,7 @@ def test_docstrings_carry_their_reference_material(assurance_vie_euro):
     # docstring rather than only in the notes.
     for phrase in ("policy months", "1 - (1 - r)^(1/12)",
                    "financial-year account", "no in-year revalorisation",
-                   "(11.5 - k) / 12", "Afer reading"):
+                   "(11.5 - k) / 12", "[S11] reading"):
         assert phrase in proj
     data = assurance_vie_euro.Data.doc
     assert "TradLife_A" in data
@@ -1163,11 +1528,16 @@ def test_the_inputs_live_beside_the_model_and_mark_their_own_provenance():
     The statutory tables annexed to the arrêté du 1er août 2006 are cited in the documents
     and not redistributed here, so the shipped mortality table is INSEE-shaped and anchored
     so that ``mort_be_factor`` reproduces the notes' ``q = 0.0060`` at male age 60.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's four are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
     """
     import pandas as pd
 
     assert {"model_point_table.csv", "mort_table.csv", "lapse_table.csv",
-            "fin_rate_table.csv"} == {p.name for p in MODEL_DIR.parent.iterdir()
+            "fin_rate_table.csv"} <= {p.name for p in MODEL_DIR.parent.iterdir()
                                       if p.suffix == ".csv"}
     assert not list(MODEL_DIR.rglob("*.csv"))
     assert {p.name for p in MODEL_DIR.iterdir() if p.is_file()} == {
@@ -1193,25 +1563,47 @@ def test_the_inputs_live_beside_the_model_and_mark_their_own_provenance():
         assert list(fin[fin["scenario_id"] == scenario]["y"]) == list(range(40))
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
-    """This is what a production user does with a permitted TGH05/TGF05 basis."""
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
+    """This is what a production user does with a permitted TGH05/TGF05 basis.
+
+    The lighter table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    lighter = pd.read_csv(MODEL_DIR.parent / "mort_table.csv", index_col=["sex", "age"])
+    copy = _copied_into(tmp_path)
+    lighter = pd.read_csv(tmp_path / "mort_table.csv", index_col=["sex", "age"])
     lighter["mort_rate"] = lighter["mort_rate"] * 0.5
-    model = mx.read_model(MODEL_DIR, name="Euro_FR_S_swap")
+    alt_name = "mort_table_light.csv"
+    lighter.to_csv(tmp_path / alt_name)
+    model = mx.read_model(copy, name="Euro_FR_S_swap")
     try:
-        alt_name = "mort_table_light.csv"
-        lighter.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[1].result_cf()["claims_death"].sum()
-            model.Data.mort_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # Lighter mortality means fewer deaths and later releases of the account.
-            assert model.Projection[1].result_cf()["claims_death"].sum() < base
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].result_cf()["claims_death"].sum()
+        model.Data.mort_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # Lighter mortality means fewer deaths and later releases of the account.
+        assert model.Projection[1].result_cf()["claims_death"].sum() < base
     finally:
         model.close()
 

@@ -45,11 +45,11 @@ levels to be capped, and the retrieved contracts span 0.475% to 1.50% on the sam
 line, so a single shipped rate card would assert a market fact that does not exist.
 
 The plancher tariff is the exception and is a table, because it is the one price on this
-product that an insurer publishes: `plancher_rate_table.csv` is Spirica's own schedule,
-an annual premium per 10,000 € of `capital sous risque` by attained age, ages 12 to 74.
-It stops at 74 because the cover stops at 75; a model that extrapolated it would silently
-invent a price, which is why :func:`~.UC_FR_S.Projection.plancher_rate` raises rather
-than extends.
+product that an insurer publishes: `plancher_rate_table.csv` is one carrier's own schedule
+[S4 Annexe I], an annual premium per 10,000 € of `capital sous risque` by attained age,
+ages 12 to 74. It stops at 74 because the cover stops at 75; a model that extrapolated it
+would silently invent a price, which is why :func:`~.UC_FR_S.Projection.plancher_rate`
+raises rather than extends.
 """
 
 from modelx.serialize.jsonvalues import *
@@ -124,10 +124,10 @@ def lapse_table():
 def plancher_rate_table():
     """The garantie plancher tariff by attained age, from *plancher_rate_table.csv*.
 
-    An annual premium per 10,000 EUR of `capital sous risque`, ages 12 to 74: Spirica's
-    published schedule, the only tariff retrieved together with an explicit premium
-    formula, ``Pr = K x (PA / 10 000) x 1/52``.  It is a **price**, not a decrement, and
-    it is the only sourced quantitative table this model ships.
+    An annual premium per 10,000 EUR of `capital sous risque`, ages 12 to 74: one
+    carrier's published schedule [S4 Annexe I], the only tariff retrieved together with an
+    explicit premium formula, ``Pr = K x (PA / 10 000) x 1/52``.  It is a **price**, not a
+    decrement, and it is the only sourced quantitative table this model ships.
 
     The table stops at 74 because the cover stops at the 75th birthday.
     ``Projection.plancher_rate`` returns zero once the cover has ceased and raises if an

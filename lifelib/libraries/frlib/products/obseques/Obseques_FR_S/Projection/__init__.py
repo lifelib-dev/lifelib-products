@@ -589,12 +589,15 @@ def mort_rate(t):
     self-selects worse, and the only device standing against an applicant who knows their
     prognosis is the twelve-month waiting period.  The magnitude has no public calibration
     of any kind.
+
+    The cap puts its bound second, ``min(q, 1.0)``, so that a missing input, a NaN, stays
+    NaN, where ``min(1.0, q)`` would read it as 1.
     """
     if age(t) >= omega_age:                                          # noqa: F821
         return 1.0
     q = (mort_rate_base(age(t)) * mort_antiselect_load               # noqa: F821
          * select_uplift(t) * mort_improve_factor(t))
-    return min(1.0, q)
+    return min(q, 1.0)
 
 
 def mort_rate_mth(t):

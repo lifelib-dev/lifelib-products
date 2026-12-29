@@ -8,8 +8,8 @@ library: the workflow, ``tools/``, the requirements, ``.gitattributes``, and a p
 the repository, until it is placed here.
 
 On a pull request the ``test`` job collects every library and deselects the tests of those
-not reached, and uslib's, uklib's, jplib's, delib's and krlib's own jobs run where their
-library is reached.  A push to ``main`` and a manual run ask nothing of this: they run
+not reached, and uslib's, uklib's, jplib's, delib's, frlib's and krlib's own jobs run where
+their library is reached.  A push to ``main`` and a manual run ask nothing of this: they run
 everything.
 
 Usage::
@@ -22,9 +22,9 @@ merge commit and the tip of the branch it merges into, and from a working copy
 each path with what it reaches, then the outputs, which it also writes to the file
 ``$GITHUB_OUTPUT`` names: ``libraries``, the libraries reached, space-separated, empty for
 none; ``deselect``, pytest's ``--deselect lifelib/libraries/<lib>/`` for each library not
-reached; and ``uslib``, ``uklib``, ``jplib``, ``delib`` and ``krlib``, ``true`` or
-``false`` (:func:`outputs`).  It exits 2 where git cannot give the change or the checkout
-holds no library.  The examples below are its tests, ``python -m doctest
+reached; and ``uslib``, ``uklib``, ``jplib``, ``delib``, ``frlib`` and ``krlib``, each
+``true`` or ``false`` (:func:`outputs`).  It exits 2 where git cannot give the change or the
+checkout holds no library.  The examples below are its tests, ``python -m doctest
 tools/select_libraries.py``, which the ``changes`` job runs first.
 """
 import os
@@ -43,8 +43,10 @@ NAME = re.compile(r"[a-z][a-z0-9_]*")
 # What reaches() gives for a path that reaches every library, and for one that reaches none.
 EVERY, NONE = "*", ""
 
-# The libraries with jobs of their own beside the test job, each an output.
-GATED = ("uslib", "uklib", "jplib", "delib", "krlib")
+# The libraries with jobs of their own beside the test job, each an output of its name
+# (UKLIB-SEC-PLAN.md U7, JPLIB-SEC-PLAN.md J7, DELIB-SEC-PLAN.md G7, FRLIB-SEC-PLAN.md V7,
+# KRLIB-SEC-PLAN.md KR7).
+GATED = ("uslib", "uklib", "jplib", "delib", "frlib", "krlib")
 
 
 def reaches(path):
@@ -54,6 +56,8 @@ def reaches(path):
     'jplib'
     >>> reaches("lifelib/libraries/uslib/build_sec_cy.py")
     'uslib'
+    >>> reaches("lifelib/libraries/frlib/tests/fr_sec_support.py")
+    'frlib'
     >>> reaches("doc/source/libraries/jplib/index.md"), reaches("README.md")
     ('', '')
     >>> reaches(".github/workflows/tests.yml"), reaches("tools/check_sec_harness.py")
@@ -73,11 +77,14 @@ def reaches(path):
 def select(paths, present):
     """The libraries of ``present`` that a change to ``paths`` reaches, in order.
 
-    >>> present = ["jplib", "uklib"]
+    >>> present = ["frlib", "jplib", "uklib"]
     >>> select(["lifelib/libraries/uklib/index.md", "README.md"], present)
     ['uklib']
+    >>> paths = ["lifelib/libraries/uklib/index.md", "lifelib/libraries/frlib/index.md"]
+    >>> select(paths, present)
+    ['frlib', 'uklib']
     >>> select(["lifelib/libraries/uklib/index.md", "tools/doccheck.py"], present)
-    ['jplib', 'uklib']
+    ['frlib', 'jplib', 'uklib']
     >>> select(["doc/source/conf.py"], present)
     []
     """
@@ -89,17 +96,19 @@ def select(paths, present):
 
 def outputs(selected, present):
     """The ``changes`` job's outputs, ``{name: value}``, for the libraries ``selected`` of
-    those ``present``: ``libraries``, ``deselect``, and a flag for each of :data:`GATED`.
+    those ``present``: the libraries, pytest's ``--deselect`` for each of the others, and
+    for each library of :data:`GATED` whether it is selected, under its own name.
 
-    >>> present = ["jplib", "uklib", "uslib"]
-    >>> for key, value in outputs(["jplib"], present).items():
+    >>> present = ["frlib", "jplib", "uslib"]
+    >>> for key, value in outputs(["frlib"], present).items():
     ...     print(f"{key}={value}")
-    libraries=jplib
-    deselect=--deselect lifelib/libraries/uklib/ --deselect lifelib/libraries/uslib/
+    libraries=frlib
+    deselect=--deselect lifelib/libraries/jplib/ --deselect lifelib/libraries/uslib/
     uslib=false
     uklib=false
-    jplib=true
+    jplib=false
     delib=false
+    frlib=true
     krlib=false
     >>> present = ["jplib", "krlib", "uslib"]
     >>> for key, value in outputs(["krlib"], present).items():
@@ -110,10 +119,17 @@ def outputs(selected, present):
     uklib=false
     jplib=false
     delib=false
+    frlib=false
     krlib=true
+    >>> outputs(["jplib"], present)["jplib"], outputs(["uklib"], ["uklib"])["deselect"]
+    ('true', '')
     >>> found = outputs(select(["tools/check_sec_harness.py"], present), present)
     >>> found["jplib"], found["krlib"], found["uklib"]
     ('true', 'true', 'false')
+    >>> present = ["delib", "frlib", "jplib", "krlib", "uklib", "uslib"]
+    >>> every = outputs(select([".github/workflows/tests.yml"], present), present)
+    >>> sorted(name for name in GATED if every[name] == "true") == present
+    True
     >>> outputs([], present)["libraries"], outputs([], present)["krlib"]
     ('', 'false')
     """

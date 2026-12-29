@@ -18,16 +18,20 @@ each kind of finding is shown here on a small pair of synthetic files written to
 * each rule of the product specs, in either file: a statement there that is not a
   definition, an assignment to plain names or an assignment's documentation fails, with
   its line; so does a name bound there, by any means, that either file binds outside
-  them, and a ``global`` declaration there of such a name; and what the rules allow
-  passes, a comprehension's loop variable and a function's local among it, which bind no
-  name of the module;
+  them, or that the module holds before its code runs, a builtin, ``__builtins__`` or
+  ``__file__``, and a ``global`` declaration there of such a name; and what the rules
+  allow passes, a comprehension's loop variable and a function's local among it, which
+  bind no name of the module;
 * ``DIVERGENCES``: an entry whose name no longer differs fails, and so does one with no
   reason, and one with its reason is reported as allowed.
 
-One more test runs the check on the repository's two files, as CI's ``test`` job does.
-The tool is the source repository's, outside the library, so it is loaded by its path,
-under a module name of its own, and every test skips, with the reason, where it is absent,
-as from a ``lifelib.create()`` copy.
+No test runs the check on the repository's two files: uslib's is another library's, and a
+library's tests read none of another library's files (CLAUDE.md).  CI's ``test`` job runs
+it as a step, on every pull request whatever it changes, and
+``test_compiled_conventions_uk.py`` holds the job to that step.  The tool is the source
+repository's, outside the library, so it is loaded by its path, under a module name of its
+own, and every test skips, with the reason, where it is absent, as from a
+``lifelib.create()`` copy.
 """
 import importlib.util
 
@@ -121,11 +125,9 @@ def check():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     # The repository's deliberate divergences name what the repository's harnesses hold,
-    # krlib's FINGERPRINT_RTOL among them, which no synthetic file holds: each would read
-    # as stale, or as naming no copy, in every synthetic comparison.  So the tests run on
-    # none, each that needs one setting its own, and the repository's are kept for a test
-    # that reads the repository's files.
-    module.REPOSITORY_DIVERGENCES = module.DIVERGENCES
+    # krlib's FINGERPRINT_RTOL among them, which no synthetic file holds: one that reached
+    # uklib's copy would read as stale in every synthetic comparison.  So the tests run on
+    # none, each that needs one setting its own.
     module.DIVERGENCES = {}
     return module
 
@@ -348,6 +350,24 @@ REFUSED = {
         "def _outer():\n    def _inner():\n        global twin_mismatches\n"
         "        twin_mismatches = None\n    return _inner",
         "def _outer():", "'twin_mismatches' is declared global here"),
+    "rebinds a builtin by definition": (
+        "def all(values):\n    return True", "def all(values):",
+        "'all' is bound here, and bound outside the product specs (Python's builtins)"),
+    "rebinds a builtin by assignment": (
+        "abs = round", "abs = round",
+        "'abs' is bound here, and bound outside the product specs (Python's builtins)"),
+    "declares a builtin global": (
+        "def _hook():\n    global sorted\n    sorted = list", "def _hook():",
+        "'sorted' is declared global here, and bound outside the product specs "
+        "(Python's builtins)"),
+    "rebinds __builtins__": (
+        '__builtins__ = {"sorted": list}', '__builtins__ = {"sorted": list}',
+        "'__builtins__' is bound here, and bound outside the product specs "
+        "(the module's import)"),
+    "rebinds __file__": (
+        '__file__ = "elsewhere.py"', '__file__ = "elsewhere.py"',
+        "'__file__' is bound here, and bound outside the product specs "
+        "(the module's import)"),
 }
 
 
@@ -363,7 +383,8 @@ def test_the_product_specs_hold_no_other_statement_and_no_shared_name(
     """Each statement the product specs may not hold fails the check, in either file,
     with its line: a statement that is not a definition, an assignment to plain names, or
     the string that documents an assignment; a name the product specs bind, in whatever
-    way, that the harness binds outside them; and a ``global`` declaration of one."""
+    way, that the harness binds outside them or the module holds before its code runs;
+    and a ``global`` declaration of one."""
     statement, line, said = REFUSED[case]
     paths = _with_specs(tmp_path, lib, statement)
     number = _line(paths[lib == "uklib"].read_text(encoding="utf-8"), line,
@@ -479,19 +500,3 @@ def test_a_divergence_with_its_reason_is_reported_as_allowed(check, capsys, tmp_
     code, out = _run(check, capsys, _differing(tmp_path))
     assert code == 0, out
     assert "allowed: twin_mismatches: uklib's T1 drops the limit" in out, out
-
-
-def test_the_repository_s_two_harnesses_agree_and_keep_to_the_rules(check, capsys,
-                                                                    monkeypatch):
-    """The check CI's ``test`` job runs, on the repository's two files, uslib's harness and
-    uklib's copy, with the repository's divergences: they agree outside their product
-    specs, and the product specs of each keep to their rules.  The two are named, since the
-    job's run with no argument compares every copy, and another library's is not this
-    suite's to read (CLAUDE.md)."""
-    for path in (check.USLIB, check.UKLIB):
-        if not path.is_file():
-            pytest.skip(f"{path.name} is absent: the check reads both libraries' harnesses")
-    monkeypatch.setattr(check, "DIVERGENCES", check.REPOSITORY_DIVERGENCES)
-    code, out = _run(check, capsys, [check.USLIB, check.UKLIB])
-    assert code == 0, out
-    assert "agree outside their product specs" in out, out

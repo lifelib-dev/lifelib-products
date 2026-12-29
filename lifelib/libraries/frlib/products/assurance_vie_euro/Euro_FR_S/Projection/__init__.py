@@ -122,6 +122,8 @@ W(y)                       withdrawals_pp(y)               `Rachats partiels`, y
 (the weights)              prem_wt_mth(k)                  Mid-month weight, sums to 0.5
 B(y)                       pm_avg_pp(y)                    `Pro rata temporis` base
 c, F(y)                    fee_rate(), fee_pp(y)           `Frais de gestion sur encours`
+b(t)                       pm_ytd_pp(t)                    B(y) run up to the end of t
+f(t)                       fee_exit_pp(t)                  Charge on an exit in month t
 E(y)                       expenses_pp(y)                  Insurer expenses, year y
 (instalment)               expenses_mth_pp(t)              One twelfth of it, month t
 r(y)                       r_fin(y)                        Fund financial return
@@ -143,7 +145,8 @@ R(y)                       ppb_release_pp(y)               max of the two
 X(y)                       pb_credited_pp(y)               PB credited, gross of F(y)
 (before the floor)         ts_raw(y)                       Rate that implies
 g                          tmg_rate()                      `Taux minimum garanti`
-(the floor's cost)         insurer_topup_pp(y)             What the TMG costs the insurer
+(the floor)                ts_guar(y)                      Least rate the contract allows
+(the floor's cost)         insurer_topup_pp(y)             What it costs the insurer
 sigma(y)                   ts_net(y)                       `Taux servi` credited
 s^(y)                      ts_stat(y)                      Statutory floor rate
 I(y)                       int_credited_pp(y)              Net revalorisation credited
@@ -195,12 +198,13 @@ way from the PB amount to the rate the account actually grows by. Applying
 ``(1 + ts_net) (1 - fee_rate)`` afterwards would cost the policyholder 0.60% a year that
 was already taken.
 
-``ts_raw`` and ``insurer_topup_pp`` are the two halves of the notes'
-``max(tmg_rate, ...)``. ``ts_raw`` is what the allocation alone produces; ``ts_net`` is
-that floored at the TMG; and ``insurer_topup_pp`` is the difference in euros — what the
-guarantee costs the insurer out of its own resources in a year the allocation cannot
-fund it. It is nil on every model point shipped here, and see below for why no
-positive-TMG cell is shipped.
+``ts_raw``, ``ts_guar`` and ``insurer_topup_pp`` are the parts of the notes'
+``max(ts_guar, ...)``. ``ts_raw`` is what the allocation alone produces; ``ts_guar`` is
+the least the contract allows, the TMG on the `garantie brute` and the TMG **less the
+charge** on the `garantie nette`; ``ts_net`` is the greater of the two; and
+``insurer_topup_pp`` is the difference in euros — what the guarantee costs the insurer
+out of its own resources in a year the allocation cannot fund it. It is nil on every
+model point shipped here, and see below for why no positive-TMG cell is shipped.
 
 ``withdrawals`` is an **owner election, not a claim**. A `rachat partiel` is money the
 policyholder asked for out of a balance the policyholder owns; a `rachat total` is the
@@ -215,26 +219,30 @@ argument that produces it, and the decrement that produces it is the library's
 .. rubric:: What a mid-year `dénouement` is paid
 
 **A death or `rachat total` in a non-anniversary month is paid the `épargne acquise`
-with no in-year revalorisation.** ``db_pp(t) = cv_pp(t) = av_pp(t + 1)`` is unchanged as
-a formula — the claim is always struck on the balance closing the month of exit — but on
-a monthly grid that balance carries the year's `taux servi` only in the anniversary
-month. The other eleven months carry the contractual rule instead: the announced floor
-rate `pro rata temporis`, which at ``tmg_rate() = 0``, the value every shipped model
-point carries, is nil.
+with no in-year revalorisation, less its share of the year's charge.** The claim is
+always struck on the balance closing the month of exit, ``db_pp(t) = cv_pp(t) =
+av_pp(t + 1) - fee_exit_pp(t)``, and on a monthly grid that balance carries the year's
+`taux servi` only in the anniversary month. The other eleven months carry the contractual
+rule instead: the announced floor rate `pro rata temporis`, which at ``tmg_rate() = 0``,
+the value every shipped model point carries, is nil; and the `frais de gestion` `pro rata
+temporis`, which the notices take from a contract that closes before the 31 December they
+fall due on [S1] [S2] [S3] [S4]. :func:`fee_exit_pp` is that charge, ``c`` on the base run
+up since 1 January. It is nil in the anniversary month, whose `taux servi` is net of the
+whole year's, and nil on the `garantie brute`, where the insurer bears it.
 
 This is the one place the finer grid changes an answer rather than its resolution. An
 annual step could only pay a March exit the following 31 December's balance, which is a
 forward-looking payment at a date it is not yet due; it did so because the exit and the
 crediting were the same instant, and the technical notes listed it as a pitfall, a
 sensitivity and an out-of-scope item at once. The monthly grid removes the constraint,
-so the model implements the contract. The documented alternative — the Afer reading, in
+so the model implements the contract. The documented alternative — the [S11] reading, in
 which the declared rate accrues `pro rata temporis` so that
 ``int_credited_mth_pp(t) = int_credited_pp(y) / 12`` in every month — is a variant named
 in the notes, not the base; it preserves the anniversary equivalence just as exactly,
 because the year's interest still sums to ``I(y)``, so only the sources decide between
-them. At a **positive** TMG the in-year floor would be credited month by month and
-squared up at 31 December against ``ts_net``; no such cells is shipped, because no
-positive-TMG model point is (see below).
+them. Its rate is net of the charge, so an exit would bear no other. At a **positive** TMG
+the in-year floor would be credited month by month and squared up at 31 December against
+``ts_net``; no such cells is shipped, because no positive-TMG model point is (see below).
 
 .. rubric:: What the monthly grid changes, and what it does not
 
@@ -253,12 +261,12 @@ two grids.
 What the finer grid changes is the **cash flows**, and that is the point of it.
 `Versements` and `rachats partiels` are collected in twelve instalments from a block
 that decrements every month; expenses accrue on the in force of each month rather than
-of the year's first day; claims fall at the end of the month of exit; and the year's
-interest is weighted by the December in force rather than the January one. On the anchor
-cell over forty years that is premiums -3.6%, withdrawals -4.0%, expenses -3.7%, death
-claims -4.1%, surrender claims -0.5% and ``liability_cf`` -1.6% against the annual-step
-model. :func:`result_cf_annual` sums the frame into projection years so the two can be
-laid side by side.
+of the year's first day; claims fall at the end of the month of exit, without the year's
+interest and less its charge to date; and that interest is weighted by the December in
+force rather than the January one. On the anchor cell over forty years that is premiums
+-3.6%, withdrawals -4.0%, expenses -3.7%, death claims -4.4%, surrender claims -0.8% and
+``liability_cf`` -1.8% against the annual-step model. :func:`result_cf_annual` sums the
+frame into projection years so the two can be laid side by side.
 
 .. rubric:: The crediting rule is an allocation with three levers
 
@@ -308,10 +316,18 @@ Then the three levers::
 The **statutory floor** is what the year's result alone obliges the insurer to credit.
 The **PPB** moves the credited rate above or below it: a dotation parks this year's
 excess, a release spends an earlier year's. The **TMG** is a hard floor under the result,
-and because it guarantees technical interest *plus* PB together it is a floor on
-``ts_net``, not a separate credit stacked on top. A dotation and a forced release can
+and because it guarantees technical interest *plus* PB together it is a floor on the rate,
+not a separate credit stacked on top. A dotation and a forced release can
 coexist in one year — this year's excess goes in while an eight-year-old vintage comes
 out — and both happen in the worked example's first three rows.
+
+**Which side of the charge that floor stands on is what the two guarantees differ in**, and
+:func:`ts_guar` is where the model says so. On the `garantie nette` the TMG floors the PB
+rate and the charge then comes off it [S1], ``tmg_rate() - fee_rate()``: at a nil TMG a year
+without PB takes the account down by the charge, as the minimum surrender values published
+for that case do [S1] [S2] [S3] [S4]. On the `garantie brute` it stands after the charge,
+``tmg_rate()``: the published values stand still [S4] [S9], and the insurer pays what the PB
+does not cover.
 
 Note what a dotation year does: it credits **less** than ``ts_stat(y)``, and that is
 legal, because the balance goes to the PPB and not to the insurer. The invariant is an
@@ -347,9 +363,11 @@ vintages as well would distribute that return twice.
 
 What is ratcheted is **credited PB**, not the balance. Under the `garantie nette` the
 account falls by the management charge in a nil-PB year — the tables insurers publish
-for exactly that case prove it — and the ratchet does not undo that.
-:func:`check_cliquet` therefore asserts the ledger :func:`pb_cum_pp` is non-decreasing
-and that ``int_credited_pp(y) >= 0`` and ``ts_net(y) >= tmg_rate()``, while
+for exactly that case prove it — and the ratchet does not undo that: ``ts_net(y)`` is then
+``-fee_rate()`` and ``int_credited_pp(y)`` is the charge, taken.
+:func:`check_cliquet` therefore asserts the ledger :func:`pb_cum_pp` is non-decreasing,
+that ``pb_credited_pp(y) >= 0`` and that ``int_credited_pp(y)`` is no less than
+:func:`ts_guar` allows, while
 :func:`check_guar_floor` separately asserts the weaker contractual floor at **every
 month**. The floor is compared to ``av_pp(t) + soc_levy_cum_pp(t)``, because the
 published minimum surrender-value tables are stated **before** social and tax levies.
@@ -384,17 +402,19 @@ grid.
 .. rubric:: What is out of scope, and why
 
 **No positive-TMG model point is shipped.** No contract in the source set publishes a
-TMG — the two Suravenir notices state no guaranteed rate at all, BoursoVie names a TMG
-without its value, MACSF names a board-set art. A132-3 rate without giving it, Afer names
-a `Taux Plancher Garanti` without giving it — so the composite's TMG is 0.00% and every
-model point carries it. The lever is implemented as the notes specify, and at
+TMG — two notices state no guaranteed rate at all [S3] [S4], one names a TMG without its
+value [S1], one a board-set art. A132-3 rate without giving it [S2], and one a
+`Taux Plancher Garanti` without giving it [S11] — so the composite's TMG is 0.00% and
+every model point carries it. The lever is implemented as the notes specify, and at
 ``tmg_rate() = 0`` the two things the notes call the TMG coincide: the art. A132-12
 subtraction of "interest already credited to mathematical provisions", which belongs to a
 `taux technique` fixed at subscription, and the floor on the year's total revalorisation,
 which is what art. A132-3 actually guarantees. Above zero they are different quantities
 and a model point would have to choose; the product specification is explicit that the
-`taux technique` must not be substituted for the TMG, so no such cell is shipped and
-``insurer_topup_pp`` is nil throughout.
+`taux technique` must not be substituted for the TMG, so no such cell is shipped. At a nil
+TMG what calls on ``insurer_topup_pp`` is a year whose PB does not cover the charge, on the
+`garantie brute` or on an account all but emptied, and no shipped year is one: it is nil
+throughout.
 
 Also out of scope, per the notes: the HCSF surrender-suspension power, which is precisely
 what would change a mass-lapse answer, so a mass-lapse run here is a
@@ -403,8 +423,8 @@ supervised recovery measure with no published trigger; `avances`, whose terms al
 insurers push into a separate document, so :func:`avance_on` validates rather than
 guesses; `arbitrages` to and from the UC compartment, which is the sibling product; the
 UC-holding bonus, since no contract publishes its grid; and sub-annual crediting
-mechanics finer than the month, such as BoursoVie's daily compounding — an approximation
-the monthly grid narrows rather than removes.
+mechanics finer than the month, such as one carrier's daily compounding [S1] — an
+approximation the monthly grid narrows rather than removes.
 
 There is **no maturity decrement**: the euro support has no term, and the contract's
 stated maturity, where one exists, is renewable annually without limit. The projection
@@ -542,8 +562,8 @@ def fee_rate():
     0.60% on the composite - a real contract rate in the middle of the observed 0.475% to
     0.80% band, and close to the ACPR's *actual* ratio of charges paid to average
     mathematical provisions, 0.63% for individual contracts in 2025.  The level is
-    **[std]**; the charge itself and its 31 December pro rata temporis timing are
-    sourced.
+    **[std]**; the charge itself and its timing are sourced, `pro rata temporis` at
+    31 December or when the contract closes, if that is sooner (:func:`fee_exit_pp`).
     """
     return float(model_point()["fee_rate"])
 
@@ -556,7 +576,8 @@ def tmg_rate():
     `taux technique` of 0.32% - is a different quantity, the maximum rate at which the
     insurer's commitments are discounted, and must not be substituted.  See the Space
     docstring for why no positive-TMG cell is shipped, and for what a positive TMG would
-    have to do inside the year.
+    have to do inside the year.  Whether the management charge comes off it is the
+    guarantee's to say, :func:`ts_guar`.
     """
     return float(model_point()["tmg_rate"])
 
@@ -588,6 +609,10 @@ def guarantee_form():
     drops the charge term.  The retrieved documents split cleanly between the two, and
     both designs run inside one insurer and even inside one notice, so the model carries
     the choice on the model point rather than fixing it.
+
+    It sets two floors, and both say who bears the charge of a year whose PB does not cover
+    it: the capital one, :func:`guar_floor_pp`, and the one under the `taux servi`,
+    :func:`ts_guar`.
     """
     v = model_point()["guarantee_form"]
     if v not in ("net", "gross"):
@@ -601,6 +626,13 @@ def avance_on():
     Every retrieved notice pushes the `avance` terms - the rate, the ceiling, the
     duration - into a separate document that was not retrieved, so a model point electing
     one would have to invent them.  This validates rather than guessing.
+
+    Every ``result_*`` and ``check_*`` cell calls it before anything else, so a point
+    electing an `avance` is refused by name wherever it is projected.  No one cell is
+    reached first by all of them: the monthly reports open on :func:`proj_len`, the
+    roll-forward checks on the opening account or count, and the financial-year ones on
+    their own year-0 cells; and :func:`model_point`, which all of them read, is the cell
+    this one reads.
     """
     v = int(model_point()["avance_on"])
     if v != 0:
@@ -831,17 +863,55 @@ def pm_avg_pp(y):
         for k in range(12))
 
 
+def pm_ytd_pp(t):
+    """b(t): the crediting base run up from 1 January to the end of month t **[std]**.
+
+    The notices run the charge up daily, on the day's balance [S3] [S4].  Here each month
+    adds a twelfth of its average balance: what it opens on and half of its own movement,
+    which is made in the middle of the month on average, as :func:`prem_wt_mth` has it.  A
+    year's twelve come to ``B(y)``, :func:`pm_avg_pp`, so the charge run up on it reaches
+    the whole of ``F(y)`` at 31 December.
+    """
+    prev = 0.0 if t % 12 == 0 else pm_ytd_pp(t - 1)
+    return prev + (av_pp(t) + 0.5 * (prem_to_av_mth_pp(t)
+                                     - withdrawals_mth_pp(t))) / 12.0
+
+
 def fee_pp(y):
     """F(y): the `frais de gestion sur encours` charged in year y, ``c B(y)``.
 
-    Levied **whole at 31 December value date** on the average balance: the sourced "pro
-    rata temporis" in that charge is about the *base*, which :func:`pm_avg_pp` already
-    carries, not about the date.  It is never a cash flow - it is a credit to the `compte
-    technique` - and it is **inside** :func:`ts_net`, not a further deduction from it.
-    The one place it is visible monthly is :func:`guar_floor_pp`, where the `garantie
-    nette` floor steps down once a year, on the anniversary.
+    Levied **whole at 31 December value date** on the average balance of a contract that
+    reaches it: for that contract the sourced "pro rata temporis" is about the *base*, which
+    :func:`pm_avg_pp` already carries, not about the date.  One that closes during the year
+    is charged as it leaves, :func:`fee_exit_pp`.  It is never a cash flow - it is a credit
+    to the `compte technique` - and it is **inside** :func:`ts_net`, not a further deduction
+    from it.  The one place it is visible monthly is :func:`guar_floor_pp`, where the
+    `garantie nette` floor steps down once a year, on the anniversary.
     """
     return fee_rate() * pm_avg_pp(y)
+
+
+def fee_exit_pp(t):
+    """f(t): the `frais de gestion` a contract closed at the end of month t bears.
+
+    A contract that closes during the year, by `rachat total` or by death, is gone before
+    the 31 December ``F(y)`` is levied on, and the notices take the charge as it leaves,
+    `pro rata temporis` since 1 January [S1] [S3] [S4], or deduct it in the surrender value,
+    saying nothing of it on death [S2]: ``c b(t)``, the rate on :func:`pm_ytd_pp`.
+
+    Nil in the anniversary month, whose `taux servi` is net of the whole of ``F(y)``, and
+    nil on the `garantie brute`, which stands after the charge: no interest is credited
+    during the year for it to come out of, so the insurer bears it, as :func:`ts_guar` has
+    the insurer do in a year without PB.  It takes no more than the account holds **[std]**,
+    the limit :func:`ts_guar` sets on the year's.
+
+    It is no cash flow of its own: the claim is paid net of it, and the insurer keeps it.
+    Nor is it in the `compte technique`, whose every amount, like the return in the `compte
+    financier`, is that of a contract which reaches 31 December **[std]**.
+    """
+    if guarantee_form() == "gross" or is_anniv(t):
+        return 0.0
+    return min(fee_rate() * pm_ytd_pp(t), av_pp(t + 1))
 
 
 def inflation_factor(y):
@@ -928,8 +998,8 @@ def pb_acct_pp(y):
 
     ``0.85 Phi(y) + T(y) - s(y)``.  **The 85% attaches to the financial account** and the
     90% - what is left after the 10% limb - to the technical account, not the other way
-    round.  A contract with a contractual PB percentage, 90% at Suravenir Rendement or
-    100% on Afer's `Fonds Garanti`, would replace the first term with that percentage of
+    round.  A contract with a contractual PB percentage, 90% on one carrier's fund [S4] or
+    100% on another's [S9], would replace the first term with that percentage of
     the ring-fenced fund's net financial profits; the composite keeps the insurer's
     discretion and floors it at the statutory minimum.
     """
@@ -1106,7 +1176,7 @@ def pb_credited_pp(y):
 
 
 def ts_raw(y):
-    """The credited rate the allocation alone produces, before the TMG floor.
+    """The credited rate the allocation alone produces, before the contract's floor.
 
     ``(X(y) - F(y)) / B(y)``.  The management charge is subtracted **once**, here, on the
     way from a PB amount to the rate the account actually grows by; the charge is a credit
@@ -1117,29 +1187,56 @@ def ts_raw(y):
     return (pb_credited_pp(y) - fee_pp(y)) / pm_avg_pp(y)
 
 
+def ts_guar(y):
+    """The least `taux servi` the contract allows for year y, net of the charge.
+
+    The TMG guarantees technical interest *plus* PB together, and which side of the
+    management charge it stands on is what the two guarantees differ in.  On the `garantie
+    nette` it floors the PB rate and the charge then comes off it [S1], ``g - c``: at a nil
+    TMG a year without PB takes the account down by the charge, as the minimum surrender
+    values published for that case do [S1] [S2] [S3] [S4].  On the `garantie brute` it
+    stands after the charge, ``g``: the published values stand still [S4] [S9], and the
+    insurer pays what the PB does not cover, :func:`insurer_topup_pp`.
+
+    The charge takes no more than the account holds **[std]**.  It is struck on the average
+    balance, so in a year whose `rachats partiels` all but empty the account it can exceed
+    what is left at 31 December.  It then takes what is left and the insurer bears the rest;
+    taken in full, it would carry the account below zero, and the claims paid on it.  Where
+    there is no base there is no charge, and the floor is ``g``.
+    """
+    if guarantee_form() == "gross" or pm_avg_pp(y) <= 0.0:
+        return tmg_rate()
+    left = av_pp(12 * y) + prem_to_av_pp(y) - withdrawals_pp(y)
+    return max(tmg_rate() - fee_rate(), -left / pm_avg_pp(y))
+
+
 def ts_net(y):
-    """sigma(y): the `taux servi` credited for year y, ``max(g, ts_raw(y))``.
+    """sigma(y): the `taux servi` credited for year y, ``max(ts_guar(y), ts_raw(y))``.
 
     A **net** rate in the ACPR's sense - net of charges on the balance and before social
     levies - and the `frais de gestion sur encours` is *inside* it.  Applying
     ``(1 + ts_net) (1 - fee_rate)`` afterwards would cost the policyholder 0.60% a year
     that was already taken, which is the likeliest implementation error on this product.
+    Being net of it, the rate is **negative** in a `garantie nette` year whose PB does not
+    cover the charge, down to ``-fee_rate()`` where there is no PB and the TMG is nil.
 
     It is a **rate for the financial year**, fixed by the board for the closing year and
     credited at 31 December value date, so it takes the year index and not the month's.
-    The TMG enters as a floor rather than as a separate credit, because it guarantees
-    technical interest *plus* PB together.
+    The guarantee enters as a floor, :func:`ts_guar`, rather than as a separate credit,
+    because the TMG guarantees technical interest *plus* PB together.
     """
-    return max(tmg_rate(), ts_raw(y))
+    return max(ts_guar(y), ts_raw(y))
 
 
 def insurer_topup_pp(y):
-    """What the TMG floor costs the insurer out of its own resources in year y.
+    """What the contract's floor costs the insurer out of its own resources in year y.
 
     ``(sigma(y) - ts_raw(y)) B(y)``: the amount the allocation could not fund and the
-    guarantee obliges the insurer to add.  Nil on every model point shipped here, because
-    every one carries ``tmg_rate() = 0``; it is published so that the floor's cost is a
-    number rather than an invisible adjustment, and so that
+    guarantee obliges the insurer to add.  At a nil TMG it is the part of the charge the
+    year's PB does not cover, on the `garantie brute`; on the `garantie nette` the account
+    bears that part, as far as the account goes (:func:`ts_guar`).  Nil on every model point
+    shipped here, whose every year covers its charge; it is published so that the floor's
+    cost is a number rather than an invisible adjustment, and so that
     :func:`check_pb_allocation` can close exactly when it is not nil.
     """
     return (ts_net(y) - ts_raw(y)) * pm_avg_pp(y)
@@ -1148,8 +1245,10 @@ def insurer_topup_pp(y):
 def int_credited_pp(y):
     """I(y): the net revalorisation credited at 31 December, ``sigma(y) B(y)``.
 
-    The amount the contract's value actually rises by in the financial year, and the base
-    of the `prélèvements sociaux`.  :func:`int_credited_mth_pp` is where it lands.
+    The amount the contract's value actually moves by at the close of the financial year,
+    and the base of the `prélèvements sociaux`.  Negative where ``sigma(y)`` is: the account
+    then falls by the part of the charge the year's PB does not cover, and no levy is struck
+    on it.  :func:`int_credited_mth_pp` is where it lands.
     """
     return ts_net(y) * pm_avg_pp(y)
 
@@ -1161,7 +1260,7 @@ def int_credited_mth_pp(t):
     credited at 31 December value date, so the whole of the year's interest arrives in
     one month and eleven months of twelve carry none of it.  That is what an annual
     contractual event looks like on a finer grid, and it is why a mid-year exit is paid
-    the account value without the year's `taux servi` - see the Space docstring.
+    without the year's `taux servi` - see the Space docstring.
     """
     return int_credited_pp(proj_year(t)) if is_anniv(t) else 0.0
 
@@ -1272,8 +1371,9 @@ def av_at(t, timing):
     """The fund-level `épargne acquise` at a point inside month t: per policy times l(t).
 
     Every aggregate in this model is the per-policy amount times the start-of-month in
-    force, which is what makes :func:`check_av_roll_fwd` an exact identity: claims are
-    struck on ``av_pp(t + 1)``, the same balance the survivors carry forward.
+    force, which is what makes :func:`check_av_roll_fwd` an exact identity: claims, and the
+    charge the exits bear, are struck on ``av_pp(t + 1)``, the same balance the survivors
+    carry forward.
     """
     return av_pp_at(t, timing) * pols_if(t)
 
@@ -1289,8 +1389,9 @@ def guar_floor_pp(t):
     ``G(t+1) = G(t) + P_m(t) - W_m(t) - F(y) 1{31 December}`` on the `garantie nette`,
     which is the composite's form: `versements` net of entry charges, **less** the
     **annual** management charges - so the charge term steps once a year, on the
-    anniversary, which is what "less the annual management charges" says.  The ``gross``
-    variant drops the charge term.
+    anniversary, which is what "less the annual management charges" says.  A contract that
+    closes during the year is guaranteed this less the charge it bears as it leaves,
+    :func:`fee_exit_pp`.  The ``gross`` variant drops the charge term.
 
     For an in-force cell the premium history before the valuation date is not carried on
     the model point, so the floor is seeded at ``av_pp_init()`` **[std]** - deliberately
@@ -1320,11 +1421,13 @@ def mort_rate(t):
 
     Mortality here is a **timing** assumption, not an amount assumption: the death
     benefit is the `épargne acquise`, so the basis affects only *when* the account is
-    released - far less than in any protection product.
+    released - far less than in any protection product.  Capped at 1, the bound second,
+    ``min(q, 1.0)``, so that a missing input, a NaN, stays NaN, where ``min(1.0, q)``
+    would read it as 1.
     """
     x = min(age(t), omega_age)                                       # noqa: F821
-    return min(1.0, float(data.mort_table().loc[                     # noqa: F821
-        (sex(), x), "mort_rate"]) * mort_be_factor)                  # noqa: F821
+    return min(float(data.mort_table().loc[                          # noqa: F821
+        (sex(), x), "mort_rate"]) * mort_be_factor, 1.0)             # noqa: F821
 
 
 def mort_rate_mth(t):
@@ -1418,9 +1521,9 @@ def pols_if_at(t, timing):
 
     Both decrements act at the **end of every month**, on the monthly rates, and after
     whatever crediting that month carried - which is the year's revalorisation in the
-    anniversary month and nothing in the other eleven.  So an exit takes the balance its
-    month actually closes on: see the Space docstring on what a mid-year `dénouement` is
-    paid.
+    anniversary month and nothing in the other eleven.  So an exit is paid on the balance
+    its month actually closes on: see the Space docstring on what a mid-year `dénouement`
+    is paid.
     """
     if timing == "BEF_DECR":
         return pols_if(t)
@@ -1444,24 +1547,27 @@ def pols_lapse(t):
 def db_pp(t):
     """DB(t): the death benefit per policy, the `épargne acquise` and nothing more.
 
-    ``av_pp(t + 1)``: the balance closing the month of death, because the decrement acts
-    at the end of the month after whatever that month credited.  In the anniversary month
-    that is the whole year's `taux servi`; in the other eleven it is no in-year interest
-    at all, which is the contractual floor rate `pro rata temporis` at a nil TMG.  There
-    is **no additional death guarantee** on the euro support - the optional riders price
-    the *UC* capital at risk - and adding an uplift here is a listed pitfall.
+    ``av_pp(t + 1) - f(t)``: the balance closing the month of death, because the decrement
+    acts at the end of the month after whatever that month credited, less the charge the
+    contract has run up since 1 January, :func:`fee_exit_pp`.  In the anniversary month
+    the balance has the whole year's `taux servi` in it, net of the charge; in the other
+    eleven it has no in-year interest at all, which is the contractual floor rate `pro rata
+    temporis` at a nil TMG.  There is **no additional death guarantee** on the euro support
+    - the optional riders price the *UC* capital at risk - and adding an uplift here is a
+    listed pitfall.
     """
-    return av_pp(t + 1)
+    return av_pp(t + 1) - fee_exit_pp(t)
 
 
 def cv_pp(t):
     """CV(t): the surrender value per policy, with **no penalty**.
 
-    The same balance as the death benefit, closing the month of exit.  The `frais de
-    rachat` is 0.00% on every retrieved contract, and settlement is two months by statute
-    and thirty days by contract.
+    The same amount as the death benefit: the balance closing the month of exit, less the
+    year's `frais de gestion` to date, :func:`fee_exit_pp`.  That is the charge every
+    contract bears and not one for leaving: the `frais de rachat` is 0.00% on every
+    retrieved contract.  Settlement is two months by statute and thirty days by contract.
     """
-    return av_pp(t + 1)
+    return av_pp(t + 1) - fee_exit_pp(t)
 
 
 def claim_pp(t, kind):
@@ -1569,24 +1675,26 @@ def check_av_roll_fwd_resid(t):
 
     ``av(t) + premiums - withdrawals + int_credited - soc_levy - claims_death
     - claims_lapse - av(t+1)``, rebuilt from the reported cash flows rather than from the
-    per-policy recursion.
+    per-policy recursion, less the `frais de gestion` the month's exits bear, ``f(t)``
+    each: they leave the fund with the claims and go to the insurer.
     """
     return (av(t) + premiums(t) - withdrawals(t) + int_credited(t)
             - soc_levy(t) - claims(t, "DEATH") - claims(t, "LAPSE")
-            - av(t + 1))
+            - fee_exit_pp(t) * (pols_death(t) + pols_lapse(t)) - av(t + 1))
 
 
 def check_av_roll_fwd():
     """True when the fund-level account roll-forward closes in every projected **month**.
 
     This is the check that catches a **misindexed recursion**.  The identity is exact only
-    because claims are struck on ``av_pp(t + 1)`` - the same balance the survivors carry
-    forward - and only because both decrements act after whatever the month credited.
-    Strike the claims on ``av_pp(t)`` instead, or apply a decrement before the
-    anniversary month's revalorisation, and the residual is that month's interest on the
-    exiting policies: a number small enough to look like rounding and large enough to be
-    wrong.
+    because claims, and the charge taken from them, are struck on ``av_pp(t + 1)`` - the
+    same balance the survivors carry forward - and only because both decrements act after
+    whatever the month credited.  Strike the claims on ``av_pp(t)`` instead, or apply a
+    decrement before the anniversary month's revalorisation, and the residual is that
+    month's interest on the exiting policies: a number small enough to look like rounding
+    and large enough to be wrong.
     """
+    avance_on()
     scale = max(av_pp_init() * pols_if_init(), 1.0)
     return all(abs(check_av_roll_fwd_resid(t)) <= 1e-9 * scale
                for t in range(proj_len()))
@@ -1618,6 +1726,7 @@ def check_ppb_roll_fwd():
     The range is ``proj_years``, not ``proj_len()``: this is a financial-year statement
     and restating it at 480 months would cost twelve times as much for the same answer.
     """
+    avance_on()
     for y in range(proj_years):                                      # noqa: F821
         if ppb_pp(y) < -1e-9:
             return False
@@ -1650,6 +1759,7 @@ def check_ppb_clock():
     being spent - a breach that is invisible in the balance and obvious in the ledger.
     The clock counts financial years, so the sweep does too.
     """
+    avance_on()
     return all(abs(check_ppb_clock_resid(y)) <= 1e-8
                for y in range(proj_years))                           # noqa: F821
 
@@ -1667,6 +1777,7 @@ def check_pols_roll_fwd():
     rather than assumed.  Applying both decrements to the start-of-month count instead
     understates the exits by ``q_m w_m l(t)`` a month.
     """
+    avance_on()
     scale = max(pols_if_init(), 1.0)
     return all(abs(check_pols_roll_fwd_resid(t)) <= 1e-10 * scale
                for t in range(proj_len()))
@@ -1693,6 +1804,7 @@ def check_decrements_compound():
     checked at each year's first month, because the annual rates are properties of the
     policy year and do not move inside it.
     """
+    avance_on()
     return all(abs(check_decrements_compound_resid(t)) <= 1e-12
                for t in range(0, proj_len(), 12))
 
@@ -1702,7 +1814,7 @@ def check_pb_allocation_resid(y):
 
     ``I(y) + F(y) + D(y) - R(y) - A+(y) - topup(y)``: the whole of the year's statutory
     minimum is either credited or carried to the PPB, plus whatever an earlier year's
-    vintage released, plus whatever the TMG obliged the insurer to add.
+    vintage released, plus whatever the guarantee obliged the insurer to add.
     """
     return (int_credited_pp(y) + fee_pp(y) + ppb_dotation_pp(y)
             - ppb_release_pp(y) - pb_min_pp(y) - insurer_topup_pp(y))
@@ -1725,6 +1837,7 @@ def check_pb_allocation():
     a dotation year credits less than the statutory floor rate and that is legal, because
     the balance goes to the PPB and not to the insurer.
     """
+    avance_on()
     scale = max(av_pp_init(), 1.0)
     return all(abs(check_pb_allocation_resid(y)) <= 1e-9 * scale
                for y in range(proj_years))                           # noqa: F821
@@ -1733,37 +1846,39 @@ def check_pb_allocation():
 def check_cliquet_resid(y):
     """The `effet cliquet` residual in projection year y; zero everywhere.
 
-    Three violations rolled into one signed number, each of which can only push it above
-    zero: a break in the cumulative-PB ratchet over the year, negative credited interest,
-    and a credited rate below the TMG.  The ratchet is read at the year's boundaries,
-    ``pb_cum_pp(12(y+1))`` against ``pb_cum_pp(12y)``, because the ledger steps once a
-    year.
+    Three violations rolled into one signed number: a break in the cumulative-PB ratchet
+    over the year, a negative credited PB, and a revalorisation below the least the contract
+    allows, ``ts_guar(y) B(y)``.  The last two can only push it above zero.  The ratchet is
+    read at the year's boundaries, ``pb_cum_pp(12(y+1))`` against ``pb_cum_pp(12y)``,
+    because the ledger steps once a year.
     """
     ratchet = (pb_cum_pp(12 * (y + 1)) - pb_cum_pp(12 * y)
                - max(pb_credited_pp(y), 0.0))
-    return (ratchet - min(0.0, int_credited_pp(y))
-            - min(0.0, ts_net(y) - tmg_rate()) * pm_avg_pp(y))
+    return (ratchet - min(0.0, pb_credited_pp(y))
+            - min(0.0, int_credited_pp(y) - ts_guar(y) * pm_avg_pp(y)))
 
 
 def check_cliquet():
     """True when credited PB is never negative and the ratchet never falls.
 
     Credited `participation aux bénéfices` is definitively acquired and cannot be called
-    back, so the credited interest can never be negative.  **In this implementation the
-    non-negativity is enforced by construction**, by the ``max(tmg_rate(), ...)`` in
-    :func:`ts_net`, so that half of the residual cannot move; the check is published
-    because the constraint is a contractual fact about the product and a re-implementation
-    that let a bad year claw back interest - by netting the management charge against the
-    revalorisation, say, or by carrying a negative ``pb_acct_pp`` through to the account -
-    would break it. The ratchet half is not by construction: it compares two independent
-    recursions.
+    back, so the PB a year credits can never be negative, and no year is credited less than
+    the contract guarantees.  **In this implementation both are enforced by construction**,
+    by the ``max(0.0, ...)`` in :func:`pb_min_pp` and the ``max(ts_guar(y), ...)`` in
+    :func:`ts_net`, so that part of the residual cannot move; the check is published
+    because the constraints are contractual facts about the product and a re-implementation
+    that let a bad year claw back PB - by carrying a negative ``pb_acct_pp`` through to the
+    account, say, or by passing the charge on to a `garantie brute` contract - would break
+    them. The ratchet part is not by construction: it compares two independent recursions.
 
     What this does **not** say is that the account never falls.  Under the `garantie
-    nette` the balance falls by the management charge in a nil-PB year, and the tables
-    insurers publish for exactly that case prove it.  Testing the cliquet as "``av_pp`` is
-    non-decreasing" is a listed pitfall; :func:`check_guar_floor` is the weaker and
-    correct statement about the balance.
+    nette` the balance falls by the management charge in a nil-PB year, ``ts_net(y)`` being
+    then ``-fee_rate()``, and the tables insurers publish for exactly that case prove it.
+    Testing the cliquet as "``av_pp`` is non-decreasing", or as "``ts_net`` is never
+    negative", is a listed pitfall; :func:`check_guar_floor` is the weaker and correct
+    statement about the balance.
     """
+    avance_on()
     return all(abs(check_cliquet_resid(y)) <= 1e-8
                for y in range(proj_years))                           # noqa: F821
 
@@ -1782,14 +1897,17 @@ def check_guar_floor_resid(t):
 def check_guar_floor():
     """True when the contractual capital floor is met in every projected **month**.
 
-    A genuine inequality rather than an identity: nothing in the recursions enforces it,
-    and on a path with a `taux servi` at or near zero for long enough the `garantie nette`
-    floor and the account converge and then cross.  The monthly grid makes this a stronger
-    statement than the annual one was - the floor steps down at the anniversary while the
-    account only catches up at the same date, so the tightest month of each year is now
-    looked at.  On the shipped scenarios it never binds, and knowing that it does not bind
-    is the reason to check it.
+    An inequality rather than an identity, and one the recursions keep.  The floor takes
+    every `versement` and withdrawal the account does, so the gap between the two moves at
+    31 December alone: by ``I(y) + F(y)`` on the `garantie nette` and by ``I(y)`` on the
+    `garantie brute`, neither of which is below zero while :func:`ts_net` is floored at
+    :func:`ts_guar`.  So years without PB leave the gap where it was, however many there
+    are, and no path takes the account through its floor.  The check catches what would: a
+    charge taken twice in such a year, or passed on to a `garantie brute` contract, or a
+    floor held against the account after levies.  On the shipped scenarios it never binds,
+    and knowing that it does not bind is the reason to check it.
     """
+    avance_on()
     return all(check_guar_floor_resid(t) <= 1e-6
                for t in range(proj_len()))
 
@@ -1804,6 +1922,7 @@ def result_cf():
     income-positive; ``liability_cf`` is the notes' outgo-positive orientation, verbatim.
     :func:`result_cf_annual` sums the same frame into projection years.
     """
+    avance_on()
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
         {
@@ -1837,6 +1956,7 @@ def result_cf_annual():
     the end of the month of exit, and the year's revalorisation is weighted by the
     December in force.  That gap is the point of the finer grid.
     """
+    avance_on()
     df = result_cf()
     years = pd.Index([proj_year(t) for t in df.index], name="y")     # noqa: F821
     out = df.drop(columns="pols_if").groupby(years).sum()
@@ -1861,6 +1981,7 @@ def result_pb():
     values ``av_pp(12y)`` and ``guar_floor_pp(12y)``.  So on the anchor cell the ``y = 0``
     row shows ``ppb_pp`` 3 637.06 while the cells ``ppb_pp(0)`` is the 4 000.00 carried in.
     """
+    avance_on()
     ys = list(range(proj_years))                                     # noqa: F821
     return pd.DataFrame(                                             # noqa: F821
         {

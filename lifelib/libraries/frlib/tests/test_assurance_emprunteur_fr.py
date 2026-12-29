@@ -864,41 +864,64 @@ def test_the_shipped_tables_mark_their_own_provenance():
 def test_inputs_live_beside_the_model():
     """The seven input CSVs sit in the model folder's parent directory.
 
-    There is deliberately no loan schedule file: the *échéancier* is computed.
+    There is deliberately no loan schedule file: the *échéancier* is computed.  An SEC
+    model shares the directory and reads its own inputs beside these (FRLIB-SEC-PLAN.md
+    V1), so this asks that the S model's are present, as uslib's and uklib's product
+    modules do; that every CSV here is read by some model in the directory is the
+    conventions suite's check.
     """
     expected = {"model_point_table.csv", "mort_table.csv", "itt_inception_table.csv",
                 "itt_termination_table.csv", "franchise_table.csv", "lapse_table.csv",
                 "crd_rate_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
     assert {p.name for p in MODEL_DIR.iterdir() if p.is_file()} == {
         "__init__.py", "_system.json"}
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
-    """Point a filename Reference at a different file and the projection follows."""
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
+    """Point a filename Reference at a different file and the projection follows.
+
+    The heavier table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    src = MODEL_DIR.parent / "lapse_table.csv"
-    heavier = pd.read_csv(src, index_col="policy_year")
+    copy = _copied_into(tmp_path)
+    heavier = pd.read_csv(tmp_path / "lapse_table.csv", index_col="policy_year")
     heavier["lapse_rate"] = heavier["lapse_rate"] * 2.0
+    alt_name = "lapse_table_heavy.csv"
+    heavier.to_csv(tmp_path / alt_name)
 
-    model = mx.read_model(MODEL_DIR, name="ADE_FR_S_swap")
+    model = mx.read_model(copy, name="ADE_FR_S_swap")
     try:
-        alt_name = "lapse_table_heavy.csv"
-        heavier.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[1].pv_premiums()
-            model.Data.lapse_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            proj = model.Projection[1]
-            assert proj.lapse_rate(0) == pytest.approx(0.08, rel=1e-12)
-            # Twice the substitution rate empties the book faster, so less premium.
-            assert proj.pv_premiums() < base
-            assert proj.check_states() is True
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].pv_premiums()
+        model.Data.lapse_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        proj = model.Projection[1]
+        assert proj.lapse_rate(0) == pytest.approx(0.08, rel=1e-12)
+        # Twice the substitution rate empties the book faster, so less premium.
+        assert proj.pv_premiums() < base
+        assert proj.check_states() is True
     finally:
         model.close()
 

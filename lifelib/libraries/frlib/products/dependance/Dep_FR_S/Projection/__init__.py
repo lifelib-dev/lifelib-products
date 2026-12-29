@@ -479,9 +479,9 @@ def capital_amount():
     """CAP(1): the *capital d'équipement* at issue, EUR, 3,500 on the base cell.
 
     Observed amounts run from 3,000 to 10,000 across the retrieved contracts; the base
-    cell's 3,500 is the AXA figure.  Paid **once** per membership on first entry into a
-    covered state, with no *franchise* **[std]**, and the guarantee is extinguished on
-    payment regardless of later deterioration.
+    cell's 3,500 is one carrier's figure [S1].  Paid **once** per membership on first
+    entry into a covered state, with no *franchise* **[std]**, and the guarantee is
+    extinguished on payment regardless of later deterioration.
     """
     return float(model_point()["capital_amount"]) if capital_option() else 0.0
 
@@ -856,7 +856,7 @@ def years_premiums_paid(t):
 def reduction_coeff(n):
     """c(n): the *barème* coefficient at n completed years of premiums.
 
-    Zero below :func:`reduction_qualifying_years`, then the CNP Banque de France scale —
+    Zero below :func:`reduction_qualifying_years`, then the scale of [S5 annexe 2] —
     25% at eight years rising about two points a year and capped at 70% from thirty.
     Years beyond the table take its last row.
     """

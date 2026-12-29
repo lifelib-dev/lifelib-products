@@ -541,24 +541,45 @@ def test_the_cover_stops_at_the_cessation_age(assurance_vie_uc):
     assert all(p.nar(t) == 0.0 for t in range(24, p.proj_len()))
 
 
-def test_the_tariff_is_not_extrapolated_past_the_table(assurance_vie_uc):
-    """Push the cessation age past 74 and the model raises rather than inventing a rate."""
-    model = mx.read_model(MODEL_DIR, name="UC_FR_S_tariff")
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_the_tariff_is_not_extrapolated_past_the_table(assurance_vie_uc, tmp_path):
+    """Push the cessation age past 74 and the model raises rather than inventing a rate.
+
+    The table with the later cessation age is written beside a copy of the model in
+    ``tmp_path``, never into the product folder (:func:`_copied_into`).
+    """
+    model = mx.read_model(_copied_into(tmp_path), name="UC_FR_S_tariff")
     try:
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
         table = model.Data.model_point_table()
         table.loc[9, "plancher_end_age"] = 85
         alt = "model_point_table_late.csv"
-        table.to_csv(model.Data.input_dir() / alt)
-        try:
-            model.Data.model_point_file = alt
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            p = model.Projection[9]
-            assert p.plancher_rate(23) > 0.0        # age 74, the last published age
-            with pytest.raises(FormulaError):
-                p.plancher_rate(24)                 # age 75, off the end of the table
-        finally:
-            (model.Data.input_dir() / alt).unlink(missing_ok=True)
+        table.to_csv(tmp_path / alt)
+        model.Data.model_point_file = alt
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        p = model.Projection[9]
+        assert p.plancher_rate(23) > 0.0        # age 74, the last published age
+        with pytest.raises(FormulaError):
+            p.plancher_rate(24)                 # age 75, off the end of the table
     finally:
         model.close()
 
@@ -881,8 +902,13 @@ def test_inputs_are_external_and_carry_their_provenance(assurance_vie_uc):
     Art. A. 132-8 requires charge maxima to be disclosed and not capped, and the retrieved
     contracts span 0.475% to 1.50% on the management charge alone - so the charge rates
     are model point columns and not a shipped rate card.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's five are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
     """
-    assert INPUT_CSVS == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert INPUT_CSVS <= {p.name for p in MODEL_DIR.parent.iterdir()
                           if p.suffix == ".csv"}
     columns = set(assurance_vie_uc.Data.model_point_table().columns)
     for col in ("prem_charge_rate", "mgmt_fee_rate_uc", "arbitrage_fee_rate",
@@ -903,26 +929,29 @@ def test_inputs_are_external_and_carry_their_provenance(assurance_vie_uc):
     assert float(tariff.loc[74, "premium_per_10000"]) == 408.0
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
-    """Point a filename Reference at a different file and the projection follows."""
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
+    """Point a filename Reference at a different file and the projection follows.
+
+    The stickier table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    sticky = pd.read_csv(MODEL_DIR.parent / "lapse_table.csv", index_col="policy_year")
+    copy = _copied_into(tmp_path)
+    sticky = pd.read_csv(tmp_path / "lapse_table.csv", index_col="policy_year")
     sticky["lapse_rate"] = sticky["lapse_rate"] * 0.5
+    alt_name = "lapse_table_sticky.csv"
+    sticky.to_csv(tmp_path / alt_name)
 
-    model = mx.read_model(MODEL_DIR, name="UC_FR_S_swap")
+    model = mx.read_model(copy, name="UC_FR_S_swap")
     try:
-        alt_name = "lapse_table_sticky.csv"
-        sticky.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[2].result_cf()["mgmt_fee_uc"].sum()
-            model.Data.lapse_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # Halving surrender keeps policies in force, so more charge is collected.
-            assert model.Projection[2].result_cf()["mgmt_fee_uc"].sum() > base
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[2].result_cf()["mgmt_fee_uc"].sum()
+        model.Data.lapse_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # Halving surrender keeps policies in force, so more charge is collected.
+        assert model.Projection[2].result_cf()["mgmt_fee_uc"].sum() > base
     finally:
         model.close()
 

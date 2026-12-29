@@ -3,20 +3,20 @@
 USLIB-SEC-PLAN.md's Phase 2 makes each ``<Name>_US_SEC`` model compile (its D12), each
 uklib product's C step its ``<Name>_UK_SEC`` (UKLIB-SEC-PLAN.md U2), each jplib product's
 its ``<Name>_JP_SEC`` (JPLIB-SEC-PLAN.md J2), each delib product's its ``<Name>_DE_SEC``
-(DELIB-SEC-PLAN.md G2), and each krlib product's its ``<Name>_KR_SEC`` (KRLIB-SEC-PLAN.md
-KR2).  This is the tool that compiles them.  It sits at the root of each of the five
-libraries, ``uslib/build_sec_cy.py``, ``uklib/build_sec_cy.py``, ``jplib/build_sec_cy.py``,
-``delib/build_sec_cy.py`` and ``krlib/build_sec_cy.py``, so that it goes wherever the
-library goes: into lifelib, which takes a library and not the source repository's
-``tools/``, and into every ``lifelib.create()`` copy made from it.  Each product's
-``run_sec.py --cython`` builds with it, and so do the compile tests, each library's
-toolchain test among them before any of its SEC models compiles.
+(DELIB-SEC-PLAN.md G2), each frlib product's its ``<Name>_FR_SEC`` (FRLIB-SEC-PLAN.md V2),
+and each krlib product's its ``<Name>_KR_SEC`` (KRLIB-SEC-PLAN.md KR2).  This is the tool
+that compiles them.  It sits at the root of each of the six libraries,
+``uslib/build_sec_cy.py``, ``uklib/build_sec_cy.py``, ``jplib/build_sec_cy.py``,
+``delib/build_sec_cy.py``, ``frlib/build_sec_cy.py`` and ``krlib/build_sec_cy.py``, so that
+it goes wherever the library goes: into lifelib, which takes a library and not the source
+repository's ``tools/``, and into every ``lifelib.create()`` copy made from it.  Each
+product's ``run_sec.py --cython`` builds with it, and so do the compile tests, each
+library's toolchain test among them before any of its SEC models compiles.
 
-The five copies are one file, byte for byte, this docstring with them, so a change to one
-is made to all five at once.  Nothing holds them to each other: the test that held
-uklib's to uslib's read another library's file and was removed, and a tool that would hold
-them, run by the ``test`` job as ``tools/check_sec_harness.py`` holds the SEC harnesses, is
-the repository owner's to add (JPLIB-SEC-PLAN.md J4, KRLIB-SEC-PLAN.md KR4).
+The six copies are one file, this docstring with them, and the source repository holds them
+so, byte for byte, by ``tools/check_build_sec_cy.py``, a step of its CI's ``test`` job,
+since no library's tests read another library's files: a change to one copy is made to all
+six at once.
 
 The compiler is mx2cy, the command modelx-cython installs, and it does not compile a modelx
 model: it compiles the model's **export**, the self-contained Python package that
@@ -155,13 +155,14 @@ lines, and the first error of a chained traceback when they leave it out
 the tool raises before writing anything, naming the release to install,
 :data:`MODELX_CYTHON`, the one the compile tests run.
 
-Usage, from the library's folder, each of the first four lines in its library's copy::
+Usage, from the library's folder, each of the first six lines in its library's copy::
 
     python build_sec_cy.py term_life                  # uslib's Term_US_SEC, in place
     python build_sec_cy.py term_assurance             # uklib's Term_UK_SEC, in place
-    python build_sec_cy.py term_life                  # jplib's Term_JP_SEC, from M2
+    python build_sec_cy.py term_life                  # jplib's Term_JP_SEC, in place
     python build_sec_cy.py risikolebensversicherung   # delib's RLV_DE_SEC, in place
-    python build_sec_cy.py term_life                  # krlib's Term_KR_SEC, from M2
+    python build_sec_cy.py temporaire_deces           # frlib's TD_FR_SEC, in place
+    python build_sec_cy.py term_life                  # krlib's Term_KR_SEC, in place
     python build_sec_cy.py <product> --out /tmp/out   # elsewhere, with the CSVs
     python build_sec_cy.py products/<product> \\
         --model <Name>_S --sample my_sample.py --spec my_spec.py
@@ -169,12 +170,11 @@ Usage, from the library's folder, each of the first four lines in its library's 
 The product is a product directory, or the folder name of one of the products of the
 library this copy sits in, from any working directory (:func:`product_directory`).  So a
 bare name resolves in that library alone: ``term_life`` is uslib's product in uslib's copy,
-jplib's in jplib's and krlib's in krlib's, Term_JP_SEC and Term_KR_SEC each compiling from
-its C step (JPLIB-SEC-PLAN.md M2, KRLIB-SEC-PLAN.md M2); in uklib's it names no product,
-uklib's term product being ``term_assurance``.  The tool prints the compiled package's path
-and exits 0.  It exits 1 when a step fails, and 2 when it cannot start: a malformed command
-line, a product it cannot find, no modelx-cython, a missing model, sample or spec, or an
-``--out`` it refuses.
+jplib's in jplib's and krlib's in krlib's (JPLIB-SEC-PLAN.md J4, KRLIB-SEC-PLAN.md KR4), and
+in uklib's it names no product, uklib's term product being ``term_assurance``.  The tool
+prints the compiled package's path and exits 0.  It exits 1 when a step fails, and 2 when it
+cannot start: a malformed command line, a product it cannot find, no modelx-cython, a
+missing model, sample or spec, or an ``--out`` it refuses.
 """
 import argparse
 import importlib.machinery
@@ -510,9 +510,9 @@ def product_directory(arg):
 
     An existing directory is taken as it is.  Anything else names one of this library's
     products by its folder name, from any working directory: ``term_life`` in uslib, jplib
-    and krlib, each its own library's, and ``term_assurance`` in uklib.  Anything else
-    raises ``ValueError``, listing the library's products that hold a ``*_SEC`` model
-    (:func:`sec_models`).
+    and krlib, each its own library's, ``term_assurance`` in uklib and ``temporaire_deces``
+    in frlib.  Anything else raises ``ValueError``, listing the library's products that hold
+    a ``*_SEC`` model (:func:`sec_models`).
     """
     path = pathlib.Path(arg)
     if path.is_dir():
@@ -531,7 +531,7 @@ def main(argv, prog="python build_sec_cy.py"):
         prog=prog,
         description=f"Compile an SEC model of {LIBRARY.name} with modelx-cython "
                     "(USLIB-SEC-PLAN.md D12, UKLIB-SEC-PLAN.md U2, JPLIB-SEC-PLAN.md J2, "
-                    "KRLIB-SEC-PLAN.md KR2).")
+                    "DELIB-SEC-PLAN.md G2, FRLIB-SEC-PLAN.md V2, KRLIB-SEC-PLAN.md KR2).")
     parser.add_argument(
         "product", help=f"a product directory, or the folder name of a product of "
                         f"{LIBRARY.name}")

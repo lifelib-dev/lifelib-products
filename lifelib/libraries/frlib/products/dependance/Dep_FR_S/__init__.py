@@ -78,8 +78,9 @@ start it paid-up on a reduced guarantee. An in-force portfolio needs all four.
 trigger and its AVQ and AGGIR grids, the *rente partielle* at half the *rente totale*,
 the *capital d'équipement* paid once per membership, the 0 / 12 / 36-month *carence* by
 cause with termination and refund, the three-month *franchise*, premium *exonération*
-from recognition, the eight-year *mise en réduction* and the CNP *barème* behind it, the
-absence of any surrender value, and the two separate indexations. **Every rate is a
+from recognition, the eight-year *mise en réduction* and the *barème* behind it
+[S5 annexe 2], the absence of any surrender value, and the two separate indexations.
+**Every rate is a
 standardization.** No French LTC incidence or continuance table is public: the shipped
 prevalence curve is a **[std]** logistic fitted to two sourced DREES APA rates, the
 severity shares that turn public GIR prevalence into insured prevalence are **[std]**,

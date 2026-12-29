@@ -38,6 +38,10 @@
 # `_DE_SEC` modules (DELIB-SEC-PLAN.md G7). `cython_de`'s `toolchain` shard compiles
 # RLV_DE_S, and each delib SEC model at stage "EC" adds its shard.
 #
+# `cython_fr` and `sec_fr` are the same two jobs over frlib's compile tests and its
+# `_FR_SEC` modules (FRLIB-SEC-PLAN.md V7), `cython_fr`'s shards frlib's own, to which each
+# frlib SEC model at stage "EC" adds its shard, TD_FR_SEC the first.
+#
 # A pull request runs what its change can reach, and nothing else. A job ahead of the rest,
 # `changes`, reads the paths the pull request's merge commit changes and selects the
 # libraries they reach (tools/select_libraries.py): a library's own folder reaches that
@@ -49,10 +53,11 @@
 # every library's conftest.py, registry and test modules are imported together, and the
 # tests that run, run among them. `cython_us` and `sec_us` run where uslib is selected,
 # `cython_uk` and `sec_uk` where uklib is, `cython_jp` and `sec_jp` where jplib is,
-# `cython_kr` and `sec_kr` where krlib is, and `cython_de` and `sec_de` where delib is; a
-# pull request that reaches no library runs no job but `changes`. A push to main and a
-# manual run select nothing: they run all of it, every library in every job, whatever
-# `changes` gives, so that what a pull request leaves out runs as it lands.
+# `cython_kr` and `sec_kr` where krlib is, `cython_de` and `sec_de` where delib is, and
+# `cython_fr` and `sec_fr` where frlib is; a pull request that reaches no library runs no
+# job but `changes`. A push to main and a manual run select nothing: they run all of it,
+# every library in every job, whatever `changes` gives, so that what a pull request leaves
+# out runs as it lands.
 
 name: Tests
 
@@ -86,6 +91,7 @@ jobs:
       jplib: ${{ steps.select.outputs.jplib }}
       krlib: ${{ steps.select.outputs.krlib }}
       delib: ${{ steps.select.outputs.delib }}
+      frlib: ${{ steps.select.outputs.frlib }}
 
     steps:
     - name: Checkout code
@@ -124,10 +130,14 @@ jobs:
     # interpreter an outlier, and the limit was set at 90 minutes, about three times the
     # slowest. krlib's conventions on its ten SEC models brought a cell to between 57 and
     # 85 minutes, Windows with 3.13 the slowest, in the Tests workflow's run on krlib's
-    # final tree (KRLIB-SEC-PLAN.md §7, *The run on the final tree*), so the limit is 120,
-    # 35 minutes over that: a cell that reaches it has hung, and should fail rather than
-    # hold a runner for the six-hour default.
-    timeout-minutes: 120
+    # final tree (KRLIB-SEC-PLAN.md §7, *The run on the final tree*), and the limit to 120.
+    # With delib's ten as well, a cell took between 73 and 109 minutes in runs 84 and 85, on
+    # one tree: Ubuntu with 3.11, the slowest, took 109 in one and 77 in the other. frlib's
+    # nine, two of them in, should add about 15 (FRLIB-SEC-PLAN.md §3, *`main` merged, with
+    # krlib's and delib's SEC models*), so the limit is 180, which covers them and that half
+    # hour between runs: a cell that reaches it has hung, and should fail rather than hold a
+    # runner for the six-hour default.
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -160,29 +170,30 @@ jobs:
       # suites are slow -- every model reproduces its technical notes' worked example,
       # cell by cell -- so report the slowest tests to keep an eye on which models
       # dominate the run. uslib's `_US_SEC`, uklib's `_UK_SEC`, jplib's `_JP_SEC`, krlib's
-      # `_KR_SEC` and delib's `_DE_SEC` modules are left to the `sec_us`, `sec_uk`,
-      # `sec_jp`, `sec_kr` and `sec_de` jobs below; the SEC models' conventions, their
-      # registries and each library's harness still run here. On a pull request every
-      # library is collected all the same, and then the tests of each library `changes` did
-      # not select are deselected, `--deselect lifelib/libraries/<lib>/`; on any other event
-      # none is, and this is the bare `pytest` above.
+      # `_KR_SEC`, delib's `_DE_SEC` and frlib's `_FR_SEC` modules are left to the `sec_us`,
+      # `sec_uk`, `sec_jp`, `sec_kr`, `sec_de` and `sec_fr` jobs below; the SEC models'
+      # conventions, their registries and each library's harness still run here. On a pull
+      # request every library is collected all the same, and then the tests of each library
+      # `changes` did not select are deselected, `--deselect lifelib/libraries/<lib>/`; on
+      # any other event none is, and this is the bare `pytest` above.
       run: >-
         pytest -q --durations=10
         --ignore-glob='*test_*_us_sec.py' --ignore-glob='*test_*_uk_sec.py'
         --ignore-glob='*test_*_jp_sec.py' --ignore-glob='*test_*_kr_sec.py'
-        --ignore-glob='*test_*_de_sec.py'
+        --ignore-glob='*test_*_de_sec.py' --ignore-glob='*test_*_fr_sec.py'
         ${{ github.event_name == 'pull_request' && needs.changes.outputs.deselect || '' }}
 
-    - name: Run uklib's, jplib's and krlib's tests of a sum's bits where sum() adds left to right
+    - name: Run uklib, jplib, krlib and frlib tests of a sum's bits on Python 3.11's sum()
       # Python 3.11's sum() adds floats left to right, where from 3.12 it compensates, so
-      # each uklib SEC test that holds a total to `sum`'s last bit holds what rests on no
-      # sum first, and then skips the bits there, naming 3.11 (UKLIB-SEC-PLAN.md, M15).
-      # Their modules run in the `sec_uk` job alone, on 3.13, where no guard skips, so an
-      # assertion resting on sum moved before its guard would be green in every job. This
-      # step runs those tests, by node id, and each module's test of its guard, on one leg
-      # of 3.11: the guarded ones skip at the guard, naming 3.11; IP's cohort sums on the
-      # full grid skip too, as everywhere UKLIB_SEC_FULL is unset; the rest pass. They need
-      # neither modelx-cython nor docutils, which this job does not install.
+      # each SEC test of theirs that holds a total to `sum`'s last bit holds what rests on
+      # no sum first, and then skips the bits there, naming 3.11 (UKLIB-SEC-PLAN.md, M15).
+      # Their modules run in the `sec_uk`, `sec_jp`, `sec_kr` and `sec_fr` jobs alone, on
+      # 3.13, where no guard skips, so an assertion resting on sum moved before its guard
+      # would be green in every job. This step runs those tests, by node id, and each
+      # module's test of its guard, on one leg of 3.11: the guarded ones skip at the guard,
+      # naming 3.11; IP's cohort sums on the full grid skip too, as everywhere
+      # UKLIB_SEC_FULL is unset; the rest pass. They need neither modelx-cython nor
+      # docutils, which this job does not install.
       # test_compiled_conventions_uk.py holds the step to -q, -rs and its node
       # ids under uklib's tests to the uklib tests that reach the guard, so that one guarded
       # later fails until it is added here, and pins what each asserts before its guard;
@@ -191,17 +202,20 @@ jobs:
       # sum's bits (JPLIB-SEC-PLAN.md J7, M2), IncomeTerm_JP_SEC's following with its own
       # (M16), Medical_JP_SEC's with its (M10), WholeLife_JP_SEC's with its (M4),
       # Endowment_JP_SEC's with its (M6), Cancer_JP_SEC's with its (M12) and
-      # FXWholeLife_JP_SEC's with its (M8); and test_compiled_conventions_kr.py holds those
+      # FXWholeLife_JP_SEC's with its (M8); test_compiled_conventions_kr.py holds those
       # under krlib's tests to krlib's, which joined the step with Term_KR_SEC's C step, the
       # first krlib SEC module to guard a sum's bits (KRLIB-SEC-PLAN.md KR7, M2),
       # Immediate_KR_SEC's following with its own (M16), Medical_KR_SEC's with its (M10),
       # VA_KR_SEC's with its (M18), WholeLife_KR_SEC's with its (M4), Cancer_KR_SEC's
       # with its (M12), Pension_KR_SEC's with its (M20), Child_KR_SEC's with its (M8) and
-      # CI_KR_SEC's with its (M6), and every node id of the step to one of the three
-      # suites; and test_compiled_conventions_de.py holds that it runs none of delib's, for no
-      # delib test holds a total to `sum`'s last bit (DELIB-SEC-PLAN.md G7). On a pull
-      # request it runs whether `changes` selects uklib, jplib or krlib or not, since each
-      # library's test holds its condition to the leg alone.
+      # CI_KR_SEC's with its (M6), and every node id of the step to one of the four suites;
+      # test_compiled_conventions_de.py holds that it runs none of delib's, for no delib
+      # test holds a total to `sum`'s last bit (DELIB-SEC-PLAN.md G7); and
+      # test_compiled_conventions_fr.py holds those under frlib's tests to frlib's, which
+      # joined the step with TD_FR_SEC's C step, the first frlib SEC module to guard a sum's
+      # bits (FRLIB-SEC-PLAN.md V7, H7, M2). On a pull request it runs whether `changes`
+      # selects any of the four or not, since each library's test holds its condition to the
+      # leg alone.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
       run: >-
         pytest -q -rs
@@ -259,17 +273,30 @@ jobs:
         lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_result_pols_is_s_report_with_the_new_business_beside_it
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_expense_inflation_runs_on_the_valuation_clock
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_the_sums_are_s_sums_bit_for_bit
 
-    - name: Hold uklib's, jplib's, krlib's and delib's SEC harnesses to uslib's
-      # uk_sec_support.py, jp_sec_support.py, kr_sec_support.py and de_sec_support.py are
-      # uslib's sec_support.py under uklib's, jplib's, krlib's and delib's own names, the
+    - name: Hold uklib's, jplib's, krlib's, delib's and frlib's SEC harnesses to uslib's
+      # uk_sec_support.py, jp_sec_support.py, kr_sec_support.py, de_sec_support.py and
+      # fr_sec_support.py are uslib's sec_support.py under each library's own name, the
       # libraries' product specs apart; the check holds each copy to uslib's, reported on
       # its own, and fails on any shared function, class or constant whose code differs
       # (UKLIB-SEC-PLAN.md U3, K10; JPLIB-SEC-PLAN.md J3; KRLIB-SEC-PLAN.md KR3;
-      # DELIB-SEC-PLAN.md G3). It reads the five files alone. It runs on every leg the job
-      # runs, whatever `changes` selects, so a pull request that changes any copy is held to
-      # uslib's, and through it to the other copies.
+      # DELIB-SEC-PLAN.md G3; FRLIB-SEC-PLAN.md V3). It reads the six files alone. It runs
+      # on every leg the job runs, whatever `changes` selects, so a pull request that
+      # changes any copy is held to uslib's, and through it to the other copies.
       run: python tools/check_sec_harness.py
+
+    - name: Hold the libraries' build tools to one file
+      # Each of the six libraries carries build_sec_cy.py at its root, one file in all six,
+      # so that each copy goes wherever its library goes; the check fails where any two
+      # differ, byte for byte, and shows how (FRLIB-SEC-PLAN.md V4, §9 item 9). It holds
+      # libraries in step that no library's tests may hold, since none reads another's
+      # files (CLAUDE.md), and so runs, as the harness check does, on every leg the job
+      # runs, whatever `changes` selects.
+      run: python tools/check_build_sec_cy.py
 
   cython_us:
     # The tests marked `cython`, which compile a model with modelx-cython and check the
@@ -569,6 +596,56 @@ jobs:
       # delib's suite alone, and of it the tests marked `cython` in the leg's shard. A run
       # that selects nothing fails, as in the `cython_us` job.
       run: pytest -q -m cython --durations=10 lifelib/libraries/delib/tests
+
+  cython_fr:
+    # frlib's compile tests, as the `cython_uk` job runs uklib's (FRLIB-SEC-PLAN.md V7): one
+    # shard to a leg, `toolchain`, test_cython_toolchain_fr.py and any compile test tied to
+    # no one model, and for each frlib SEC model at stage "EC" its product directory, its
+    # module's compile tests with its cases of test_compiled_conventions_fr.py, in one
+    # session. A product's C step adds its shard here, and test_compiled_conventions_fr.py,
+    # in the `test` job, fails until the list is exactly frlib's registry's: term
+    # insurance's, TD_FR_SEC's, first (M2).
+    name: Compile frlib ${{ matrix.shard }} on ${{ matrix.os }}
+    # On a pull request, where `changes` selects frlib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.frlib == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [toolchain, temporaire_deces]
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.13']
+    env:
+      # As in the `cython_us` job: here a skip is a failure, the compiled grids run at full
+      # size on Linux, and the leg runs one shard, which conftest.py selects.
+      FRLIB_REQUIRE_CYTHON: '1'
+      FRLIB_SEC_FULL: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
+      FRLIB_CYTHON_SHARD: ${{ matrix.shard }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements.txt
+          requirements-cython.txt
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt -r requirements-cython.txt
+
+    - name: Run the compile tests with pytest
+      # frlib's suite alone, and of it the tests marked `cython` in the leg's shard. A run
+      # that selects nothing fails, as in the `cython_us` job.
+      run: pytest -q -m cython --durations=10 lifelib/libraries/frlib/tests
 
   sec_us:
     # uslib's `_US_SEC` test modules, one to a leg (USLIB-SEC-PLAN.md K6). Each module
@@ -874,3 +951,61 @@ jobs:
       run: >-
         pytest -q --durations=10
         lifelib/libraries/delib/tests/test_${{ matrix.module }}_de_sec.py
+
+  sec_fr:
+    # frlib's `_FR_SEC` test modules, one to a leg, as the `sec_uk` job runs uklib's
+    # (FRLIB-SEC-PLAN.md V7). Each module runs a core of its splice grid by default, and
+    # the rest of the grid, marked `sec_full`, skips unless FRLIB_SEC_FULL is 1. The core
+    # runs on Windows and macOS, the full grid, which holds the core, on Linux; one Python,
+    # as in the `sec_uk` job. A product's E step adds its module to the list, and
+    # test_compiled_conventions_fr.py, in the `test` job, fails until the list is exactly
+    # the product directories of frlib's registered SEC models.
+    name: SEC frlib ${{ matrix.module }} (${{ matrix.grid }}) on ${{ matrix.os }}
+    # On a pull request, where `changes` selects frlib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.frlib == 'true'
+    runs-on: ${{ matrix.os }}
+    # Measured locally, with another run beside it, TD_FR_SEC's module took five minutes
+    # over its core and nine over its full grid, and Euro_FR_SEC's five and twenty. The
+    # hour is the `sec_uk` job's, room for the larger products to come, and fails a hung leg
+    # long before the six-hour default.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [temporaire_deces, assurance_vie_euro]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        grid: [core, full]
+        exclude:
+          - {os: ubuntu-latest, grid: core}
+          - {os: windows-latest, grid: full}
+          - {os: macos-latest, grid: full}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Install docutils for the docstring parse tests
+      # As in the `sec_uk` job: the full-grid legs install docutils and set
+      # FRLIB_REQUIRE_DOCUTILS below, under which a skipped `docutils` test fails.
+      if: matrix.grid == 'full'
+      run: pip install docutils
+
+    - name: Run the module with pytest
+      env:
+        FRLIB_SEC_FULL: ${{ matrix.grid == 'full' && '1' || '' }}
+        FRLIB_REQUIRE_DOCUTILS: ${{ matrix.grid == 'full' && '1' || '' }}
+      run: >-
+        pytest -q --durations=10
+        lifelib/libraries/frlib/tests/test_${{ matrix.module }}_fr_sec.py

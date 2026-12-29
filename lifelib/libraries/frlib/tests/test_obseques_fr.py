@@ -460,29 +460,48 @@ def test_treating_lapse_as_free(fr_obseques_anchor):
             p.pols_lapse(t) * p.surr_value_pp(t), rel=1e-14)
 
 
-def test_removing_the_lapse_decrement_raises_the_liability():
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_removing_the_lapse_decrement_raises_the_liability(tmp_path):
     """The opposite sign to the UK sibling, and the reason lapse is not a one-way lever.
 
     The premiums a lapser stops paying are worth more than the reserve handed back, so
-    zero lapse *raises* the undiscounted net stream from 2236.92 to 3165.11.
+    zero lapse *raises* the undiscounted net stream from 2236.92 to 3165.11.  The zero
+    table is written beside a copy of the model in ``tmp_path``, never into the product
+    folder (:func:`_copied_into`).
     """
-    model = mx.read_model(MODEL_DIR, name="Obseques_FR_S_nolapse")
+    model = mx.read_model(_copied_into(tmp_path), name="Obseques_FR_S_nolapse")
     try:
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
         table = model.Data.lapse_table().copy()
         table["lapse_rate"] = 0.0
         alt = "lapse_table_zero.csv"
-        table.to_csv(model.Data.input_dir() / alt)
-        try:
-            model.Data.lapse_table_file = alt
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            df = model.Projection[1].result_cf()
-            assert df["claims_lapse"].sum() == 0.0
-            net = (df["premiums"] - df["claims_death"] - df["claims_lapse"]).sum()
-            assert net == pytest.approx(3165.11, abs=CENT)
-            assert net > TOTAL_NET_BEFORE_EXPENSES
-        finally:
-            (model.Data.input_dir() / alt).unlink(missing_ok=True)
+        table.to_csv(tmp_path / alt)
+        model.Data.lapse_table_file = alt
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        df = model.Projection[1].result_cf()
+        assert df["claims_lapse"].sum() == 0.0
+        net = (df["premiums"] - df["claims_death"] - df["claims_lapse"]).sum()
+        assert net == pytest.approx(3165.11, abs=CENT)
+        assert net > TOTAL_NET_BEFORE_EXPENSES
     finally:
         model.close()
 
@@ -695,12 +714,17 @@ def test_the_shipped_inputs_mark_their_own_provenance():
     capital spans 2.0:1 across the retrieved set at entry age 50, 1.7:1 at 60 and 1.5:1 at
     70 - so the pairing is checked as a data-integrity question rather than left as a
     nicety.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's six are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
     """
     import pandas as pd
 
     expected = {"model_point_table.csv", "mort_table.csv", "select_table.csv",
                 "lapse_table.csv", "surr_scale_table.csv", "single_prem_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
 
     mort = pd.read_csv(MODEL_DIR.parent / "mort_table.csv")
@@ -789,27 +813,30 @@ def test_every_published_surrender_anchor_is_shipped_not_interpolated(obseques):
                     value, abs=CENT), (scale, month)
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
-    """This is what a production user does with a homologated table and own experience."""
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
+    """This is what a production user does with a homologated table and own experience.
+
+    The lighter table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    lighter = pd.read_csv(MODEL_DIR.parent / "mort_table.csv",
+    copy = _copied_into(tmp_path)
+    lighter = pd.read_csv(tmp_path / "mort_table.csv",
                           index_col=["sex", "age"])
     lighter["mort_rate"] = lighter["mort_rate"] * 0.5
+    alt_name = "mort_table_light.csv"
+    lighter.to_csv(tmp_path / alt_name)
 
-    model = mx.read_model(MODEL_DIR, name="Obseques_FR_S_swap")
+    model = mx.read_model(copy, name="Obseques_FR_S_swap")
     try:
-        alt_name = "mort_table_light.csv"
-        lighter.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[1].claims(12, "DEATH")
-            model.Data.mort_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            assert model.Projection[1].mort_rate(0) == pytest.approx(0.004, rel=1e-12)
-            assert model.Projection[1].claims(12, "DEATH") < base
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].claims(12, "DEATH")
+        model.Data.mort_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        assert model.Projection[1].mort_rate(0) == pytest.approx(0.004, rel=1e-12)
+        assert model.Projection[1].claims(12, "DEATH") < base
     finally:
         model.close()
 

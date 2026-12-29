@@ -139,14 +139,15 @@ either way a convention that has to be declared.
 
 **The additivity is also why the two rates are converted to the month together.** `mort_rate`
 and `ptia_rate` stay the **annual** rates the technical notes tabulate. What the monthly
-recursion applies is their sum converted at constant force, `decr_rate_mth(t) = 1 − (1 − q_d −
-q_p)^(1/12)`, split back into `mort_rate_mth` and `ptia_rate_mth` in the ratio `q_d : q_p`.
+recursion applies is their sum, capped at 1, converted at constant force,
+`decr_rate_mth(t) = 1 − (1 − q_d − q_p)^(1/12)`, split back into `mort_rate_mth` and
+`ptia_rate_mth` in the ratio `q_d : q_p`.
 Converting each rate apart and adding the results is the tempting reading and it is wrong here
 for exactly the reason above: it is the *sum* the annual recursion applies, so it is the sum
 that has to compound back. The naive form gives a twelve-month insured survival of 0,9952029339
 against 0,9952000000 — 2,6 × 10⁻⁶ of error in `pols_if` at the first anniversary and
-1,0 × 10⁻⁵ by month 204 — and loses the exact `ptia_rate_mth / mort_rate_mth = ptia_ratio` that
-the acceleration ratio rests on.
+1,0 × 10⁻⁵ by month 204 — and loses `ptia_rate_mth / mort_rate_mth = ptia_ratio`, which the
+acceleration ratio rests on and the split keeps exact wherever `ptia_ratio × q_d ≤ 1`.
 
 `check_decrement_closure()` asserts the consequence at every `t`: claim events plus
 lapses plus survivors equal the original policy. It is built by direct summation over the

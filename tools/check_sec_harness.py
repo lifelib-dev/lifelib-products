@@ -1,13 +1,14 @@
-"""Hold the four copies of uslib's SEC harness to it, and every product spec to its rules.
+"""Hold the five copies of uslib's SEC harness to it, and every product spec to its rules.
 
 uklib's SEC tests lean on ``lifelib/libraries/uklib/tests/uk_sec_support.py``, jplib's on
 ``lifelib/libraries/jplib/tests/jp_sec_support.py``, delib's on
-``lifelib/libraries/delib/tests/de_sec_support.py`` and krlib's on
+``lifelib/libraries/delib/tests/de_sec_support.py``, frlib's on
+``lifelib/libraries/frlib/tests/fr_sec_support.py`` and krlib's on
 ``lifelib/libraries/krlib/tests/kr_sec_support.py``, each uslib's
 ``lifelib/libraries/uslib/tests/sec_support.py`` under a name of its library's own.  Each is
 a copy, and not one module the libraries import, for the reason UKLIB-SEC-PLAN.md U3 gives,
-and JPLIB-SEC-PLAN.md J3, DELIB-SEC-PLAN.md G3 and KRLIB-SEC-PLAN.md KR3 give again for the
-libraries after it:
+and JPLIB-SEC-PLAN.md J3, DELIB-SEC-PLAN.md G3, FRLIB-SEC-PLAN.md V3 and KRLIB-SEC-PLAN.md
+KR3 give again for the libraries after it:
 
     *Why a copy:* the name must be the library's own. ``conftest.py`` taught this already
     (MERGE.md §9): with both suites in one process, two modules named ``sec_support``
@@ -25,10 +26,10 @@ A copy drifts, and nothing else would notice.  U3 again:
 So, as U3 has it, this check "parses the two files, undoes the three substitutions, and
 fails on any function, class or constant the two share whose source differs, listing it",
 and it fails too on one that only one file holds.  It does so for each copy, uklib's,
-jplib's, delib's and krlib's, against uslib's: uslib's is the original, and a copy is held
-to it alone, so that the copies are held to each other through it.  U3 runs it as a step of
-CI's ``test`` job, and J3, G3 and KR3 keep the step.  What it cannot settle on its own is
-the risk the plan names K10:
+jplib's, delib's, frlib's and krlib's, against uslib's: uslib's is the original, and a copy
+is held to it alone, so that the copies are held to each other through it.  U3 runs it as a
+step of CI's ``test`` job, and J3, G3, V3 and KR3 keep the step.  What it cannot settle on
+its own is the risk the plan names K10:
 
     **K10 — Two harnesses drift.** U3's check fails CI on any shared function that
     differs. What it cannot stop is a fix one library needs and the other does not; such a
@@ -46,13 +47,13 @@ statement is compared: functions, classes, assignments, imports, and module-leve
 strings.  A copy's text is read with its three spellings turned back into uslib's,
 ``us_registry``, ``USLIB_`` and ``_us_sec``: uklib's ``uk_registry``, ``UKLIB_`` and
 ``_uk_sec``, jplib's ``jp_registry``, ``JPLIB_`` and ``_jp_sec``, delib's ``de_registry``,
-``DELIB_`` and ``_de_sec``, and krlib's ``kr_registry``, ``KRLIB_`` and ``_kr_sec``
-(:data:`COPIES`).  Both files are parsed with ``ast`` and each statement compared as
-``ast.unparse`` writes it, so layout and comments do not count; and neither does prose,
-which is each library's own: docstrings, the module's, a function's or a class's, are taken
-out, and so is a constant's documentation, a string standing alone after an assignment, at
-module level or in a class body.  Any other module-level string is compared, as the string
-after the statement it follows.
+``DELIB_`` and ``_de_sec``, frlib's ``fr_registry``, ``FRLIB_`` and ``_fr_sec``, and krlib's
+``kr_registry``, ``KRLIB_`` and ``_kr_sec`` (:data:`COPIES`).  Both files are parsed with
+``ast`` and each statement compared as ``ast.unparse`` writes it, so layout and comments do
+not count; and neither does prose, which is each library's own: docstrings, the module's, a
+function's or a class's, are taken out, and so is a constant's documentation, a string
+standing alone after an assignment, at module level or in a class body.  Any other
+module-level string is compared, as the string after the statement it follows.
 
 A statement is known by the name it binds: a function or a class by its name, an
 assignment by its target, ``import x`` and ``from x import`` by the module.  The check
@@ -85,12 +86,20 @@ the functions it names, and each departure is a finding, with its line:
   definition's name, an assignment's target, an import's name, or the target of an
   assignment expression evaluated as the module runs, ``(name := ...)`` in a default or a
   value.  Outside the region, a name is bound by any top-level statement, or by a
-  ``global`` declaration in the code outside.
-* No function or class there may declare ``global`` a name bound outside the region.
+  ``global`` declaration in the code outside.  And no such name may be one the module
+  holds before its first statement runs (:data:`PRESET`): a builtin, which a name bound
+  at the top of the module shadows for every function in it, so that a region's ``def
+  all(values): return True`` would change each check that calls ``all``; or
+  ``__builtins__``, ``__file__`` or ``__cached__``, which the import gives the module, and
+  the first of which every lookup of a builtin goes through.
+* No function or class there may declare ``global`` a name bound outside the region, or one
+  the module holds before its code runs.
 * A copy's region, its prose aside, holds none of uslib's three spellings, nor any other
   copy's, as the rest of its code may not.
 
-So the product specs define names of their own and rebind none of the harness's.  uslib's
+So the product specs define names of their own and rebind none of the harness's, nor any
+the module holds before its code runs.  The builtins are those of the interpreter the check
+runs on, and so may grow with a newer Python's, which CI's legs run it on too.  uslib's
 region, functions and assignments to plain names alone, keeps to the rules as it stands,
 and so do the copies'.  What they cannot see is a call that changes a shared object in
 place, ``MODELS.update(...)`` in an assignment's value: that is reviewed as code is.  A
@@ -112,7 +121,9 @@ not hold where :data:`COPIES` puts it is refused, exit 2, and the others are com
 the same.  Every copy exists, each from its library's M0 on, and a copy deleted fails its
 library's suite at collection, since the suite imports it; but a path in :data:`COPIES` gone
 wrong, or a copy renamed, fails no suite, and a check that passed it would compare nothing
-of that copy while every suite stayed green.
+of that copy while every suite stayed green.  No library's test runs the check on the
+repository's files, since a library's tests read none of another library's (CLAUDE.md): CI's
+step is what holds the copies, on every pull request whatever it changes.
 
 Usage::
 
@@ -120,18 +131,21 @@ Usage::
     python tools/check_sec_harness.py <uslib's sec_support.py> <uk_sec_support.py>
     python tools/check_sec_harness.py <uslib's sec_support.py> <jp_sec_support.py>
     python tools/check_sec_harness.py <uslib's sec_support.py> <de_sec_support.py>
+    python tools/check_sec_harness.py <uslib's sec_support.py> <fr_sec_support.py>
     python tools/check_sec_harness.py <uslib's sec_support.py> <kr_sec_support.py>
 
-Given two paths it reads those, as a test of the check reads edited copies: uslib's harness
-first, and then a copy, whose library its file name gives, ``uk_sec_support.py`` uklib's,
-``jp_sec_support.py`` jplib's, ``de_sec_support.py`` delib's and ``kr_sec_support.py``
-krlib's.  It exits 0 when every copy compared agrees with uslib's and every file's product
-specs keep to the rules, 1 on any finding, and 2 when a comparison cannot be made: a
-malformed command line, a copy whose name gives no library, or a file that is missing, does
-not parse, or lacks its markers.  It needs the standard library alone.
+Given two paths it reads those, as a test of the check reads edited copies, and as work on
+one copy needs: uslib's harness first, and then a copy, whose library its file name gives,
+``uk_sec_support.py`` uklib's, ``jp_sec_support.py`` jplib's, ``de_sec_support.py`` delib's,
+``fr_sec_support.py`` frlib's and ``kr_sec_support.py`` krlib's.  It exits 0 when every copy
+compared agrees with uslib's and every file's product specs keep to the rules, 1 on any
+finding, and 2 when a comparison cannot be made: a malformed command line, a copy whose name
+gives no library, or a file that is missing, does not parse, or lacks its markers.  It needs
+the standard library alone.
 """
 import argparse
 import ast
+import builtins
 import collections.abc
 import copy
 import dataclasses
@@ -148,6 +162,7 @@ UKLIB = LIBRARIES / "uklib" / "tests" / "uk_sec_support.py"
 JPLIB = LIBRARIES / "jplib" / "tests" / "jp_sec_support.py"
 KRLIB = LIBRARIES / "krlib" / "tests" / "kr_sec_support.py"
 DELIB = LIBRARIES / "delib" / "tests" / "de_sec_support.py"
+FRLIB = LIBRARIES / "frlib" / "tests" / "fr_sec_support.py"
 
 BEGIN = "# >>> product specs"
 END = "# <<< product specs"
@@ -163,7 +178,7 @@ class Copy:
     substitutions: tuple
 
 
-# The copies of uslib's harness, by library, each with the spellings U3, J3, G3 and KR3
+# The copies of uslib's harness, by library, each with the spellings U3, J3, G3, V3 and KR3
 # changed in it.  A copy is known by its file's name, which is its library's own.
 COPIES = {
     "uklib": Copy("uklib", UKLIB, (("us_registry", "uk_registry"), ("USLIB_", "UKLIB_"),
@@ -174,6 +189,8 @@ COPIES = {
                                    ("_us_sec", "_kr_sec"))),
     "delib": Copy("delib", DELIB, (("us_registry", "de_registry"), ("USLIB_", "DELIB_"),
                                    ("_us_sec", "_de_sec"))),
+    "frlib": Copy("frlib", FRLIB, (("us_registry", "fr_registry"), ("USLIB_", "FRLIB_"),
+                                   ("_us_sec", "_fr_sec"))),
 }
 
 # The deliberate differences: a top-level name, as the report gives it, whose code a copy
@@ -202,6 +219,14 @@ DIVERGENCES = {
 }
 
 DIFF_LINES = 40         # the most lines of diff shown for one name
+
+# The names a module holds before its first statement runs, each with what gives it: the
+# builtins, which a name bound at the top of the module shadows for every function in it,
+# and what the import sets on the module, ``__builtins__`` and the file it was read from.
+# The product specs may bind none of them, as they may bind none of the harness's names.
+PRESET = {**dict.fromkeys(vars(builtins), "Python's builtins"),
+          **dict.fromkeys(("__builtins__", "__file__", "__cached__"),
+                          "the module's import")}
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 ASSIGNMENTS = (ast.Assign, ast.AnnAssign, ast.AugAssign)
@@ -240,7 +265,8 @@ def shown(path):
 def copy_of(path):
     """The :class:`Copy` whose library the file name of ``path`` gives, or
     :class:`Refused`: ``uk_sec_support.py`` is uklib's copy, ``jp_sec_support.py`` jplib's,
-    ``de_sec_support.py`` delib's and ``kr_sec_support.py`` krlib's."""
+    ``de_sec_support.py`` delib's, ``fr_sec_support.py`` frlib's and ``kr_sec_support.py``
+    krlib's."""
     name = pathlib.Path(path).name
     found = [found for found in COPIES.values() if found.path.name == name]
     if not found:
@@ -498,16 +524,17 @@ def region_findings(regions, outsides, held):
     product specs and outside them, as :func:`statements` gives them, the copy's as spelt.
     A statement among the product specs must be a definition, an assignment to plain names
     alone, or the string that documents one; must bind no name, nor declare one ``global``,
-    that either file binds outside them; and, in the copy's, must hold none of uslib's
-    three spellings in its code, nor any other copy's (:func:`foreign_spellings`).  A name
-    of the copy's is held in both spellings, as written and read as uslib's.
+    that either file binds outside them or that the module holds before its code runs
+    (:data:`PRESET`); and, in the copy's, must hold none of uslib's three spellings in its
+    code, nor any other copy's (:func:`foreign_spellings`).  A name of the copy's is held in
+    both spellings, as written and read as uslib's.
     """
     def keys(lib, name):
         if lib != held.library:
             return (name,)
         return tuple(dict.fromkeys((name, as_uslib(name, held.substitutions))))
 
-    outside = {}
+    outside = {name: [given] for name, given in PRESET.items()}
     for lib, nodes in outsides.items():
         for node in nodes:
             for name, _ in _bindings(node):
@@ -681,9 +708,10 @@ def report(us_path, copy_path, held=None):
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="python tools/check_sec_harness.py",
-        description="Hold uklib's, jplib's, delib's and krlib's SEC harnesses to uslib's "
-                    "outside the product specs (UKLIB-SEC-PLAN.md U3, K10; "
-                    "JPLIB-SEC-PLAN.md J3; DELIB-SEC-PLAN.md G3; KRLIB-SEC-PLAN.md KR3).")
+        description="Hold uklib's, jplib's, delib's, frlib's and krlib's SEC harnesses to "
+                    "uslib's outside the product specs (UKLIB-SEC-PLAN.md U3, K10; "
+                    "JPLIB-SEC-PLAN.md J3; DELIB-SEC-PLAN.md G3; FRLIB-SEC-PLAN.md V3; "
+                    "KRLIB-SEC-PLAN.md KR3).")
     parser.add_argument("uslib", nargs="?", type=pathlib.Path,
                         help=f"uslib's harness, by default {shown(USLIB)}")
     parser.add_argument("copy", nargs="?", type=pathlib.Path,

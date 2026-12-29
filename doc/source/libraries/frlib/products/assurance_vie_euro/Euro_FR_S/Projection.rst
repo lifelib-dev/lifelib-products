@@ -76,7 +76,11 @@ Cells Descriptions
 
 .. autofunction:: pm_avg_pp
 
+.. autofunction:: pm_ytd_pp
+
 .. autofunction:: fee_pp
+
+.. autofunction:: fee_exit_pp
 
 .. autofunction:: inflation_factor
 
@@ -119,6 +123,8 @@ Cells Descriptions
 .. autofunction:: pb_credited_pp
 
 .. autofunction:: ts_raw
+
+.. autofunction:: ts_guar
 
 .. autofunction:: ts_net
 
