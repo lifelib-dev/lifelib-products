@@ -6687,6 +6687,33 @@ def test_a_zero_divisor_and_a_power_past_the_floats_raise_what_s_raises(
     assert reported == want, reported
 
 
+@pytest.mark.parametrize("number", [np.float64, np.float32], ids=lambda n: n.__name__)
+@pytest.mark.parametrize("ref, value, cell, last, past", [
+    ("tariff_drift", 1e20, "prem_rate", (180,), (192,)),
+    ("tech_rate", -0.9999999, "disc_factor", (44,), (45,)),
+    ("expense_infl", 1e20, "inflation_factor", (180,), (192,))],
+    ids=["tariff_drift", "tech_rate", "expense_infl"])
+def test_a_power_of_a_numpy_rate_is_the_python_number_s(domain_model, number, ref, value,
+                                                        cell, last, past):
+    """A rate set as a numpy number, in double precision or in single, is raised to a power
+    as the same number set as a Python float is: to the same float in the last year its
+    power is one, and past it to the same ``OverflowError``.
+
+    A base in single precision passes its own largest float, 3.4e38, years sooner, and
+    ``float.__pow__`` refuses it, a ``TypeError`` that names nothing.  So each of the three
+    cells reads its Reference through ``float()``, as a compiled model's C double holds it.
+    """
+    shipped, said = getattr(domain_model.Projection, ref), []
+    try:
+        for held in (float(number(value)), number(value)):
+            p = _point(_set_refs(domain_model, {ref: held}), 1)
+            answer = p.cells[cell](*last)
+            said.append((answer, type(answer), _raises(lambda: p.cells[cell](*past))))
+    finally:
+        _set_refs(domain_model, {ref: shipped})
+    assert said[0] == said[1] and said[0][1:] == (float, OVERFLOWED), said
+
+
 @pytest.mark.parametrize("ref, cell, args", [
     ("tariff_drift", "prem_rate", (192,)), ("tech_rate", "disc_factor", (3,)),
     ("expense_infl", "inflation_factor", (192,))])

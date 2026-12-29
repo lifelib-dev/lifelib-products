@@ -1311,7 +1311,9 @@ def prem_rate_py(y):
     ``OverflowError`` past the largest float, where C's ``pow`` gives an infinity, so where
     the power is infinite from a finite base the cells calls Python's own, which raises the
     platform's message in the compiled model as in modelx (USLIB-SEC-PLAN.md,
-    *Record -- M22*); modelx never reaches the call, its own power raising first.
+    *Record -- M22*); modelx never reaches the call, its own power raising first.  The
+    Reference is read through ``float()``, as a compiled model holds it: a base in single
+    precision passes its own largest float sooner, and Python's power refuses to take it.
     """
     c = premium_rate_code()
     a = issue_age() + y
@@ -1321,7 +1323,7 @@ def prem_rate_py(y):
             f"point_id {point_id()}: premium_rate_table.csv has no rate at "
             f"attained age {a} on the card "
             f"{data.model_point_table()['premium_rate_id'][point_id()]}")  # noqa: F821
-    base = 1.0 + tariff_drift                                        # noqa: F821
+    base = 1.0 + float(tariff_drift)                                 # noqa: F821
     n = y - duration_init()
     drift = base ** n
     if drift - drift != 0.0 and base - base == 0.0:
@@ -1440,7 +1442,7 @@ def disc_factor(y):
     where ``tech_rate`` is within about 3e-6 of -1; there the cells raises Python's
     ``OverflowError`` in both engines, as :func:`prem_rate_py` does.
     """
-    base = 1.0 + tech_rate                                           # noqa: F821
+    base = 1.0 + float(tech_rate)                                    # noqa: F821
     v = base ** (-y)
     if v - v != 0.0 and base - base == 0.0:
         raise float.__pow__(base, -y)
@@ -2349,7 +2351,7 @@ def inflation_factor(t):
     47,000 a year; there the cells raises Python's ``OverflowError`` in both engines, as
     :func:`prem_rate_py` does.
     """
-    base = 1.0 + expense_infl                                        # noqa: F821
+    base = 1.0 + float(expense_infl)                                 # noqa: F821
     n = t // 12
     factor = base ** n
     if factor - factor != 0.0 and base - base == 0.0:
