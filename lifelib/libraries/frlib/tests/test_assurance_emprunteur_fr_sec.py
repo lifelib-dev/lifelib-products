@@ -83,8 +83,8 @@ rest of the plan's tests (its §5) and the product's own facts:
   in-force extract, and a table without the column a label alone reads; the runner, what
   stops it, and a block it needs no claims for; what the source's computed cells may hold;
   the docstrings; the shared input tables; the columns and the rewritten cells the page
-  names, and, in the full grid, the values and the shares it states; and what the default
-  grid reaches.
+  names, the calls on which it says the engines part, and, in the full grid, the values and
+  the shares it states; and what the default grid reaches.
 * The C step's representation, in modelx: each sum ``ADE_FR_S`` takes with ``sum``, over a
   month's claims, their four exits, the kinds, a claim's durations and the frame, is S's to
   the last bit, in S's order, a claim that holds no life left out as S leaves it, written
@@ -163,6 +163,7 @@ import dataclasses
 import decimal
 import errno
 import gc
+import hashlib
 import importlib.machinery
 import inspect
 import io
@@ -176,6 +177,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tokenize
 import types
 import warnings
 
@@ -5888,19 +5890,26 @@ def _bodies(model_name):
     return out
 
 
+def _page():
+    """``model-sec.md``, as it stands."""
+    return (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
+
+
 def _departures():
-    """``model-sec.md``'s section on the departures, its words on one line, and its two
-    tables, what running in force changed and what compiling did, each as ``{False: the
-    shared cells its first column names, True: those it marks new}``, in its order."""
-    page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
-    section = page.split("\n## Departures from ADE_FR_S\n")[1].split("\n## ")[0]
+    """``model-sec.md``'s section on the departures, its words on one line, and the rows of
+    its two tables, what running in force changed and what compiling did, each row ``(the
+    shared cells its first column names, those it marks new, the row)``."""
+    section = _page().split("\n## Departures from ADE_FR_S\n")[1].split("\n## ")[0]
     tables = []
     for table in (part for part in section.split("\n\n") if part.startswith("| Cells |")):
-        parts = [part.strip() for line in table.splitlines() if line.startswith("| `")
-                 for part in line.split("|")[1].split(";")]
-        tables.append({is_new: [name for part in parts if part.endswith(", new") is is_new
+        rows = []
+        for line in table.splitlines():
+            if line.startswith("| `"):
+                parts = [part.strip() for part in line.split("|")[1].split(";")]
+                rows.append((*([name for part in parts if part.endswith(", new") is is_new
                                 for name in re.findall(r"`(\w+)`", part)]
-                       for is_new in (False, True)})
+                               for is_new in (False, True)), line))
+        tables.append(rows)
     return " ".join(section.split()), tables
 
 
@@ -5914,8 +5923,10 @@ def test_the_page_lists_every_cell_whose_formula_changed():
     above them count these, and the cells whose text is S's, and name the ones that are
     gone.
     """
-    said, tables = _departures()
-    assert len(tables) == 2
+    said, rows = _departures()
+    assert len(rows) == 2
+    tables = [{is_new: [name for row in table for name in row[is_new]]
+               for is_new in (False, True)} for table in rows]
     theirs, mine = _bodies(TWIN), _bodies(SEC)
     shared = set(theirs) & set(mine)
     changed = {name for name in shared if theirs[name] != mine[name]}
@@ -5936,10 +5947,156 @@ def test_the_page_lists_every_cell_whose_formula_changed():
     ) in said
 
 
+# Each row of those two tables, by the first cell it names, with the mark of what it was
+# last read against: its own words, and the formulas in the two models of every cell it
+# names (_marks).
+READ_ROWS = (
+    {"duration_mth": "1edd1203", "proj_len": "ed2f358d", "t_entry": "53d5ecae",
+     "pols_if_init": "fd476119", "pols_healthy": "a3b11225", "pols_itt_dur": "1868d1e4",
+     "pols_ipt_raw": "ab04fb50", "pols_ipt": "7f5dde5c", "pols_maturity": "090f17a4",
+     "pols_if_at": "eb709ebb", "pols_exit_cum": "e12e7eb9", "cover_deces": "5cb3677f",
+     "mort_rate": "55868ab1", "benefit_deces_pp": "cbd33b0b", "prem_gap": "326149e9",
+     "lapse_rate": "410dbb07", "echeance": "36b2c78d", "inflation_factor": "582b234f",
+     "check_crd_resid": "d35efbc5", "check_crd": "ad50c0ca",
+     "check_states_resid": "437ff7b6", "check_states": "129abaca",
+     "check_pols_roll_fwd_resid": "9926311e", "check_benefit_split": "a58f6c21",
+     "result_pols": "86fa0162"},
+    {"age_at_entry": "1efc2eac", "franchise_factor": "98cb4660", "mort_rate": "d313b724",
+     "pols_itt_dur": "8c2e380c", "pols_itt_recovery": "c3e89078", "claims": "9b9dfef5",
+     "pols_if_at": "ecbf6ec1", "check_crd": "348e5ea0", "inflation_factor": "0c835411",
+     "net_cf": "6fcec071", "lapse_rate": "7e255c1e", "proj_len": "4eefd26a",
+     "model_point": "76b82b9e"})
+
+
+def _formulas(model_name):
+    """``{cell: its formula}`` of ``model_name``'s Projection, as its source writes it,
+    docstring and comments left out and each run of blanks one: the same on any Python,
+    where ``ast``'s own text of a formula differs from one to another."""
+    source = (model_path(model_name) / "Projection" / "__init__.py").read_text(
+        encoding="utf-8")
+    lines = source.splitlines(keepends=True)
+    for token in tokenize.generate_tokens(io.StringIO(source).readline):
+        if token.type == tokenize.COMMENT:
+            row, column = token.start
+            lines[row - 1] = lines[row - 1][:column]
+    found = {}
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.FunctionDef):
+            told = ast.get_docstring(node) is not None
+            first = node.body[1 if told else 0].lineno
+            found[node.name] = " ".join(" ".join((
+                *lines[node.lineno - 1:node.body[0].lineno - 1],
+                *lines[first - 1:node.end_lineno])).split())
+    return found
+
+
+def _marks():
+    """The rows of the page's tables of departures, each by the first cell it names with
+    eight digits of the SHA-256 of its words and of the formulas, ``ADE_FR_S``'s and this
+    model's, of every cell it names."""
+    models, marks = (_formulas(TWIN), _formulas(SEC)), []
+    for table in _departures()[1]:
+        marks.append({})
+        for shared, new, line in table:
+            named = [*shared, *new]
+            text = [" ".join(line.split()), *(formulas.get(name, "") for name in named
+                                              for formulas in models)]
+            assert named[0] not in marks[-1], named[0]
+            marks[-1][named[0]] = hashlib.sha256("\n".join(text).encode()).hexdigest()[:8]
+    return tuple(marks)
+
+
+def test_each_departure_was_read_against_its_formulas_as_they_stand():
+    """No row of the page's tables of departures, nor a formula it describes, has changed
+    since the one was last read against the other.
+
+    :func:`test_the_page_lists_every_cell_whose_formula_changed` holds a cell the page does
+    not name to S's text, and lets go of one it names: ``claims`` could lose a benefit, and
+    the page would still say how its total is spelled.  So each row carries a mark
+    (:data:`READ_ROWS`) of its words and of the formulas, in both models, of every cell it
+    names, docstrings, comments and layout aside, and between them the rows name every
+    cell whose formula is not S's.  A row or a formula changed fails here, by its first
+    cell: read the row against its formulas again, correct it, and write the mark this
+    prints.  The marks say that the page was read, and not that it is right.
+    """
+    found = _marks()
+    apart = [{name: mark for name, mark in now.items() if read.get(name) != mark}
+             for read, now in zip(READ_ROWS, found, strict=True)]
+    assert not any(apart), f"read these rows again, whose marks are now {apart}"
+    assert [list(read) for read in READ_ROWS] == [list(now) for now in found]
+
+
+def test_the_page_names_the_calls_on_which_the_engines_part():
+    """Every call ``model-sec.md`` names where the two engines part is one the compiled
+    refusal test makes, and the numbers beside them are what they are derived from.
+
+    Where it lists the calls past a cache, each is of :data:`COMPILED_ONLY`, and what the
+    page says modelx does with it, answer 0 or the capital borrowed, compute it or refuse
+    it, is what that list holds modelx to; the one that reads past from inside its own cache
+    is named; where it says what a number that is not whole becomes, each call is of
+    :data:`CUT` and stands beside the one it is cut to there; a bound and the horizon are
+    cut to the whole number below; the References read in double precision in both are
+    :data:`DOUBLED`; and
+    the inflation and the discount rate past which a power has no float are those of the
+    longest frame, 540 months, whose last expense year is the 45th.
+    """
+    cells, said = _bodies(SEC), " ".join(_page().split())
+    past = said.split("An argument outside a cache raises")[1].split("A finite argument")[0]
+    cut = said.split("A finite argument that is not a whole number")[1].split("So pass")[0]
+
+    def calls(text):
+        found = {(name, ast.literal_eval(f"({args},)")) for name, args in re.findall(
+            r"`(\w+)\(([-\d., ]+)\)`", text)}
+        return {call for call in found if call[0] in cells}
+
+    only = {(cell, args): does for cell, args, does in COMPILED_ONLY}
+    made = {(cell, args): whole for (_, cell, args), (_, *whole) in CUT}
+    assert len(calls(past)) >= 12 and calls(past) <= set(only), calls(past) - set(only)
+    zero, borrowed, computed, refused = past.split("; ", 3)
+    refused, inside = refused.split(" in its own words. ")
+    for part, does in ((zero, {("ok", 0.0)}), (borrowed, {("ok", 200000.0)}),
+                       (computed, {None, ("ok", 542)}), (inside, {("ok", 0.0)})):
+        assert {only[call] for call in calls(part)} == does, part
+    assert {only[call][0] for call in calls(refused)} == {"raised"}, refused
+    assert calls(inside) == {("check_pols_roll_fwd_resid", (541,))}, inside
+    assert len(calls(cut)) >= 8
+    for clause in cut.split("; "):
+        parts = {call for call in calls(clause) if any(x % 1 for x in call[1])}
+        assert calls(clause) - parts <= {tuple(made[call]) for call in parts}, clause
+    assert (f"`issue_age_min` 18.5 runs compiled as {int(18.5)}, and the horizon 12.5 as "
+            f"{int(12.5)}, which modelx refuses by name") in said
+    named = said.split("numbers part, but for ")[1].split(", which are read in double")[0]
+    assert set(re.findall(r"`(\w+)`", named)) == DOUBLED, named
+    frame = LONGEST + _references("Data")["future_horizon_mth"]
+    highest = int(BIG ** (1.0 / ((frame - 1) // 12))) - 1
+    nearest = f"{BIG ** (-12.0 / frame):.1e}".replace("e-0", "e-")
+    assert (f"an inflation above {highest:,} a year, or a discount rate within {nearest} "
+            f"of \N{MINUS SIGN}1, over the longest frame") in said, (highest, nearest)
+
+
+def test_the_page_states_how_deep_a_cold_call_runs(cold_calls):
+    """The three depths ``model-sec.md`` gives: a cold ``net_cf`` in the anchor cell's last
+    month, in this model and in ``ADE_FR_S``, and the deepest chain at the longest loan."""
+    said, deepest = " ".join(_page().split()), []
+    for name in (SEC, TWIN):
+        model = mx.read_model(model_path(name), name=_name("depth"))
+        try:
+            p = _point(model, 1)
+            model.Data.clear_all()
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore", "call stack trace", UserWarning)
+                deepest.append(_cold_stack(p, "net_cf", (239,))[0])
+        finally:
+            _close(model)
+    assert (f"a cold `net_cf(239)` of point 1 runs {deepest[0]} cells deep, `ADE_FR_S`'s "
+            f"{deepest[1]}; at the longest loan, {LONGEST} months, no cell's chain is "
+            f"longer than {max(depth for _, _, depth, _ in cold_calls.values())}.") in said
+
+
 def _page_table(header):
     """The rows of ``model-sec.md``'s one table whose header line starts with ``header``,
     the header's first, each as the text of its cells."""
-    page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
+    page = _page()
     (table,) = [part for part in page.split("\n\n") if part.startswith(header)]
     return [[cell.strip() for cell in line.strip("|").split("|")]
             for line in table.splitlines() if not line.startswith("|---")]
@@ -7223,7 +7380,9 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     kinds.  The codes are dense from 0, ints, as the caches index them.  A change to a bound
     or a size is derived again in the comment and here.  And each cell takes the parameters
     the comment sizes it by, read from the model's source, so that a cell renamed off its
-    cache is held here as well as by C3 on a build.
+    cache is held here as well as by C3 on a build.  And ``model-sec.md`` states each size
+    twice, in its table of what the cells compile to, with how many cells each kind holds,
+    and in its table of the sizes.
     """
     comment, sizes = _comment("spec_sec.py")[1], _sizes()
     proj, data = _references("Projection"), _references("Data")
@@ -7256,6 +7415,36 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     assert set(taking) == set(sizes), (set(taking), set(sizes))
     for names in cells.values():
         assert all(name in comment for name in names), names
+    page = _page()
+    every = [node.name for node in ast.parse(_source("Projection")).body
+             if isinstance(node, ast.FunctionDef)]
+    reports = [name for name in every if name.startswith("result_")]
+    reporting = {"model_point", *LABELS, *reports}
+    alone = len(every) - sum(len(names) for names in taking.values()) - len(reporting)
+    z = months + 1
+    for row in (f"| a C array of {t} by `t`, of `double`, `long long` or `bint` | the "
+                f"{len(taking['t'])} cells of `t` alone: ",
+                f"| a C array of {t} by {wide} | `pols_if_at(t, timing)` and "
+                f"`claims(t, kind)` |",
+                f"| a C array of {t + 1} by {z} | `pols_itt_dur_raw(t, z)` and ",
+                f"| a C array of {z} by claim duration | the {len(taking['z'])} cells of "
+                f"`z` alone: ",
+                f"| a C array of {term + 1} | `crd(k)`, by instalment, and "
+                f"`loan_annuity(n)`, ", f"| a C array of {wide} | `pv_claims(kind)` |",
+                f"| one `bint`, `long long` or `double` | the {alone} other cells without "
+                f"a parameter: ",
+                f"| a Python object, or `str` | the {len(reporting)} reporting cells |",
+                f"| `t` | {t} | `{term} + {t - term - 2} = {t - 2}` months, ",
+                f"| `t` with `timing` | {t} by {wide} | ",
+                f"| `t` with `kind` | {t} by {wide} | ", f"| `kind` | {wide} | ",
+                f"| `k` | {term + 1} | ", f"| `n` | {term + 1} | ",
+                f"| `z` | {z} | the {months} months ",
+                f"| `t` with `z` | {t + 1} by {z} | "):
+        assert page.count(f"\n{row}") == 1, row
+    said = " ".join(page.split())
+    assert (f"Every other cell of `Projection`, {len(every) - len(reporting)} of its "
+            f"{len(every)}, returns") in said
+    assert f"The `Data` docstring lists its {len(_vectors())} vectors, arrays" in said
 
 
 def test_the_sample_raises_the_recursion_limit_its_comment_derives():
@@ -7287,6 +7476,9 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
     (line, limit), = calls
     assert reports < need and line < imports[0], (reports, need, line, imports)
     assert limit == -(-4 * need // 1000) * 1000, (limit, need)
+    assert (f"needs a recursion limit of {need} there, and the reports and checks, which "
+            f"run in ascending `t`, {reports} from a script's top level, so "
+            f"`sample_sec.py` sets {limit:,}.") in " ".join(_page().split())
 
 
 # run_sec.py over the block in a child, counting after each collection it makes, pass by
@@ -10884,6 +11076,8 @@ def test_a_reference_in_single_precision_computes_in_single_in_modelx(scales):
             assert p.check_benefit_split() is holds, kind
     finally:
         _close(model)
+    assert ("at a `claim_admission` of `float32(0.9)`, `check_benefit_split()` is false on "
+            "point 14 in modelx, and true compiled.") in " ".join(_page().split())
 
 
 UNHELD_CHILD = '''\
@@ -11281,6 +11475,27 @@ def test_run_sec_prints_the_compiled_model_as_it_prints_modelx(sec_build, tmp_pa
         stderr = done.stderr.decode(errors="replace")
         assert done.returncode != 0 and done.stdout == b"", stderr
         assert says in stderr, stderr
+
+
+@pytest.mark.cython
+def test_the_page_gives_a_compiled_itemspace_its_size(sec_build):
+    """``model-sec.md`` states the bytes a compiled ``Projection`` ItemSpace takes, the
+    type's basic size, which MSVC and gcc make alike on a 64-bit machine; those of them the
+    claims by month and duration do; and what one inner width for every cache would add,
+    each value a double beside a flag that is a C int."""
+    build = sec_build(SEC)
+    done = _child("-c", "import sys; sys.path.insert(0, sys.argv[1]); print(type("
+                  "__import__(sys.argv[2]).mx_model.Projection[0]).__basicsize__)",
+                  build.out, build.package.name, timeout=300)
+    size, caches = int(done.stdout.split()[-1]), _two_d_caches()
+    outer, wide = caches["pols_itt_dur"]
+    claims = sum(12 * a * b for a, b in caches.values() if b == wide)
+    wider = sum(12 * a * (wide - b) for a, b in caches.values())
+    said = " ".join(_page().split())
+    assert (f"is a C struct of {size:,} bytes, the type's basic size, which holds every "
+            f"cell's cache, {claims:,} of them the two caches of the claims") in said
+    assert (f"One width of {wide} for all four would do as well, at {wider:,} bytes more a "
+            f"point.") in said
 
 
 @pytest.mark.cython

@@ -110,15 +110,16 @@ restated in force at a later date continues the `_S` projection from that date o
 expenses apart, which inflate from the valuation date: it opens with the state the `_S`
 model carries there, and that state is history, the cotisations already struck on a term
 policy or the vintages of the euro fund's PPB, which no assumption changed at the valuation
-date reaches back to. Each `model-sec.md` says what running in force changes. `TD_FR_SEC`
-and `Euro_FR_SEC` run in force, and compile. The euro fund's valuation date is a 31 December
-close, after the year's revalorisation, and its later business is written on a 1 January.
+date reaches back to. Each `model-sec.md` says what running in force changes. `TD_FR_SEC`,
+`Euro_FR_SEC` and `ADE_FR_SEC` run in force, and compile, each from the `sample_sec.py` and
+the `spec_sec.py` beside it. The euro fund's valuation date is a 31 December close, after
+the year's revalorisation, and its later business is written on a 1 January.
 
-`ADE_FR_SEC` runs in force too, and does not yet compile. A borrower's contract opens with
-the claims it has in payment, those of temporary incapacity each at its own claim duration,
-on the loan as it was borrowed. The two points `ADE_FR_S` opens in claim, with every clock
-started at the valuation date, have an adhesion two years and a year before it here, so the
-lives that recover lapse at the rate of the policy year their contract has reached.
+A borrower's contract opens with the claims it has in payment, those of temporary incapacity
+each at its own claim duration, on the loan as it was borrowed. The two points `ADE_FR_S`
+opens in claim, with every clock started at the valuation date, have an adhesion two years
+and a year before it here, so the lives that recover lapse at the rate of the policy year
+their contract has reached.
 
 **Épargne**
 

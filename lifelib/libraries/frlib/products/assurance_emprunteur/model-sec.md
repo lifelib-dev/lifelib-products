@@ -607,7 +607,20 @@ cell, and no check sees it.
 ## The compiled model
 
 The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
-and modelx reads and runs the same formulas (FRLIB-SEC-PLAN.md V2, M4).
+and modelx reads and runs the same formulas (FRLIB-SEC-PLAN.md V2, M4). Compiling changed
+how each cell reads its inputs and spells its codes, and what a month's claims are kept in,
+and no number: what its reports computed on each committed point was frozen before the
+change, and they still compute it, to 1e-12 of each column's largest value (*Tests*, below);
+and every value the in-force model cached on the committed points, on the full splice grid
+and on 246 contracts beside them, 8,552,078 of them, and every element of the lists it kept
+the claims in, 6,267,470 more, was this one's, bit for bit, when the change was made, but
+that an exit from ITT in a month without a claim, the whole number 0 then, is the float 0.0
+now. Cell by cell, at every argument a full modelx sweep evaluates, the compiled model
+computes what modelx computes, bit for bit, on the committed points; on the points of the
+splice grid, which take the branches they do not; on the longest loans at the oldest ages;
+on loans either side of the rate below which one is summed; where the bounds bind; past the
+largest float; and on keys written as floats. The compile tests hold it so on x86-64, and to
+1e-12 relative elsewhere, where no run has shown it yet.
 
 ### Building it
 
@@ -623,8 +636,8 @@ The tool exports the model to `ADE_FR_SEC_nomx/`, the Python package modelx's `e
 writes, which runs without modelx. It copies the CSVs beside the export when it builds
 anywhere but here, because the package reads the CSVs of the directory that holds it. It
 then runs mx2cy, modelx-cython's compiler, on the export, with `sample_sec.py` and
-`spec_sec.py`. The result is `ADE_FR_SEC_nomx_cy/`, whose spaces are C extension types, and
-it is imported as the export is:
+`spec_sec.py` (below). The result is `ADE_FR_SEC_nomx_cy/`, whose spaces are C extension
+types, and it is imported as the export is:
 
 ```python
 import sys
@@ -652,6 +665,355 @@ system, processor and Python (`_mx_classes.cp313-win_amd64.pyd` here); in place,
 `.gitignore` covers all of it. The tool is the library's own, so lifelib and a
 `lifelib.create()` copy build as the source repository does.
 
+### What compiling changed, and why
+
+A compiled cell is fast when its body is C, and types alone do not make it so: a cell whose
+body still looks a value up in a DataFrame or compares text runs Python under its C
+declaration, and one that returns a list is a Python object. So each input now reaches a
+cell as a number, as `TD_FR_SEC` and `Euro_FR_SEC` were taught (USLIB-SEC-PLAN.md R1 to
+R17), and first, each claim is one:
+
+- **The claims in ITT payment, a cell each.** `ADE_FR_S` keeps a month's claims in a list,
+  an element a claim duration, `itt_cohorts_raw(t)`, and in a second one after the cover's
+  end has moved them, `itt_cohorts(t)`, and ages them by four lists of rates,
+  `itt_rate_vectors()`. Here each is a cell of its month and its duration,
+  `pols_itt_dur_raw(t, z)`: at `t_entry()` the share the companion gives; then at `z = 1`
+  the claims the month before incepted, and at any other the claim one month younger one
+  month earlier, less the month's exits,
+  `pols_itt_dur_raw(t − 1, z − 1) × itt_surv_step(z − 1)`, the product `ADE_FR_S` forms. The
+  claims after the transfer, `pols_itt_dur(t, z)`, are the same where the cover runs and 0
+  past it, and recurse through nothing of their own. A test holds every element of the three
+  lists to its cell, on every twin and every row of the splice, with the duration 0 and the
+  one past the cap, which the lists do not have.
+- **The seven sums over them, written out.** `ADE_FR_S` takes them with `sum`: the claims in
+  payment, those the cover's end moves and those the month closes on, which are one sum
+  here, `pols_itt_raw(t)`, read in the months of each; and the four exits, a claim that
+  recovers, one that turns IPT, one that dies and one that stays. A compiled cell would run
+  `sum` and its generator as Python objects, so each is a loop over the same terms in the
+  same order, the youngest claim first, compensated as `sum` compensates floats from Python
+  3.12, Neumaier's improvement of Kahan's summation, and it returns `ADE_FR_S`'s number to
+  the last bit, which a test holds by `float.hex` on the ten twins of new business. An exit
+  leaves out a claim that holds no life, as `ADE_FR_S`'s generators do, so that a rate that
+  is not a number beside it never reaches the sum; reads its rates once a claim year, in
+  which they are one number; and stops at the oldest claim the month can hold,
+  `itt_dur_live(t)`: the cap, or the oldest the point opened with and the months since. So
+  are the five sums `ADE_FR_S` takes elsewhere: the claims' total over the six kinds, the
+  months of annuity a claim is worth, `itt_annuity_months`, and the three present values. On
+  Python 3.11, whose `sum` adds left to right, `ADE_FR_S`'s sums part from these in their
+  last bits, the recoveries in most months, and with them the healthy lives and every flow,
+  by at most 1.2e-12 relative on its ten points of new business. Three residuals that are
+  roundings about zero part too, by at most 1.1e-14, so the twin identity gives each a floor
+  there and nowhere else; and the bit tests skip there, naming Python 3.11.
+- **`idx`.** `Projection` is parameterized by the position of a point in the table, from 0,
+  as `BasicTerm_SC` is: `Projection[12]` is point 13, and `point_id()` returns the label,
+  which every refusal names. The position is what indexes the vectors below.
+- **`Data`'s vectors.** Each model point attribute a formula uses is a `Data` vector of
+  int64 or float64, one element a point, and a cell reads its point's element:
+  `age_at_entry()` is `int(data.entry_age()[idx])`. Compiled, the vector is a typed
+  memoryview, and the read is a load from memory. The two opening shares are vectors too,
+  and the claims a contract in force brings an array of them, `pols_itt_dur_init_array`, by
+  position and claim duration.
+- **Text, decoded once.** A C cell holds no text, so `Data` decodes each text column a
+  formula uses into the number it selects, for every point at once: the sex into `sex_code`,
+  the row of the mortality and of the inception table it selects; the basis of the premium
+  and that of the IPT into the flags `is_prem_on_crd` and `is_ipt_capital`; and the basis of
+  the indemnity, with the share of income lost, into the one ratio it makes of the
+  instalment, `indemnity_ratio`. The *franchise* factor and the ITT cap in whole months,
+  which `Data` alone rounds, half to even as Python's `round` does, are vectors for the same
+  reason. Each decodes as `ADE_FR_S` reads the column, which a test holds on every value a
+  column can hold. `policy_id` selects no number: it is a label.
+- **Tables indexed by integers.** `ADE_FR_S` interpolates mortality and ITT inception
+  between a table's pivot ages, for the sex, and the CRD premium's scale, in every month.
+  Here each is an array, `mort_table_array` and `itt_inception_table_array` by sex and
+  attained age and `crd_rate_table_array` by age, interpolated once at every whole age from
+  18 to 98 by the same arithmetic, held flat past the table's ends as `ADE_FR_S` holds it,
+  so that the index is the age less 18. The three exits from ITT are arrays by claim year,
+  and the *résiliation* rates one by policy year, a row of the file an element, from year 1;
+  past its last year the cell that reads one bounds its key first, as `ADE_FR_S` does. No
+  key a file gives sizes an array: the ages are those the contract admits, `Data`'s
+  `rate_age_min` and `rate_age_max`, and the claims' durations the months of its
+  `itt_max_days_max` (*What `Data` refuses*, above), whatever pivot ages a table names or
+  durations an extract writes. The row of a sex a table does not rate holds NaN, and so does
+  the claims' array at duration 0, and nothing reads either.
+- **Codes.** A timing or a kind, which `ADE_FR_S` spells as text, is an int Reference named
+  as the text: `BEF_NB = 0`, `BEF_DECR = 1` and `AFT_DECR = 2`, in the order of the month;
+  and `DEATH = 0`, `PTIA = 1`, `ITT = 2`, `IPT = 3`, `LAPSE = 4` and `MATURITY = 5`, in the
+  order `ADE_FR_S` adds them. A call reads as before, less the quotes: `claims(t, ITT)`. A
+  string argument would give the cell a dictionary for a cache, where a code indexes a C
+  array, so codes are numbered from 0 without a gap.
+- **The claims' total, a code of its own.** `ADE_FR_S` totals the six kinds as `claims(t)`
+  and `pv_claims()`, their `kind` defaulted to `None`. A default compiles as a keyword
+  parameter the typing guard refuses, and `None` is no C integer, so the total is
+  `claims(t, ALL)` and `pv_claims(ALL)`, `ALL = 6`.
+- **The checks, loops.** `all` runs a generator, so each check is a loop over its months
+  that returns `False` at the first that parts, and `check_crd()` a second one over the
+  instalments before the valuation date, once `proj_len()` has been asked.
+- **References computed with are floats.** An int Reference is a C `long long` compiled,
+  which cuts a value that is not whole as it is set, and it reaches nothing but a refusal:
+  the five bounds of the contract, and `Data`'s `future_horizon_mth`. `Data`'s
+  `rate_age_min`, `rate_age_max` and `itt_max_days_max` size its arrays, so they ship as
+  floats, `18.0`, `98.0` and `1095.0`, for `Data` to refuse one that is not whole by name in
+  both engines.
+- **No Python call.** No formula outside the reporting cells calls a Python builtin outside
+  its refusals but `int`, `float`, `bool`, `abs`, `min`, `max` and `range`, which Cython
+  turns into C on C numbers, and every `int` is of a C integer, an element of an int64
+  vector or a bound.
+- **Reporting cells stay Python.** `model_point()`, the five label accessors and the three
+  reports return a table row, a column's own value and DataFrames, for a reader, for
+  `run_sec.py` and for the comparison with `ADE_FR_S`. No other cell calls them, so they
+  cost the projection nothing. `sex()`, `premium_basis()`, `indemnity_basis()` and
+  `ipt_benefit_basis()` validate their column, as `ADE_FR_S`'s do, so each returns text or
+  raises, and compiles to `str`. `policy_id()` returns a column that may hold a number, and
+  `spec_sec.py` declares it a Python object. The five checks compile to C, each a `bint`.
+
+The `Data` docstring lists its 37 vectors, arrays, extents and counts, each with the column
+or file it comes from. The nine readers stay Python, returning DataFrames, a Series and a
+path, and no compiled cell of `Projection` reads one. Every other cell of `Projection`, 126
+of its 135, returns a C `bint`, `long long` or `double`, and caches a single value, or a C
+array the spec sizes from the contract:
+
+| Compiled to | Cells |
+|---|---|
+| a C array of 542 by `t`, of `double`, `long long` or `bint` | the 67 cells of `t` alone: every count, rate, amount and cash flow of a month; the clocks, the years and the attained age; the covers and `is_active`; and the checks' residuals |
+| a C array of 542 by 7 | `pols_if_at(t, timing)` and `claims(t, kind)` |
+| a C array of 543 by 37 | `pols_itt_dur_raw(t, z)` and `pols_itt_dur(t, z)`, the claims in ITT payment before the transfer and after it |
+| a C array of 37 by claim duration | the 10 cells of `z` alone: the claim year, the three exit rates by year and by month, what is left of a claim, and the opening share |
+| a C array of 421 | `crd(k)`, by instalment, and `loan_annuity(n)`, by their number |
+| a C array of 7 | `pv_claims(kind)` |
+| one `bint`, `long long` or `double` | the 42 other cells without a parameter: the point's numbers, flags and opening state, the ends of its frame, the instalment, the present values and the five checks |
+| a Python object, or `str` | the 9 reporting cells |
+
+The declarations the build generates, `_mx_classes.pxd` in the compiled package, are the
+record of it, and none of `Projection`'s caches there is a dictionary.
+
+modelx keeps a node for every cell it evaluates, and an edge for every read, where a list is
+one of each whatever it holds. So a claim a cell costs more there than a list does, the
+anchor cell's 240 months of `net_cf` taking 0.21 s where `ADE_FR_S`'s take 0.12; compiled,
+reading one is a load from the array.
+
+### The sample and the spec
+
+mx2cy types each cell from the values the sample run passes it and gets back, and a cell the
+run never calls compiles as a Python object. So `sample_sec.py` runs the three reports and
+the five checks on every committed point, and then the cells no report reaches, or few
+points do: `model_point()` and the five label accessors, which only a reader asks for;
+`point_id()`, which only a refusal names; `franchise_days()` and `income_loss_ratio()`, read
+through the factor and the ratio they make; `loan_annuity`, which a loan at a rate near 0
+alone reads; `loan_interest_total()`; the annuity a claim is worth and the present values;
+the count at `BEF_DECR` and `AFT_DECR`; the claims after the transfer at every duration; and
+the CRD premium's scale, read by six points alone. The run takes the committed points alone:
+the export reads the CSVs of the directory the build is made in, which in place is the
+product directory. They leave branches untaken: a loan at a rate near 0, a *résiliation* a
+dearer premium drives and its bound, the caps, and a power or a cash flow past the largest
+float. That still types every cell, because every branch of a cell returns the one type its
+others return, an amount a float in every branch, `0.0` off the books, and on points that
+take those branches the compiled model computes modelx's numbers (above). The sample also
+raises the recursion limit, which modelx raises and its export does not (*What a compiled
+run needs*, below).
+
+`spec_sec.py` gives the length of each C array, one per parameter name, and each covers the
+furthest argument a cell is called with on a point the contract allows, in its frame and in
+the month after it. The contract is three References: a loan of more than `loan_term_max`,
+420 months, is refused, and so are a claim paid for more than `itt_max_days_max`, 1,095
+days, and a contract issued more than `Data.future_horizon_mth`, 120 months, after the
+valuation date. An age or a policy year bounds no cache: each indexes `Data`'s arrays.
+
+| Parameter | Size | Derivation |
+|---|---|---|
+| `t` | 542 | `420 + 120 = 540` months, `t = 0 … 539`; the month after the frame, 540, whose count the last month's roll-forward reads; and 541, which that month's own residual reads |
+| `t` with `timing` | 542 by 7 | the three codes of the count, held as wide as the kinds |
+| `t` with `kind` | 542 by 7 | the seven codes, `ALL` the last |
+| `kind` | 7 | the same |
+| `k` | 421 | the instalments of the longest loan, and the capital borrowed at 0 |
+| `n` | 421 | a number of them, up to all |
+| `z` | 37 | the 36 months of the longest cap, and 0, where a claim's survival opens |
+| `t` with `z` | 543 by 37 | every month of `t`, and one more to be no other cache's outer size, at each of the same durations |
+
+An argument past its array raises `IndexError` rather than reading the wrong memory, and a
+change to one of the three References needs its sizes recomputed and the model rebuilt. A
+test asserts each size is still its derivation, and none has headroom but the claims by
+month and duration, a month longer than the others, which keeps the two widths apart: Cython
+reads each two-dimensional cache back, as a point is unpickled, through a temporary it
+shares among the caches of one outer size, whatever their widths, so that at 542 the claims,
+37 wide, would be read into one of 542 by 7. gcc and clang refuse that C and MSVC only warns
+(UKLIB-SEC-PLAN.md §6.3), so a test reads the generated C on every platform. One width of 37
+for all four would do as well, at 390,240 bytes more a point. One return type is given,
+`policy_id()`'s, `object`: the column may hold a number.
+
+### Two compiler directives
+
+The library's `build_sec_cy.py` puts `# cython: infer_types=True, cpow=True` at the top of
+the module mx2cy translates, before it compiles it, and on Linux and macOS compiles with
+`-ffp-contract=off` and `-Werror=incompatible-pointer-types`. Without `infer_types` an
+integer local, such as `y` in `itt_recovery_rate(z)`, stays a Python object, though the cell
+is typed `double`; without `cpow`, `1 − (1 − q)^(1/12)`, the monthly rate of every decrement
+here, is a complex power, which gcc computes with `cpow` rather than `pow`, and its last
+bits can differ from Python's; and gcc fuses a multiply and an add where the target has the
+instruction, one rounding where Python rounds twice. The tool's docstring has the detail,
+and uslib's [`term_life/model-sec.md`](../../../uslib/products/term_life/model-sec.md) the
+measurements that put each there. The compile tests hold each directive in the module's
+first line, and a static test holds the tool's line to the two and no other:
+`cdivision=True` would make `//` on C integers truncate where Python floors, which only a
+full sweep would meet, through `duration(t)` before point 22's issue, and
+`boundscheck=False` or `wraparound=False` would change what an `idx` outside the table
+reads.
+
+### What a compiled run needs
+
+**Memory, and the release.** A compiled `Projection` ItemSpace is a C struct of 1,022,640
+bytes, the type's basic size, which holds every cell's cache, 482,184 of them the two caches
+of the claims, and deleting it, `del model.Projection[idx]`, frees nothing by itself: an
+ItemSpace sits in reference cycles, and only Python's cyclic collector frees it. That is why
+`run_sec.py --block` collects after each release, in its frame pass and in its projections
+(*Run it*, above), and a test runs the compiled runner on the committed points and finds no
+ItemSpace but the base alive after each collection.
+
+**Stack, not recursion limit.** A compiled chain of cells calls C to C, on the C stack,
+which the interpreter's recursion limit does not count, so the compiled model needs no limit
+raised: the deepest call the contract allows runs under a limit of 18. What it needs is
+stack. The deepest is a cold `net_cf` in the last month of the longest loan, on a borrower
+of 35 whose covers run all of it: 420 months back to `t_entry()`, one cell a month and at
+most 14 more in modelx, which a test holds, whether the IPT is a state or a capital and
+whether the loan is drawn now or 120 months on. Compiled with MSVC, it commits 136 KiB of
+its thread's stack, as the heads of the healthy count's chain and of the claims' do, and
+those of the IPT's and of the exits' some 104; so it runs on a thread of 192 KiB and not on
+one of 128, Windows reserving a thread's stack in steps of 64 KiB, so that no size between
+measures the need more closely. A test runs every chain's head at the longest loan in a
+thread of 1 MiB, the stack Windows gives a program's main thread unless the program is
+linked for more, and again on the main thread, which is where `run_sec.py --cython` runs.
+gcc's frames differ from MSVC's, and the `cython_fr` CI job, which runs the test on Linux
+and on Windows, is the check on them. The export recurses in Python instead: `net_cf(419)`
+needs a recursion limit of 881 there, and the reports and checks, which run in ascending
+`t`, 35 from a script's top level, so `sample_sec.py` sets 4,000.
+
+### What it refuses
+
+What modelx refuses of a table, a point or an assumption, the compiled model refuses with
+the same message. On a model just imported, where every Reference is set (*Building it*,
+above), the two part on three things, each said below: an argument outside a cache, a finite
+argument that is not a whole number, and a Reference its C type does not hold as it was set.
+modelx raises its `FormulaError`, which quotes the error; compiled, the `ValueError` itself
+propagates. A test holds the in-force suite's refusals to modelx's, compiled, message for
+message, on an extract labelled otherwise than by position: each malformed row of the table
+and of the claims, each assumption table a reader cannot read, each point the frame refuses,
+each Reference off its domain, in double precision and in single, a contract past an array
+of `Data`'s, a cash flow that is not a finite number, a claim of no month and a code no cell
+takes.
+
+A message prints each Reference as the compiled model holds it: a rate, an amount or a
+factor as a float, and a bound that is an int as an int. So a rate written as an int, 2, or
+a bound written as a float, 19.0, gives one message in both engines, which a test holds for
+each Reference a refusal prints. The five bounds of the contract and `Data`'s
+`future_horizon_mth` are ints, C `long long`s compiled. modelx refuses one that is not a
+whole number below `2**53`, by name, the five on every point and the horizon in `Data`; the
+compiled model raises as NaN, an infinity or a number past the C type is set, naming
+nothing, before anything computes, and truncates a float as it is set: `issue_age_min` 18.5
+runs compiled as 18, and the horizon 12.5 as 12, which modelx refuses by name. A test holds
+what the compiled model does as each is set. No formula but the refusals reads a bound, so
+it changes no number of a point both engines accept. So set each bound as a whole number.
+
+- What `Data` cannot decode or hold, naming every point at fault: a `point_id`, an age, a
+  term or a duration that is not a whole number, or is `2**53` or more in size, which an
+  int64 vector cannot hold and numpy would cast without a word. A key written as a float, an
+  age `55.0`, is read by its value, as `ADE_FR_S`'s lookups match it, and an assumption
+  table's key `2**53` or more in size is refused, naming the file, the column and its lines.
+- An attained age or an ITT cap past the end of an array of `Data`'s, on a contract one of
+  the bounds has been moved to admit, naming the point, the file and `Data`'s Reference; and
+  a claim of no month, by the cells of a claim duration,
+  `the months of a claim count from 1, and 0 is none`, where `ADE_FR_S`'s lookup raises
+  `KeyError`.
+- A power past the largest float, which Python's float power refuses with `OverflowError`
+  where C's `pow` gives an infinity: `inflation_factor` and `disc_factor` call Python's own
+  power where their own is infinite, so that the compiled model raises the platform's
+  message as modelx does (uslib's *Record — M22* form), rather than carry an infinity on.
+  Only an input far outside the product reaches either: an inflation above 10,134,187 a
+  year, or a discount rate within 1.4e-7 of −1, over the longest frame. An inflation that is
+  not finite, which `proj_len()` refuses, gives the cell asked alone the NaN or the infinity
+  `ADE_FR_S`'s gives, in both engines.
+- A cash flow that is not a finite number, by `net_cf`, naming the point, the month, the
+  premiums, the claims and the expenses: amounts past the largest float, which `ADE_FR_S`
+  reports as an infinity or a NaN. `check_benefit_split` fails where its own tolerance is
+  infinite; no check reads the premiums, the expenses or the net flow.
+- A timing or a kind no cell takes, by the cell, as `ADE_FR_S`'s are: `invalid timing`,
+  `invalid kind`.
+
+No formula divides by a number that can be 0: the instalment is a capital over an annuity,
+which is above 0 at every rate and term the frame admits, and the premium's gap a ratio to a
+market premium that is.
+
+An argument outside a cache raises `IndexError` in the compiled model alone. modelx answers
+0 where the month is off the frame, `net_cf(542)` or `net_cf(-1)`, where no claim is,
+`pols_itt_dur(5, 37)`, or `pols_itt_dur(542, 1)`, whose month its own cache holds and the
+others do not, and past the last instalment, `crd(421)`; answers `crd(-1)` with the capital
+borrowed; computes the policy clock, `duration_mth(542)`, the two factors,
+`inflation_factor(542)` and `disc_factor(542)`, the annuity `loan_annuity(421)`, and what is
+left of a claim past the cap, `itt_surv(37)`; and refuses a code past the arrays' width,
+`pols_if_at(0, 7)`, and a claim's month below 0, `itt_mort_rate_mth(-1)`, in its own words.
+`check_pols_roll_fwd_resid(541)`, inside its own cache, reads the month after it. An `idx`
+past the last row is refused in both, with an `IndexError` at the first read of a vector,
+and `Projection[-1]` reads every vector at its last element in both, so it is the table's
+last point, under that point's own `point_id()`; the compiled refusal test holds both
+against modelx.
+
+A finite argument that is not a whole number is cut to one, toward 0, as it is passed to the
+compiled model, where each is a C `long long`: `net_cf(1.5)`, on which modelx raises
+`IndexError`, is `net_cf(1)`; `loan_annuity(1.5)`, on which it raises `TypeError`, is
+`loan_annuity(1)`; `duration_mth(1.5)` and `crd(0.5)`, which modelx computes between two
+months, are `duration_mth(1)` and the capital borrowed; `itt_surv(1.5)` and
+`claims(0, 1.5)`, which modelx refuses, as a claim of no month and as a kind it does not
+take, are `itt_surv(1)` and the PTIA's; and `Projection[1.5]` is the table's second point,
+where modelx raises `IndexError`. And a Reference is held in its C type whatever it is set
+to: a rate set as a numpy `float32` is held in double precision, where modelx computes with
+it in single, as `ADE_FR_S` does, and their numbers part, but for `inflation_rate`,
+`disc_rate` and `lapse_rate_max`, which are read in double in both. A single holds seven
+digits, fewer than a check allows: at a `claim_admission` of `float32(0.9)`,
+`check_benefit_split()` is false on point 14 in modelx, and true compiled. And a file's name
+set as a `pathlib.Path`, which modelx reads, raises `TypeError` as it is set. So pass whole
+numbers, set a rate as a Python number, and name a file by a `str`. The same tests hold what
+the compiled model does with each.
+
+A rate a factor carries above 1, the PTIA's, the ITT inception's or the IPT mortality's, and
+a *résiliation* rate above `lapse_rate_max` are not refused but capped, in both, as
+`ADE_FR_S`'s are, and a compile test holds the two engines equal on points where each cap
+binds, and where the gap to a dearer market is floored at 0.
+
+### Speed
+
+`python tools/bench_sec_cy.py frlib/assurance_emprunteur` builds the model into a temporary
+directory and times one block run on three engines: modelx, the export and the compiled
+model. Each engine runs the committed table repeated, in a process of its own, as
+`run_sec.py --block` runs a block, each point projected and then released. `net_cf` is
+`net_cf(t)` summed over the frame, the projection alone, as `basiclife/BasicTerm_SC` is
+timed on its `pv_net_cf()`; `result_cf` is the report `run_sec.py` prints, which builds a
+DataFrame for each point. Each run of the tool takes the fastest of three runs of each
+engine and loop. The tool was run three times, on a build of its own each time, and each
+time below is the median of those three, with their range beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,006 | 0.573 ms (0.569–0.580) | 0.999 ms (0.989–1.00) | 87–88 MB |
+| export | 616 | 14.2 ms (14.1–14.4) | 14.5 ms (14.4–14.6) | 78–79 MB |
+| modelx | 132 | 220 ms (219–223) | 221 ms (221–226) | 144–145 MB |
+
+On `net_cf` the compiled model runs 25 times its export (24.7 to 24.9 over the three), and
+on `result_cf`, where building the DataFrame takes about two fifths of its time, 15 times
+(14.4 to 14.7); it runs 384 times modelx on `net_cf` (384 to 385) and 221 on `result_cf`
+(221 to 226). The release keeps a block flat: the compiled model's peak grew by 0.4 to 1.1
+MB over its 6,006 points, where modelx's grew by 52.6 to 53.2 MB over its 132. Reading the
+eight files and building every `Data` vector and array for those points took 0.055 s, and
+asking every point for its frame, the runner's first pass, 0.094 s. Every engine, loop and
+run summed `net_cf` over a copy of the table to the same −629,382.79, to 1e-9 relative.
+
+Measured on 2026-12-31 on a desktop otherwise in light use, an Intel Core i7-12700KF of 12
+cores and 20 logical processors. Eight of the cores are fast and four slow, where a Python
+loop takes 1.8 times as long and where Windows may keep a process that runs in the
+background, so every process was held to the eight, processors 0 to 15. Windows keeps no
+load average, so what else ran was sampled every 2 s instead: over the three runs the
+machine was 8.5 to 10.0 % busy, 5 % of it one engine's process, and the processes that were
+not the tool's took 1.3 to 2.4 %, the antivirus scanner, the file indexer and Windows' own
+the most. Windows 11, Python 3.13.18 and MSVC 14.37, with modelx 0.33.0, modelx-cython
+0.1.0, Cython 3.3.1, numpy 2.5.4 and pandas 3.1.1.
+
 ## Tests
 
 - **The twin identity.** `tests/test_model_conventions_fr.py` holds the ten twins issued at
@@ -660,6 +1022,12 @@ system, processor and Python (`_mx_classes.cp313-win_amd64.pyd` here); in place,
   them bit for bit, and holds points 9 and 10, S's two claims, to S under a flat lapse
   table, the cells that say when the contract began aside. So `ADE_FR_S`'s worked example,
   which `tests/test_assurance_emprunteur_fr.py` asserts, holds here with no number restated.
+  The kinds and the timings are compared as the codes of the same names, `ADE_FR_S`'s
+  totals, `claims(t)` and `pv_claims()`, with `claims(t, ALL)` and `pv_claims(ALL)`, and
+  every element of the lists it keeps a month's claims in with its cell. On Python 3.11,
+  whose `sum` adds left to right, three residuals that are roundings about zero are compared
+  at an absolute floor (*The compiled model*), which a test holds to where `sum` adds so and
+  to those three cells; and the ten twins, bit for bit elsewhere, to 1e-9.
 - **The splice**, in the same module, as are the rest: each point of `ADE_FR_S` restated in
   force at the months where a cohort first incepts, an IPT is first reached, a policy year
   turns, the vector fills and the covers end, and at the loan's last two, continues the S
@@ -687,7 +1055,8 @@ system, processor and Python (`_mx_classes.cp313-win_amd64.pyd` here); in place,
   the books reads a month before issue, none reads beyond `t + 1`, and none raises. Every
   point's reports run under a recursion limit of 40, which a recursion backward over the
   frame would exceed; and each chain, called cold on the longest loan, runs one cell a month
-  and a few more.
+  and at most 14 more, and no cell it recurses through builds text, whose code a compiled
+  frame would hold at every level.
 - **Counts**: the roll-forwards close; multiplying `policy_count` by 2.5 multiplies every
   flow and moves no per-policy value; a point restated a month on from what this model
   carries continues its own flows; and the checks close on ten million policies.
@@ -712,14 +1081,63 @@ system, processor and Python (`_mx_classes.cp313-win_amd64.pyd` here); in place,
   `run_sec.py`'s numbers, what stops it before it prints, and a block of new business, which
   needs no claims; what the source's computed cells may hold; the docstrings, read through
   docutils as the docs build reads them; the columns and the rewritten cells this page
-  names, and, in the full grid, the values and the shares of its two tables under *Why each
-  is carried*, and the five amounts in euros that follow them; and the shared input tables.
+  names, each row of its two tables of departures read against the formulas as they stand,
+  and, in the full grid, the values and the shares of its two tables under *Why each is
+  carried*, and the five amounts in euros that follow them; and the shared input tables.
+- **The C step's representation**, in modelx, in seconds: the seven sums over the claims,
+  the kinds' total, the months of a claim's annuity and the three present values are
+  `ADE_FR_S`'s by their bits on the ten twins of new business, each taken in its order, each
+  compensated, and a claim that holds no life left out, and none formed older than the month
+  can hold, each bit test skipped on Python 3.11, whose `sum` adds left to right; every
+  value each column can hold decodes as `ADE_FR_S` reads it, from tables whose keys stand in
+  no order, and a rate no formula reads may hold words; every ITT cap from 16 to 1,095 days
+  rounds to its months; every rate, at every age from 18 to 98 and every claim and policy
+  year, is `ADE_FR_S`'s by its bits, on the shipped tables and on others; each label is
+  `ADE_FR_S`'s value of its column on a table whose policies are named by numbers; `Data`'s
+  three extents are those of the contract's bounds, are refused off their domains, and a
+  contract past one is refused until it is moved, and no other point with it, and is
+  `ADE_FR_S`'s once it is; the padding is NaN, and no reader reads it; each `Data` vector is
+  the int64 or float64, of the shape and from the column or file, the `Data` docstring's
+  table states, and each code the value the `Projection` docstring's *Codes* states; a table
+  whose every amount is a whole number is read alike; each cell without a parameter returns
+  a Python number, and a float Reference set to an int changes no cell's type;
+  `spec_sec.py`'s sizes, which this page's tables state, and `sample_sec.py`'s recursion
+  limit are what their comments derive; the runner rebuilds in place exactly when a source
+  is newer than its build, stops where the build fails, where its package is not compiled
+  and where its library carries no build tool, and collects each point it releases in both
+  its passes; a cash flow that is not a finite number is refused in its month; and the two
+  powers past the largest float raise what `ADE_FR_S` raises. And
+  `tests/test_compiled_conventions_fr.py`, on every compiled model of the library, without a
+  compiler: each computed cell returns one Python type at every argument the compiled
+  comparison calls it with, none builds a text but to raise, and `sample_sec.py`, run on the
+  model's export, gives every cell a value.
+- **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
+  every cell computes what modelx computes, at every argument a full sweep evaluates and at
+  every code, claim duration and instalment, on the committed points, on the splice grid, on
+  the longest loans at the oldest ages, at a cap of 36 months, of 25 and of 12, on loans
+  either side of the rate below which one is summed, where each bound decides, past the
+  largest float, and on keys written as floats, bit for bit on x86-64; each label, on
+  policies named by numbers and on a table without their column, is modelx's; every case the
+  in-force suite refuses it refuses as modelx does, message for message, and it raises
+  `IndexError` past its caches and past the table's last row; an int Reference set to NaN
+  raises `ValueError`, and one set to an infinity `OverflowError`, as it is set, naming
+  nothing, and one set to a value that is not whole is truncated, as an argument is; the
+  deepest cold call of every chain at the longest loan runs on a stack of 1 MiB and on the
+  main thread; each cache is read back through a temporary of its own shape; a Reference set
+  late clears no cache; and `run_sec.py --cython` prints what modelx prints, stops at claims
+  the model refuses before it prints any, and collects each point in both its passes. A test
+  with no compiler holds every C4 comparison's `also` to the codes, the claim durations and
+  the instalments each cell takes in modelx, row by row.
+- **The fingerprint**: every committed point's `result_cf()` and `result_pols()` in brief,
+  frozen as the in-force step left them, before anything was changed to compile, which every
+  later version must reproduce, the compiled model by computing what modelx computes.
 
 ```bash
 python -m pytest tests/test_assurance_emprunteur_fr_sec.py -q
 # the full grid
 FRLIB_SEC_FULL=1 python -m pytest tests/test_assurance_emprunteur_fr_sec.py -q
 python -m pytest tests/test_model_conventions_fr.py -q -k ADE_FR_SEC
+python -m pytest tests -q -m cython                      # frlib's compile tests alone
 ```
 
 <!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
