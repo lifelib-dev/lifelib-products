@@ -383,7 +383,7 @@ pols_if(t) − pols_if_at(t + 1, BEF_NB) = pols_death(t) + pols_ptia(t) + pols_l
 at every `t` of every frame, and `pols_if(t + 1)` adds `pols_new_biz(t + 1)` to the count on
 the left. The closure holds the exits since `t_entry()` and the count carried on to the
 policies that entered the books: those in force at the valuation date, or those issued after
-it. Both tolerances scale with `policy_count()`.
+it. Both tolerances scale with `policy_count()`, in double precision.
 
 Cover is `is_active(t)`, `0 ≤ duration_mth(t) < expiry_mth()`, and outside it, before issue
 and from the end of cover on, every rate, factor, amount and flow is zero and every flag
@@ -415,7 +415,7 @@ in force, and five more with compiling, `point_id`, `is_constante`, `has_level_p
 | `mort_rate_base`, `ptia_rate_base`, `ptia_rate`, `lapse_rate_base`, `lapse_rate`, `benefit_factor`, `suicide_factor`, `in_waiting`, `commissions` | read at `age(t)`, `policy_year(t)` or `duration(t)`, unguarded | the same, on the policy clock, and 0, or false, outside cover before any table is read; a read past a table refused by name | No `TD_FR_S` frame has a month before issue |
 | `sel_lapse_factor`; `lapse_cum_prev_anniv`, new | `lapse_cum(12 × duration(t))` | the ratio at month `t − duration_mth(t) % 12`, or `lapse_cum_prev_anniv_init()` where that is before the valuation date | The anniversary that opened the year may precede the frame |
 | `lapse_cum`; `cohort_frac`, new | 0 at issue, then each month's lapses over the count issued | `lapse_cum_init()` at `t_entry()`, then `cohort_frac(t − 1)` times the month's lapse probability | The ratio carried in, and a share of the cohort issued, which no count moves |
-| `shock_lapse_factor` | `prem_pp(t) / prem_pp(t − 12)` | `prem_pp_py` of the policy year over that of the one before; a multiplier past the largest float refused | A look-back of twelve months reaches before the valuation date |
+| `shock_lapse_factor` | `prem_pp(t) / prem_pp(t − 12)` | `prem_pp_py` of the policy year over that of the one before; a multiplier past the largest float refused, or past single precision's where a Reference is given so | A look-back of twelve months reaches before the valuation date |
 | `decr_rate` | `min(q_d + q_p, 1.0)` | the sum, refused past 1 or not a number, naming the point, the month, the two rates and `ptia_ratio` | Below |
 | `pols_if`, `pols_if_at`, `pols_if_init` | a recursion through `"AFT_DECR"` and `"BEF_LAPSE"`, three cells a month, from the column at issue | `BEF_DECR`, one cell a month from `t_entry()`; `pols_if_init()` is 0 unless in force | Policies in force at the valuation date open the count; new business joins it in its issue month |
 | `pols_death`, `pols_ptia`, `pols_lapse` | the count times the rate | the same, and 0 outside cover before any rate is read | The expiring cohort is still counted at `t = proj_len()` |
@@ -881,15 +881,17 @@ with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.1, numpy 2.5.4 and pandas 3.
   and each moved past a committed point, and `run_sec.py --block` refuses such a point
   before printing anything; each Reference is refused at the nearest value outside its
   domain, and at NaN and the infinities, and accepted at its edge; a decrement past 1 is
-  refused in its month, and one of exactly 1 accepted; a cash flow that is not a finite
-  number is refused in its month; each assumption table a reader cannot read, 53 cases, is
-  refused naming its lines, and each is read at the last value each of its rules accepts; a
-  read beyond a table is refused naming the point; keys written as floats, their lines in
-  any order, read as the shipped tables do, and modes of three and six instalments a year
-  project `TD_FR_S`'s numbers; the edges of the interface are accepted; every state
-  `TD_FR_S` reaches, as shipped, under the splice's switches, where every policy has lapsed
-  and where none has claimed, is accepted in force, and as an extract holds it, its
-  instalments billed to the cent; and the committed table is what `TD_FR_S` generates.
+  refused in its month, and one of exactly 1 accepted; a premium-shock multiplier and a cash
+  flow that are not finite numbers are refused in their month, the multiplier in numpy's
+  single precision as in double, beside which no formula meets a bound bare; each assumption
+  table a reader cannot read, 53 cases, is refused naming its lines, and each is read at the
+  last value each of its rules accepts; a read beyond a table is refused naming the point;
+  keys written as floats, their lines in any order, read as the shipped tables do, and modes
+  of three and six instalments a year project `TD_FR_S`'s numbers; the edges of the
+  interface are accepted; every state `TD_FR_S` reaches, as shipped, under the splice's
+  switches, where every policy has lapsed and where none has claimed, is accepted in force,
+  and as an extract holds it, its instalments billed to the cent; and the committed table is
+  what `TD_FR_S` generates.
 - **The product's own facts**: the two clocks on the shipped points; the committed rows
   continuing their S points, the two read under a drift among them; the renewal at the
   valuation date on today's card, and made twice on an extract written after it; the card

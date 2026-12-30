@@ -2600,6 +2600,72 @@ def test_an_account_past_the_largest_float_fails_a_check(extremes):
             _release(extremes, _key(extremes, label))
 
 
+# Three contracts whose amounts pass the largest number in single precision, 3.4e38, as a
+# frame of one year closes, and are ordinary ones in double: an account of 3e38 credited a
+# third of that, so that it and the fund handed on pass it; a PPB of 3e38 that the year's
+# dotation takes past it and the release of the vintage due brings back below; and a PB
+# credited since issue of 3.3e38, which the year's takes past it.  The assets return a half.
+PAST_SINGLE = {
+    121: (("derived", 1, 96), {
+        **_NIL, "scenario_id": "half", "av_pp_init": 3e38, "ts_target": 0.3}, {}),
+    122: (("derived", 1, 96), {
+        **_NIL, "scenario_id": "half", "av_pp_init": 1e38, "ts_target": 0.0,
+        "ppb_pp_init": 3e38}, {8: 2e38, 1: 1e38}),
+    123: (("derived", 1, 96), {
+        **_NIL, "scenario_id": "half", "av_pp_init": 1e38, "ts_target": 0.3,
+        "pb_cum_pp_init": 3.3e38}, {}),
+}
+# The check each contract's amount is a tolerance of.  The fifth such check, of the year's
+# allocation, has none: whichever amount of its own is infinite, the mean account, the
+# statutory minimum or the release, the rate the year credits is no number or infinite, and
+# the residual, which holds it with either sign, is no number either, and fails.
+SINGLE_CHECKS = {"check_av_roll_fwd": 121, "check_guar_floor": 121,
+                 "check_ppb_roll_fwd": 122, "check_cliquet": 123}
+
+
+@pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
+@pytest.mark.filterwarnings("ignore:invalid value encountered:RuntimeWarning")
+def test_an_account_past_single_precision_fails_its_check(tmp_path):
+    """No check calls a contract right whose amounts are past the largest number in single
+    precision, in which a Reference given so computes.
+
+    Beside such a number numpy casts the largest double to an infinity, so a tolerance met
+    by it bare is within it, infinite as it is, and every residual within the tolerance.  On
+    the contracts of :data:`PAST_SINGLE`, with ``expense_maint`` given as numpy's single,
+    everything the check compares is within what it states, one tolerance of which is
+    infinite, and the check fails (:data:`SINGLE_CHECKS`): the bound on the tolerance is all
+    that fails it.  And in double each contract passes every check.
+    """
+    def paths(table):
+        base = table[table["scenario_id"] == "base"]
+        return pd.concat([table, base.assign(scenario_id="half", r_fin=0.5)])
+
+    table, held = _with_rows(PAST_SINGLE)
+    model = mx.read_model(_sec_inputs(tmp_path, table, {VINTAGES: held, PATHS: paths}),
+                          name=_name("past_single"))
+    try:
+        _set_refs(model, {"proj_years": 1.0})
+        for label in PAST_SINGLE:
+            assert _checks(_point(model, label)) == [], label
+        shipped = model.Projection.expense_maint
+        _set_refs(model, {"expense_maint": np.float32(shipped)})
+        for check, label in SINGLE_CHECKS.items():
+            p = _point(model, label)
+            if check == "check_ppb_roll_fwd":
+                stated = [max(1e-12 * p.ppb_pp(y), 1e-8) for y in (0, 1, 1)]
+                compared = [*(p.ppb_ledger_pp(y) - p.ppb_pp(y) for y in (0, 1)),
+                            p.ppb_pp(1) - p.ppb_pp(0) - p.ppb_dotation_pp(0)
+                            + p.ppb_release_pp(0)]
+            else:
+                stated = _tolerances(p, check)
+                compared = [p.cells[f"{check}_resid"](at) for at in range(len(stated))]
+            assert math.inf in stated, check
+            assert all(abs(x) <= tol for x, tol in zip(compared, stated)), check
+            assert p.cells[check]() is False, check
+    finally:
+        _close(model)
+
+
 # ---------------------------------------------------------------------------
 # T5 -- validation
 #
@@ -4875,6 +4941,8 @@ def test_the_ppb_check_holds_its_three_comparisons_to_the_tolerance_it_states(ex
     assert spent > 2 and standing, (spent, standing)
 
 
+@pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
+@pytest.mark.filterwarnings("ignore:invalid value encountered:RuntimeWarning")
 @pytest.mark.parametrize("check", SCALED)
 def test_an_infinite_tolerance_passes_nothing(extremes, check):
     """A check whose tolerance is infinite is False, whatever its residuals are.
@@ -4884,7 +4952,10 @@ def test_an_infinite_tolerance_passes_nothing(extremes, check):
     float (:func:`test_an_account_past_the_largest_float_fails_a_check`).  On the anchor
     cell five years on, each amount the check reads itself, those its tolerance is a share
     of, is made infinite by hand in turn, in the last month or year it is read for, with
-    every residual written as 0: and the check is False.
+    every residual written as 0: and the check is False.  So it is where the infinity is
+    numpy's single, beside which a bare comparison with the largest double casts that to an
+    infinity too: the one way ``check_pb_allocation``'s bound is seen there
+    (:data:`SINGLE_CHECKS`).
     """
     label = _label(_committed(), *_AT_60)
     p, resid, amounts = _point(extremes, label), f"{check}_resid", {}
@@ -4893,15 +4964,16 @@ def test_an_infinite_tolerance_passes_nothing(extremes, check):
         if name != resid:
             amounts[name] = max(args, amounts.get(name, args))
     assert len(amounts) >= 3, amounts
-    for name, args in amounts.items():
+    for (name, args), past in itertools.product(amounts.items(),
+                                                (math.inf, np.float32("inf"))):
         _release(extremes, _key(extremes, label))
         p = _point(extremes, label)
         if check != "check_ppb_roll_fwd":
             for at in range(p.proj_len() + 1 if p.cells[resid].parameters == ("t",)
                             else p.proj_len() // 12):
                 p.cells[resid][at] = 0.0
-        p.cells[name][args] = math.inf
-        assert p.cells[check]() is False, (name, args)
+        p.cells[name][args] = past
+        assert p.cells[check]() is False, (name, args, type(past))
     _release(extremes, _key(extremes, label))
 
 
@@ -6240,11 +6312,13 @@ def test_each_sum_carries_every_term_s_error_in_s_order(sec_model, drawn):
 
 
 # Terms whose order a compensated sum shows, 1, 2**-53, 2**-106 and 2**-106, which sum to
-# 1.0 in that order and to 1 + 2**-52 in the reverse one; and two whose sum passes the
-# largest float, where the error the loop carries is not finite.  Each is set in place of
-# a year's first four movements, weighed 1 on an account of 0, and of its four oldest
-# vintages, on a model read for the purpose; and in year 1 the fifth vintage holds 1.0 of a
-# release of 1 + 2**-52, of which it gives what the four leave.
+# 1.0 in that order and to 1 + 2**-52 in the reverse one; two whose sum passes the largest
+# float, where the error the loop carries is not finite; and two whose sum passes single
+# precision's, 3.4e38, as the last of the sum, since the error is an infinity there and, a
+# term later, no number.  Each is set in place of a year's movements, weighed 1 on an
+# account of 0, and of its vintages, the oldest first, on a model read for the purpose,
+# whose Reference single is numpy's; and in year 1 the fifth vintage holds 1.0 of a release
+# of 1 + 2**-52, of which it gives what the four older leave.
 ORDER_TERMS = (1.0, 2.0 ** -53, 2.0 ** -106, 2.0 ** -106)
 
 
@@ -6266,6 +6340,14 @@ def _largest_by_age(y, a):
     return 1.7976931348623157e308 if a > 7 else 0.0
 
 
+def _largest_single_by_month(t):
+    return single(3.4028234663852886e38) if t % 12 > 9 else 0.0      # noqa: F821
+
+
+def _largest_single_by_age(y, a):
+    return single(3.4028234663852886e38) if a < 3 else 0.0           # noqa: F821
+
+
 def _order_release(y):
     return 1.0 + 2.0 ** -52
 
@@ -6278,6 +6360,7 @@ def _none(t):
     return 0.0
 
 
+@pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
 def test_a_sum_keeps_s_order_and_an_infinite_total_is_infinite():
     """A sum is taken from its first term on, and one past the largest float is infinite.
 
@@ -6286,17 +6369,21 @@ def test_a_sum_keeps_s_order_and_an_infinite_total_is_infinite():
     :data:`ORDER_TERMS`, by setting the cells its terms are made of, where a loop from the
     last term parts by an ulp.  And on two terms of the largest float, whose sum passes it:
     ``sum`` adds its error back only where that is a finite number, and so gives the
-    infinity, where a loop that lost the test of it would give a NaN.  The draw on a vintage
-    is what an infinite one leaves of the release, nothing, either way: Python's ``max``
-    loses the NaN.
+    infinity, where a loop that lost the test of it would give a NaN.  So would one that met
+    the largest double bare on two terms of the largest number in single precision, beside
+    which numpy casts that double to an infinity, which the infinite error is not past.  The
+    draw on a vintage is what an infinite one leaves of the release, nothing, either way:
+    Python's ``max`` loses the NaN.
     """
     assert _neumaier(ORDER_TERMS) == 1.0 != _neumaier(ORDER_TERMS[::-1]) == 1.0 + 2.0 ** -52
     largest = (BIG, BIG)
     assert _neumaier(largest) == math.inf and math.isnan(_neumaier(largest, guard=False))
     for by_month, by_age, total, left in (
             (_order_by_month, _order_by_age, 1.0, 2.0 ** -52),
-            (_largest_by_month, _largest_by_age, math.inf, 0.0)):
-        model = mx.read_model(model_path(SEC), name=_name("sum_order"))
+            (_largest_by_month, _largest_by_age, math.inf, 0.0),
+            (_largest_single_by_month, _largest_single_by_age, math.inf, 0.0)):
+        model = _set_refs(mx.read_model(model_path(SEC), name=_name("sum_order")),
+                          {"single": np.float32})
         try:
             for name, formula in (("prem_wt_mth", _one), ("withdrawals_mth_pp", _none),
                                   ("av_pp", _none), ("prem_to_av_mth_pp", by_month),
@@ -6308,6 +6395,37 @@ def test_a_sum_keeps_s_order_and_an_infinite_total_is_infinite():
             assert p.ppb_vintage_release_pp(1, 5) == left
         finally:
             _close(model)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_no_bound_is_met_bare_beside_a_number_in_single_precision(domain_model):
+    """Each float Reference may be given as numpy's single, and no formula warns of it.
+
+    A comparison of a number in single precision with the largest double, written bare,
+    casts that double to an infinity, and numpy warns of the overflow: so each number is met
+    as a double, by ``float()`` of it, and a warning is an error here.  On the twelve-year
+    frames of the anchor cell in force, whose vintages are drawn on, and of the point in
+    drawdown, every check is asked, and holds in double, which allows less than a single
+    rounds; and the cash flows are those of the same number in double, to 1e-3.
+    """
+    shipped = {ref: value for ref, value in _references("Projection").items()
+               if type(value) is float}
+    given = [ref for ref in shipped if ref not in ("proj_years", "omega_age")]
+    assert len(given) == 8
+    points = [_label(_committed(), "derived", *case) for case in ((1, 36), (10, 84))]
+    try:
+        for ref in given:
+            flows = []
+            for kind in (np.float32, float):
+                model = _set_refs(domain_model, {
+                    **shipped, "proj_years": 12.0, ref: kind(np.float32(shipped[ref]))})
+                proj = [_point(model, label) for label in points]
+                failed = [_checks(p) for p in proj]
+                assert kind is np.float32 or failed == [[], []], (ref, failed)
+                flows.append([float(p.result_cf()["net_cf"].sum()) for p in proj])
+            assert flows[0] == pytest.approx(flows[1], rel=1e-3), ref
+    finally:
+        _set_refs(domain_model, shipped)
 
 
 def test_the_sums_are_s_sums_bit_for_bit(sec_model, s_model, drawn):
