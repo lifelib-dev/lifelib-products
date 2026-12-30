@@ -4,11 +4,11 @@
 drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests workflow's
 run 72 (§3, *Record — M0*); so is M1, TD in force, 2026-12-21, by run 76 (§6.1, *Record —
 M1*); so are M2, TD compiled, and M11, Euro in force, 2026-12-29, both by run 88 (§6.1,
-*Record — M2*; §6.5, *Record — M11*); and so is M12, Euro compiled, 2026-12-30, by run 91
-(§6.5, *Record — M12*). M3, ADE in force, is built, 2026-12-29, and waits on its macOS leg
-alone, which run 91 never gave a runner (§6.2, *Record — M3*). Like USLIB-SEC-PLAN.md and
-UKLIB-SEC-PLAN.md, this document is both the specification and the record: each milestone
-records what it actually did, including where the implementation departed from the plan.
+*Record — M2*; §6.5, *Record — M11*); and so are M3, ADE in force, and M12, Euro compiled,
+2026-12-30, both by run 91 (§6.2, *Record — M3*; §6.5, *Record — M12*). Like
+USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the specification and the
+record: each milestone records what it actually did, including where the implementation
+departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -1435,7 +1435,7 @@ cohorts in force; each cap binding, on a factor.
   points 1, 9 and 10, 1,204 on point 6 (300 months), and 1,684 at the contract's longest,
   420 months. D5's one cell a month bounds it by the cover from issue plus an overhead.
 
-#### Record — M3, built 2026-12-29
+#### Record — M3, built 2026-12-29, done 2026-12-30
 
 Built in four commits, as V1 and §7 ask: `ADE_FR_S` copied with only `_name` changed
 (`1c24047`); the enhancement (`1e57a1a`), the review's rework folded into it; a source read
@@ -1563,11 +1563,11 @@ fingerprints, and the generated pages, reproduced; the checks of the copies the 
 share; and `doccheck.py`, 677 pages and no warning; all green, in 33 minutes, most parts
 side by side. Under pandas 3.0.0 the three modules pass by default.
 
-In CI, run 91 (§6.5, *Record — M12*) passed two of `sec_fr`'s three ADE legs, on the
-module's 1,018 tests: the full grid on Ubuntu, all passed in 12 min 19 s; and the core on
-Windows, 716 passed and 302 skipped in 5 min 21 s. The fingerprint, frozen on this machine,
-is reproduced on both. The macOS leg never had a runner, and the milestone stays open for
-it.
+In CI, run 91 (§6.5, *Record — M12*) passed `sec_fr`'s three ADE legs, on the module's 1,018
+tests: the full grid on Ubuntu, all passed in 12 min 19 s; and the core on Windows and on
+macOS, 716 passed and 302 skipped on each, in 5 min 21 s and 4 min 25 s. The macOS leg was
+one of the 33 never given a runner, and passed when it was run again alone. The fingerprint,
+frozen on this machine, is reproduced on all three.
 
 **Carried into M4 and after.**
 - *M4:* the codes and the cohort restructure of the list above; the seven sums over claims
@@ -2296,9 +2296,9 @@ then compiled the model in the reviewer's hands alone, on Linux, for Python 3.10
 where it answered 4.2 million calls as modelx does.
 
 In CI, Tests run 91 on `94c349c`, 2026-12-30: 245 of its 278 jobs passed and none failed.
-The other 33, all on macOS, were never given a runner (§8, K6). ADE's core is one of them
-(§6.2), and this gate does not ask for it: C1 to C5 are green on Linux, under gcc, and on
-Windows.
+The other 33, all on macOS, were never given a runner (§8, K6). ADE's core was one of them,
+run again since (§6.2), and this gate does not ask for it: C1 to C5 are green on Linux,
+under gcc, and on Windows.
 - `cython_fr`'s Euro legs: 19 passed, in 6 min 31 s on Ubuntu and 4 min 17 s on Windows. The
   deepest cold call runs on 384 KiB of stack under gcc and not on 256, twice this machine's,
   and on the Windows runner on 256 and not on 192; the test allows it 1 MiB.
