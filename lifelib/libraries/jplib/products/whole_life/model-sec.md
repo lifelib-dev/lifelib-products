@@ -752,6 +752,13 @@ read of a vector, and `Projection[-1]` reads every vector at its last element in
 is the table's last point, under that point's own `point_id()`; the compiled refusal test
 holds both against modelx.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward 0 as it is passed, the argument being a C `long long` there: `net_cf(1.5)` runs
+compiled as `net_cf(1)`, and `Projection[1.5]` as the table's second point. modelx computes
+with the fraction: on a model just read, `net_cf(1.5)` raises `IndexError` on point 1, and
+on point 12 is 0.0, where `net_cf(1)` is −3,796.92; and `Projection[1.5]` raises
+`IndexError` at the first read of a vector. So pass whole numbers.
+
 An annual mortality above 1 is not refused but capped, in both: `mort_rate` caps the
 product at 1, as `WholeLife_JP_S` does, and a compile test holds the two engines equal on
 points where the cap binds, new business and in force, one of them opened with a policy

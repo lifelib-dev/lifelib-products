@@ -565,6 +565,13 @@ a whole number on the compiled model as it is set, before any formula sees it: a
 `zulage_lag` of 1.5 is 1 there, an `omega_age` of 109.5 is 109 and a
 `Data.future_horizon_mth` of 2.5 is 2, where modelx stops on all three.
 
+An int argument given a fraction is cut in the same way, toward 0, as it is passed, the
+argument being a C `long long` on the compiled model: `net_cf(1.5)` is `net_cf(1)` there,
+and `Projection[1.5]` is the table's second point. modelx computes with the fraction: on a
+model just read, `net_cf(1.5)` raises `IndexError` on point 1, and on point 20 is −73.74,
+where `net_cf(1)` is −73.79; and `Projection[1.5]` raises `IndexError` at the first read of
+a vector. So pass whole numbers.
+
 ### Speed
 
 `python tools/bench_sec_cy.py delib/riester_rente` times one block run on three engines:

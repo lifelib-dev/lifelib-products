@@ -5560,16 +5560,15 @@ def test_every_parameterless_cell_returns_a_python_number(sec_model):
 
     R11: a ``Projection`` cell that reads a ``Data`` vector converts the element, ``int()``,
     ``float()`` or ``bool()``, so that modelx returns a Python number, as the compiled cell
-    does, and not a numpy scalar, whose arithmetic and printing differ, and which C4
-    compares as a kind of its own.  A conversion left out moves no number and still
-    compiles, so it is asserted here: on every committed point, each parameterless cell
-    outside :func:`kr_sec_support.reporting_cells` returns exactly an ``int``, a ``float``
-    or a ``bool``, but ``annuity_factor`` off the life shape.  That one does what
-    ``Immediate_KR_S``'s does on the S point the row was made from, and must: it raises
-    S's own message off the life shape (:data:`ADMITTED_RAISES`), compared with S's
-    outcome, and returns a float on every life point, so that the factor computed off its
-    shape, which C4's full sweep asks on every row and no formula reads there, fails here
-    (M16's review, finding 8).
+    does, and not a numpy scalar, whose arithmetic and printing differ.  A conversion left
+    out moves no number and still compiles, so it is asserted here: on every committed
+    point, each parameterless cell outside :func:`kr_sec_support.reporting_cells` returns
+    exactly an ``int``, a ``float`` or a ``bool``, but ``annuity_factor`` off the life
+    shape.  That one does what ``Immediate_KR_S``'s does on the S point the row was made
+    from, and must: it raises S's own message off the life shape
+    (:data:`ADMITTED_RAISES`), compared with S's outcome, and returns a float on every
+    life point, so that the factor computed off its shape, which C4's full sweep asks on
+    every row and no formula reads there, fails here (M16's review, finding 8).
     """
     space = sec_model.Projection
     reporting = reporting_cells(SEC, space)

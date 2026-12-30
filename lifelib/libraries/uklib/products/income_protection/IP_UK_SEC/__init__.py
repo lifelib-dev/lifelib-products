@@ -65,7 +65,8 @@ a single value or in a C array sized from the contract. modelx reads and runs th
 formulas, and computes the same numbers. ``products/income_protection/model-sec.md``
 says how to compile and run it, and what the compiled model does not do as modelx does:
 it clears no cache when a Reference is set, so every Reference is set on a model just
-imported.
+imported; and it truncates toward 0, with no error, a fraction given for an int argument,
+so each is given as a whole number.
 
 **Projection basis.** Monthly steps on two clocks, and a third for claims. ``t`` counts
 months from the valuation date, 0-based, as ``basiclife/BasicTerm_SE`` counts them:

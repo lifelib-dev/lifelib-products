@@ -69,7 +69,8 @@ than the arrays are sized for. modelx reads and runs the same formulas, and comp
 same numbers.
 ``products/with_profits/model-sec.md`` says how to compile and run it, and what the
 compiled model does not do as modelx does: it clears no cache when a Reference is set, so
-every Reference is set on a model just imported.
+every Reference is set on a model just imported; and it truncates toward 0, with no error,
+a fraction given for an int argument, so each is given as a whole number.
 
 **Projection basis.** Monthly steps on two clocks, with the bonus declaration left on its
 annual cycle. ``t`` counts months from the valuation date, 0-based, as

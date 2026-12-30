@@ -710,6 +710,13 @@ row's first month on the books. An `idx` past the last row is refused in both, w
 last element in both, so it is the table's last point, under that point's own
 `point_id()`; the compiled refusal test holds both against modelx.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward 0 as it is passed, the argument being a C `long long` there: `net_cf(1.5)` runs
+compiled as `net_cf(1)`, and `Projection[1.5]` as the table's second point. modelx computes
+with the fraction: on a model just read, `net_cf(1.5)` raises `TypeError` on point 1, and on
+point 4 is 0.0, where `net_cf(1)` is 15,883.52; and `Projection[1.5]` raises `IndexError` at
+the first read of a vector. So pass whole numbers.
+
 ### Speed
 
 `python tools/bench_sec_cy.py krlib/long_term_care` builds the model into a temporary

@@ -386,6 +386,12 @@ An argument past a cache raises `IndexError` in the compiled model alone. An int
 given a fraction, `omega_age` 121.5, raises in modelx, and on the compiled model is cut to
 121 as it is set, before any formula sees it.
 
+An int argument given a fraction is cut in the same way, toward 0, as it is passed, the
+argument being a C `long long` on the compiled model: `net_cf(1.5)` is `net_cf(1)` there,
+and `Projection[1.5]` is the table's second point. modelx computes with the fraction: on a
+model just read, `net_cf(1.5)` raises `IndexError` on point 1, and `Projection[1.5]` at the
+first read of a vector. So pass whole numbers.
+
 ### Speed
 
 `python tools/bench_sec_cy.py delib/sofortrente` times one block run on three engines:

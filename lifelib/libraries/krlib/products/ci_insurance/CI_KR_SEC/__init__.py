@@ -16,8 +16,9 @@ own, or one to be issued in the ten years after it. The product is the composite
 ``products/ci_insurance/technical-notes.md`` models; ``products/ci_insurance/model-sec.md``
 says what running in force changes. ``SEC`` adds lifelib's letters to ``S``: ``E`` for in
 force, as in ``BasicTerm_SE``, and ``C`` for the compiled form, as in
-``basiclife.BasicTerm_SC``, which this model takes at its C step (KRLIB-SEC-PLAN.md KR2);
-at this stage it runs in modelx alone.
+``basiclife.BasicTerm_SC``, which this model takes at its C step (KRLIB-SEC-PLAN.md KR2):
+the same formulas compile under modelx-cython, from ``sample_sec.py`` and ``spec_sec.py``
+beside the model, and modelx reads and runs them as before.
 
 **Two clocks.** ``t`` counts months from the valuation date, the same month for every model
 point, so the frames of a block line up and sum row by row; ``duration_mth(t)`` counts the

@@ -853,6 +853,12 @@ last row is refused in both, with an `IndexError` at the first read of a vector,
 point, under that point's own `point_id()`, its cohorts the last row's; the compiled
 refusal test holds both against modelx.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward 0 as it is passed, the argument being a C `long long` there: `net_cf(1.5)` is
+`net_cf(1)`, and `Projection[1.5]` is the table's second point. modelx computes with the
+fraction: on a model just read, `net_cf(1.5)` raises `IndexError` on point 1, and
+`Projection[1.5]` at the first read of a vector. So pass whole numbers.
+
 An annual mortality or inception rate above 1 is not refused but capped, in both, and so
 is the recovery rate and the lapse rate, the RPI's steps floored and capped, and the
 inception rate floored at 0: a compile test holds the two engines equal where each binds,
@@ -1078,3 +1084,7 @@ UKLIB_SEC_FULL=1 python -m pytest tests/test_income_protection_uk_sec.py -q   # 
 python -m pytest tests/test_model_conventions_uk.py -q -k IP_UK_SEC
 UKLIB_CYTHON_SHARD=income_protection python -m pytest -m cython tests -q     # compiled
 ```
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[std]: #uklib-std
+<!-- END generated citation links -->

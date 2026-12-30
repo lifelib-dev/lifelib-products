@@ -56,7 +56,8 @@ contract. The dividend alone keeps a Python call, ``round``. modelx reads and ru
 same formulas, and computes the same numbers. ``products/whole_life/model-sec.md`` says
 how to compile and run it, and what the compiled model does not do as modelx does: it
 clears no cache when a Reference is set, so every Reference is set on a model just
-imported.
+imported; and it truncates toward 0, with no error, a fraction given for an int argument,
+so each is given as a whole number.
 
 **Projection basis.** Monthly steps on two clocks. ``t`` counts months from the
 valuation date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the

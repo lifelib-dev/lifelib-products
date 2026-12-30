@@ -773,6 +773,12 @@ b)`, `endow_epv(136, b)`, `annuity_due(136, b)` and `surv_prob(135, 0)` or `surv
 last element in both, so it is the table's last point, under that point's own `point_id()`;
 the compiled refusal test holds both against modelx.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward 0 as it is passed, the argument being a C `long long` there: `net_cf(1.5)` runs
+compiled as `net_cf(1)`, and `Projection[1.5]` as the table's second point. modelx computes
+with the fraction: on a model just read, `net_cf(1.5)` raises `IndexError` on point 1, and
+`Projection[1.5]` at the first read of a vector. So pass whole numbers.
+
 An annual mortality above 1 is not refused but capped, in both: `mort_rate` and
 `mort_rate_ph` cap the product at 1, as `Endowment_JP_S` does, and a compile test holds the
 two engines equal on points where each cap binds. A NaN would stay NaN through a cap, a
