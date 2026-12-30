@@ -1,5 +1,15 @@
 # Variable Universal Life (VUL)
 
+This [short video](https://videos.lifelib.io/uslib/variable_ul.mp4)
+explains the product and how `VUL_US_S` models it.
+
+```{raw} html
+<p><video controls playsinline preload="metadata" width="1920" height="1080"
+  style="width: 100%; height: auto" aria-label="Variable Universal Life (VUL)"
+  poster="https://videos.lifelib.io/uslib/variable_ul.png"
+  src="https://videos.lifelib.io/uslib/variable_ul.mp4"></video></p>
+```
+
 [Product Specification](product-spec.md) defines the representative product and
 [Technical Notes](technical-notes.md) derive its liability cash flow model.
 [Implementation Notes](model.md) explain how `VUL_US_S` implements those notes and what was
