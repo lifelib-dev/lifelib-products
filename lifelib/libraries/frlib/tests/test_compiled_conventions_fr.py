@@ -1561,12 +1561,21 @@ GUARD_TEST = "test_the_sums_bits_skip_only_where_sum_adds_left_to_right"
 # until it is pinned here.  TD's are the first, from its C step (M2), whose loops write
 # sum() out as it adds from Python 3.12: its claims' total, of which at most two kinds are
 # non-zero in a month, left to right is sum()'s float on any Python, and its test takes no
-# guard.
+# guard.  Euro's follow, from its C step (M12): its claims' total, of two kinds, is sum()'s
+# float of them on any Python too, which its test holds before the guard, and the kinds are
+# S's to the last bit only where the mean account's sum is, which it holds after.
 HELD_BEFORE_THE_GUARD = {
     "temporaire_deces": {
         GUARD_TEST: 1,
         "test_result_pols_is_s_report_with_the_new_business_beside_it": 5,
         "test_expense_inflation_runs_on_the_valuation_clock": 8,
+        "test_the_sums_are_s_sums_bit_for_bit": 2,
+    },
+    "assurance_vie_euro": {
+        "test_every_twin_is_s_bit_for_bit": 5,
+        "test_a_point_valued_inside_its_policy_year": 6,
+        GUARD_TEST: 1,
+        "test_the_all_total_is_s_total_bit_for_bit": 2,
         "test_the_sums_are_s_sums_bit_for_bit": 2,
     },
 }

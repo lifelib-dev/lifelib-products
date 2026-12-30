@@ -111,9 +111,14 @@ expenses apart, which inflate from the valuation date: it opens with the state t
 model carries there, and that state is history, the cotisations already struck on a term
 policy or the vintages of the euro fund's PPB, which no assumption changed at the valuation
 date reaches back to. Each `model-sec.md` says what running in force changes. `TD_FR_SEC`
-runs in force, and compiles; `Euro_FR_SEC` runs in force, and does not yet compile. The
-euro fund's valuation date is a 31 December close, after the year's revalorisation, and its
-later business is written on a 1 January.
+and `Euro_FR_SEC` run in force, and compile. The euro fund's valuation date is a 31 December
+close, after the year's revalorisation, and its later business is written on a 1 January.
+
+`ADE_FR_SEC` runs in force too, and does not yet compile. A borrower's contract opens with
+the claims it has in payment, those of temporary incapacity each at its own claim duration,
+on the loan as it was borrowed. The two points `ADE_FR_S` opens in claim, with every clock
+started at the valuation date, have an adhesion two years and a year before it here, so the
+lives that recover lapse at the rate of the policy year their contract has reached.
 
 **Épargne**
 
@@ -135,7 +140,7 @@ later business is written on a 1 January.
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
 | [Temporaire décès](products/temporaire_deces/index.md) | `TD_FR_S`, `TD_FR_SEC` | monthly | Individual term cover in the French form: the premium is a **cotisation annuelle révisable par âge** that rises each year with attained age, with the level alternative as a model point column; PTIA accelerates the death capital and is never paid twice; the first-year suicide void; and no surrender or paid-up value of any kind. Contractually annual end to end, so the tariff, the suicide year and the *délai d'attente* sit on the anniversary and the finer grid buys the *fractionnement* and the timing of claims |
-| [Assurance emprunteur](products/assurance_emprunteur/index.md) | `ADE_FR_S` | monthly | The cover sold with a mortgage, over a **deterministic amortising loan** the model computes: décès and PTIA paying `CRD × quotité`, ITT paying the *échéance* after a *franchise* and for at most 1 095 days, IPT beyond the 66% threshold — with age limits that differ **by guarantee**, so cover can end before the loan does, and *résiliation à tout moment* under the *loi Lemoine* as the behavioural heart |
+| [Assurance emprunteur](products/assurance_emprunteur/index.md) | `ADE_FR_S`, `ADE_FR_SEC` | monthly | The cover sold with a mortgage, over a **deterministic amortising loan** the model computes: décès and PTIA paying `CRD × quotité`, ITT paying the *échéance* after a *franchise* and for at most 1 095 days, IPT beyond the 66% threshold — with age limits that differ **by guarantee**, so cover can end before the loan does, and *résiliation à tout moment* under the *loi Lemoine* as the behavioural heart |
 | [Contrat obsèques](products/obseques/index.md) | `Obseques_FR_S` | monthly | Small guaranteed-acceptance *vie entière* on three premium forms — *prime unique*, *primes temporaires*, *primes viagères* — the last of which can and does pay in more than the capital. The *délai de carence* is two benefits, not one: a refund of premiums on death by illness inside it, the full capital on accidental death from day one. The capital is revalued annually and is a state variable |
 | [Dépendance](products/dependance/index.md) | `Dep_FR_S` | monthly | Individual LTC paying a *rente viagère* on entry into dependence, with *dépendance partielle* at half the *rente totale* and a *capital d'équipement* paid once. A multi-state projection with **state-dependent mortality**, a *carence* that varies by cause and a *franchise* that runs from recognition, and *mise en réduction* — a lapsing policyholder keeps a reduced *rente* rather than nothing |
 

@@ -2390,10 +2390,12 @@ def _not_finite(point, month, net, premiums, claims, expenses):
 # below -1; and the bounds of the contract stand in comparisons a NaN switches off.  Each is
 # refused at the nearest value outside each edge of its domain, and accepted at the edge
 # itself; and at a value written as an int, which each message prints as the float it is, as
-# the compiled model, which holds a C double, does.  issue_age_min, issue_age_max and
-# cover_end_age_max are whole numbers below 2**53, which the compiled model holds as long
-# long: each is refused at a fraction and at exactly 2**53, and its largest whole number
-# accepted, or refused by a later rule.
+# the compiled model, which holds a C double, does.  And each a finite number is asked of
+# is refused at an infinity in single precision, beside which numpy casts the largest double
+# to an infinity too, so that a bare comparison with it lets one through.  issue_age_min,
+# issue_age_max and cover_end_age_max are whole numbers below 2**53, which the compiled
+# model holds as long long: each is refused at a fraction and at exactly 2**53, and its
+# largest whole number accepted, or refused by a later rule.
 def _domain(ref, rule, accepted, refused, point=1, also=None):
     """The DOMAINS cases of ``ref``: each of ``accepted`` is accepted, and its reports do
     what ``accepted`` maps it to; each of ``refused`` is refused by the domain's ``rule``,
@@ -2413,36 +2415,37 @@ _FINITE_0 = "a finite number, 0 or more"
 _FROM_0_TO_1 = "a number from 0 to 1"
 _BOUNDED = "a whole number below 2**53, 0 or more"
 _NOT_WHOLE = (-1, 0.5, 57.5, WHOLE, 1e300)
+_SINGLE = np.float32("inf")
 _LOADED = {"sel_lapse_lambda": 0.25}
 _SHOCKED = {"shock_lapse_beta": 1.5}
 DOMAINS = [
     *_domain("ptia_ratio", _FINITE_0, {0.0: None, BIG: _past_1(0, 1.004, 0.004, 1.0, BIG)},
-             (BELOW_0, -1)),
+             (BELOW_0, -1, _SINGLE)),
     *_domain("suicide_year1_factor", _FROM_0_TO_1, (0.0, 1.0), (BELOW_0, ABOVE_1, 2)),
     *_domain("acc_share", _FROM_0_TO_1, (0.0, 1.0), (BELOW_0, ABOVE_1, 2), point=6),
     *_domain("tech_rate", "a finite number above -1", (math.nextafter(-1.0, 0.0), BIG),
-             (-1.0, -2), point=2),
+             (-1.0, -2, _SINGLE), point=2),
     *_domain("tariff_drift", "a finite number above -1", {
-        math.nextafter(-1.0, 0.0): None, BIG: _shock_past(12, 1.5, 0.1)}, (-1.0, -2),
-             also=_SHOCKED),
-    *_domain("shock_lapse_beta", _FINITE_0, (0.0, BIG), (BELOW_0, -1)),
+        math.nextafter(-1.0, 0.0): None, BIG: _shock_past(12, 1.5, 0.1)},
+             (-1.0, -2, _SINGLE), also=_SHOCKED),
+    *_domain("shock_lapse_beta", _FINITE_0, (0.0, BIG), (BELOW_0, -1, _SINGLE)),
     *_domain("shock_lapse_g0", "a finite number", {
-        BIG: None, -BIG: _shock_past(12, 1.5, -BIG)}, (), also=_SHOCKED),
+        BIG: None, -BIG: _shock_past(12, 1.5, -BIG)}, (_SINGLE, -_SINGLE), also=_SHOCKED),
     *_domain("sel_lapse_lambda", _FINITE_0, {0.0: None, BIG: _past_1(
-        48, 1.2, 1.0, 0.2, 0.2)}, (BELOW_0, -1)),
+        48, 1.2, 1.0, 0.2, 0.2)}, (BELOW_0, -1, _SINGLE)),
     *_domain("sel_lapse_ref", _FROM_0_TO_1, (0.0, 1.0), (BELOW_0, ABOVE_1, 2),
              also=_LOADED),
-    *_domain("acq_expense", _FINITE_0, (0.0, BIG), (BELOW_0, -1)),
-    *_domain("maint_expense", _FINITE_0, (0.0, BIG), (BELOW_0, -1)),
-    *_domain("claim_expense", _FINITE_0, (0.0, BIG), (BELOW_0, -1)),
+    *_domain("acq_expense", _FINITE_0, (0.0, BIG), (BELOW_0, -1, _SINGLE)),
+    *_domain("maint_expense", _FINITE_0, (0.0, BIG), (BELOW_0, -1, _SINGLE)),
+    *_domain("claim_expense", _FINITE_0, (0.0, BIG), (BELOW_0, -1, _SINGLE)),
     *_domain("comm_rate_init", _FINITE_0, {0.0: None, BIG: "ValueError: " + _not_finite(
-        1, 0, -math.inf, 1575.0, 59.13019945177732, math.inf)}, (BELOW_0, -1)),
+        1, 0, -math.inf, 1575.0, 59.13019945177732, math.inf)}, (BELOW_0, -1, _SINGLE)),
     *_domain("comm_rate_renew", _FINITE_0, {0.0: None, BIG: "ValueError: " + _not_finite(
         1, 12, -math.inf, 1484.4403200000006, 57.41355851422797, math.inf)},
-             (BELOW_0, -1)),
+             (BELOW_0, -1, _SINGLE)),
     *_domain("expense_infl", "a finite number, -1 or more", {-1.0: None, BIG: OVERFLOWED},
-             (math.nextafter(-1.0, -2.0), -2)),
-    *_domain("roll_fwd_tol", _FINITE_0, (0.0, BIG), (BELOW_0, -1)),
+             (math.nextafter(-1.0, -2.0), -2, _SINGLE)),
+    *_domain("roll_fwd_tol", _FINITE_0, (0.0, BIG), (BELOW_0, -1, _SINGLE)),
     *_domain("issue_age_min", _BOUNDED, {0: None, 58.0: None, WHOLE - 1: (
         f"ValueError: point_id 1: the issue age, 58, is below issue_age_min, "
         f"{int(WHOLE - 1)}")}, _NOT_WHOLE),
@@ -6682,6 +6685,33 @@ def test_a_zero_divisor_and_a_power_past_the_floats_raise_what_s_raises(
                 "number from 0 to 1: an annual death rate of 0.5 and an annual PTIA rate "
                 "of 1.0, under ptia_ratio 5.0")
     assert reported == want, reported
+
+
+@pytest.mark.parametrize("number", [np.float64, np.float32], ids=lambda n: n.__name__)
+@pytest.mark.parametrize("ref, value, cell, last, past", [
+    ("tariff_drift", 1e20, "prem_rate", (180,), (192,)),
+    ("tech_rate", -0.9999999, "disc_factor", (44,), (45,)),
+    ("expense_infl", 1e20, "inflation_factor", (180,), (192,))],
+    ids=["tariff_drift", "tech_rate", "expense_infl"])
+def test_a_power_of_a_numpy_rate_is_the_python_number_s(domain_model, number, ref, value,
+                                                        cell, last, past):
+    """A rate set as a numpy number, in double precision or in single, is raised to a power
+    as the same number set as a Python float is: to the same float in the last year its
+    power is one, and past it to the same ``OverflowError``.
+
+    A base in single precision passes its own largest float, 3.4e38, years sooner, and
+    ``float.__pow__`` refuses it, a ``TypeError`` that names nothing.  So each of the three
+    cells reads its Reference through ``float()``, as a compiled model's C double holds it.
+    """
+    shipped, said = getattr(domain_model.Projection, ref), []
+    try:
+        for held in (float(number(value)), number(value)):
+            p = _point(_set_refs(domain_model, {ref: held}), 1)
+            answer = p.cells[cell](*last)
+            said.append((answer, type(answer), _raises(lambda: p.cells[cell](*past))))
+    finally:
+        _set_refs(domain_model, {ref: shipped})
+    assert said[0] == said[1] and said[0][1:] == (float, OVERFLOWED), said
 
 
 @pytest.mark.parametrize("ref, cell, args", [

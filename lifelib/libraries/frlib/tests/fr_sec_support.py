@@ -1408,6 +1408,213 @@ def _td_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _ade_twin_years(status, z0):
+    """n: the whole policy years the twin of ``ADE_FR_S``'s point has run at the valuation
+    date.
+
+    0 on a ``healthy`` cell, which S issues at the valuation date.  An in-claim cell S opens
+    at the valuation date with its claim in payment and every other clock restarted there,
+    the loan's among them, so its twin adhered ``n`` whole years before it, the least that
+    holds the claim.  On ``itt`` the claim is in cohort ``z0 + 1``, which incepted at the
+    end of the month ``z0 + 1`` months before the valuation date, a month the contract was
+    in force, so ``12n >= z0 + 1``, ``n = ceil((z0 + 1) / 12)``.  On ``ipt`` S states no
+    duration, and an IPT is reached in 2 months at the least, so ``n`` is 1
+    (FRLIB-SEC-PLAN.md §6.2, §9 item 11).  On whole years the twin's anniversaries are S's,
+    and its attained ages are too.
+    """
+    if status == "itt":
+        return -(-(int(z0) + 1) // 12)
+    return 1 if status == "ipt" else 0
+
+
+def _ade_duration(row):
+    """The twin's ``duration_mth``: ``12n``, :func:`_ade_twin_years` of the S row, 0 on a
+    ``healthy`` cell."""
+    return 12 * _ade_twin_years(row["status"], row["claim_duration_months"])
+
+
+def _ade_years(s):
+    """:func:`_ade_twin_years` of ``s``, a projection of ``ADE_FR_S``."""
+    return _ade_twin_years(s.status(), s.claim_duration_months())
+
+
+def _ade_issue_age(s, d):
+    """The twin's ``entry_age``: S's less :func:`_ade_twin_years`, so that its attained age
+    at the valuation date is S's ``entry_age``, which ``ADE_FR_S`` reads as that on an in-
+    claim cell."""
+    return s.age_at_entry() - _ade_years(s)
+
+
+def _ade_loan_term(s, d):
+    """The twin's ``loan_term_months``: S's, which on an in-claim cell are the months left,
+    and the ``12n`` the loan has run."""
+    return s.loan_term_months() + 12 * _ade_years(s)
+
+
+def _ade_capital(s, d):
+    """The twin's ``capital_initial``: the capital whose balance ``12n`` instalments after
+    adhesion is S's, which on an in-claim cell is what is owed at the valuation date.
+
+    The loan is run back an instalment at a time, each balance the one after it and S's
+    *échéance* over ``1 + i``: the rate and the instalment are S's, and so is every balance
+    from the valuation date on.  S's own capital on a ``healthy`` cell."""
+    balance = s.capital_initial()
+    for _ in range(12 * _ade_years(s)):
+        balance = (balance + s.echeance()) / (1.0 + s.loan_rate_mth())
+    return balance
+
+
+def _ade_premium_rate(s, d):
+    """The twin's ``premium_rate_annual``, on the capital borrowed.
+
+    On the ``capital_initial`` basis S charges an in-claim cell its rate on the capital owed
+    at the valuation date and the twin pays its own on the capital borrowed, which is more,
+    so the rate is S's times the one capital over the other, and the premium S's.  S's own
+    column on a ``healthy`` cell, and on the ``capital_restant_du`` basis, where nothing
+    reads it: there the premium is struck on the balance and the age, which are S's."""
+    if _ade_years(s) == 0 or s.premium_basis() != "capital_initial":
+        return s.premium_rate_annual()
+    return s.premium_rate_annual() * s.capital_initial() / _ade_capital(s, d)
+
+
+def _ade_healthy_share(s, d):
+    """``ADE_FR_S``'s healthy share of the count at the start of month ``d``: S's
+    ``pols_healthy_close(d - 1)`` over its ``pols_if(d)``, the recoveries and the returns of
+    month ``d - 1`` already back in health, before any month-``d`` event.  The transfer at
+    the ITT/IPT cover's end is one, so on that anniversary this is not ``pols_healthy(d)``.
+    At a twin's ``source_mth``, 0, it is what S assumes where its frame opens: 1 on a
+    ``healthy`` cell and 0 on an in-claim one.  Where S's count is 0 the row is a point of
+    no policies, all healthy, its share 1: it carries nothing, as S does."""
+    count = s.pols_if(d)
+    if count == 0.0:
+        return 1.0
+    return (s.pols_healthy_close(d - 1) if d > 0 else s.pols_healthy(0)) / count
+
+
+def _ade_ipt_share(s, d):
+    """``ADE_FR_S``'s IPT share of the count at the start of month ``d``: S's
+    ``pols_ipt_raw(d)`` over its ``pols_if(d)``, at the instant :func:`_ade_healthy_share`
+    reads the healthy one, before the transfer at the cover's end; 0 where S's count is."""
+    count = s.pols_if(d)
+    return s.pols_ipt_raw(d) / count if count != 0.0 else 0.0
+
+
+# ADE_FR_SEC's opening state (USLIB-SEC-PLAN.md D6; FRLIB-SEC-PLAN.md §6.2): what ADE_FR_S
+# carries into month d, before any month-d event, each a share of the count, so that
+# policy_count is the one weight.  The healthy share (_ade_healthy_share), the IPT share
+# (_ade_ipt_share), and the ITT claims by claim duration, in a companion built by
+# _ade_cohorts.  On a twin, too, the four columns that count from its valuation date on S's
+# in-claim cells and from adhesion here: the issue age, the loan's term and its capital, and
+# the premium's rate on that capital (_ade_issue_age to _ade_premium_rate).  They are S's
+# own on a healthy cell, and a derived row takes its twin's.
+_ADE_STATE = {
+    "pols_healthy_init": _ade_healthy_share,
+    "pols_ipt_init": _ade_ipt_share,
+}
+_ADE_TWIN_STATE = {
+    "entry_age": _ade_issue_age,
+    "capital_initial": _ade_capital,
+    "loan_term_months": _ade_loan_term,
+    "premium_rate_annual": _ade_premium_rate,
+    **_ADE_STATE,
+}
+
+
+def _ade_cohorts(s_model, table):
+    """``inforce_cohorts_sec.csv``: each in-force row's claims in ITT payment, claim
+    duration by claim duration.
+
+    For each row of the table in force, restated at S month ``d`` or the twin of an in-claim
+    cell, in the table's order: one row for each claim duration ``z`` at which
+    ``ADE_FR_S``'s ``itt_cohorts_raw(d)`` holds lives, its share of S's ``pols_if(d)``, the
+    count the row carries, at the start of month ``d``, before any month-``d`` event, the
+    transfer at the cover's end among them.  Cohort 1 holds the claims that incepted at the
+    end of month ``d - 1``, not yet paid, and cohort ``z`` those that incepted at the end of
+    month ``d - z``, whose ``z``-th payment month ``d`` makes.  A claim duration S holds no
+    lives at is no row: the file is sparse.  The rows not yet in force hold none, nor does a
+    row of no policies, all healthy (:func:`_ade_healthy_share`).  ``point_id`` is the only
+    key to a point.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        count = s.pols_if(d)
+        if count == 0.0:
+            continue
+        for z, held in enumerate(s.itt_cohorts_raw(d), start=1):
+            if held != 0.0:
+                rows.append({"point_id": row["point_id"], "z": z,
+                             "pols_itt_dur_init": held / count})
+    return pd.DataFrame(rows, columns=["point_id", "z", "pols_itt_dur_init"])
+
+
+def _euro_ages_and_total(name, args):
+    """``Euro_FR_S``'s keys as ``Euro_FR_SEC`` takes them at stage ``"EC"`` (R9, R12, R15).
+
+    S names a vintage by the financial year it was carried in, ``ppb_vintage_pp(y, v)``,
+    and SEC by its age, ``(y, y - v)``: every key of the two cells of the ledger moves, the
+    vintages a contract brings among them, carried in the years ``-1`` to ``-8``.  S's
+    ledger reads every vintage from the oldest year it holds, so its keys run to ages past
+    9, which SEC's caches do not hold and SEC's cells answer by a balance of 0 in modelx.
+    And S's ``claims(t, None)``, the total its ``net_cf`` takes, is SEC's code ``ALL``, as
+    ``TD_FR_SEC``'s is (:func:`_td_claims_total`).  Every other cell's arguments pass as
+    they are, S's timings and kinds among them, which :func:`codes` maps.
+
+    It reads S's keys and no other: a comparison of two SEC models, whose vintages are both
+    named by age, passes no map.
+    """
+    if name in ("ppb_vintage_pp", "ppb_vintage_release_pp"):
+        y, v = args
+        return (y, y - v)
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+# Euro_FR_SEC's cells of a code: the count's four timings, the account's four, on the
+# policy and on the fund, the payout's two kinds, and the claims' two and their total.  No
+# formula reads the account's ladder, which the account's own recursion takes in one step,
+# nor the count at AFT_DECR, nor the claims' total, but to refuse a cash flow.
+_EURO_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+               "av_pp_at": ("BEF_PREM", "AFT_PREM", "AFT_WD", "AFT_INT"),
+               "av_at": ("BEF_PREM", "AFT_PREM", "AFT_WD", "AFT_INT"),
+               "claim_pp": ("DEATH", "LAPSE"),
+               "claims": ("DEATH", "LAPSE", "ALL")}
+
+
+def _euro_c4_also(proj):
+    """What C4 compares of a ``Euro_FR_SEC`` point beyond its full sweep: every cell of
+    :data:`_EURO_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``;
+    every cell of a financial year, in every year of the frame and the year it closes into;
+    and every PPB vintage, at every age the ledger holds, in each of those years, and those
+    the contract brings.
+
+    The year the frame closes into is not asked of ``check_cliquet_resid``, whose ratchet
+    reads the ledger twelve months on, past every cache: the check asks it of the frame's
+    years alone, and so does the sweep.
+    """
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _EURO_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+    last = proj.proj_len() // 12
+    for y in range(last + 1):
+        for name, cells in proj.cells.items():
+            if tuple(cells.parameters) == ("y",) and not (
+                    name == "check_cliquet_resid" and y == last):
+                cells(y)
+        for a in range(1, 10):
+            proj.ppb_vintage_pp(y, a)
+            proj.ppb_vintage_release_pp(y, a)
+    for a in range(1, 9):
+        proj.ppb_vintage_pp_init(a)
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Euro's state is S's own av_pp_init, ppb_pp_init, ppb_vintages_init, wd_start_year and
     # scenario_id and three new columns (_EURO_STATE above), and two companions: the PPB
@@ -1439,10 +1646,22 @@ SEC_SPECS: dict[str, SecSpec] = {
     #
     # T1 skips no S cell beyond the default three.
     #
-    # Phase 2 sizes its caches from the contract:
+    # At stage EC (M12), S's timings and kinds are SEC's int codes, BEF_NB to AFT_INT and
+    # DEATH to LAPSE, which codes maps, its claims(t, None) keys are SEC's code ALL, and its
+    # vintages, named by the year they were carried in, are SEC's by age: the spec's
+    # twin_arg_map, _euro_ages_and_total.  S's label accessors stay S's, called by reporting
+    # and T1 alone, each returning the column of its own name: sex(), guarantee_form() and
+    # scenario_id(), whose decodes, sex_code(), is_gross() and scenario_code(), the formulas
+    # read instead, and policy_id().  Every other S cell is SEC's, at S's arguments.  C4's
+    # also, _euro_c4_also, asks the count and the account at every timing, the claims at
+    # every kind and their total, every cell of a year in every year and the vintages at
+    # every age.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..481: the frame of 12 * proj_years_max months from the valuation date, the month
-    #     it closes into, and one more.  An issue after the valuation date adds none, since
-    #     the frame is the valuation date's and not the contract's;
+    #     it closes into, and one more, which that month's two residuals read.  An issue
+    #     after the valuation date adds none, since the frame is the valuation date's, not
+    #     the contract's;
     #   y 0..40, the financial years of the frame and the one it closes into; k 0..11, the
     #     months of one; and the vintages by age, 1 to 9.
     # proj_len() refuses an issue age below issue_age_min, a frame past proj_years_max and a
@@ -1461,6 +1680,8 @@ SEC_SPECS: dict[str, SecSpec] = {
                       "scenario_id": lambda s, k: _euro_scenario(s, -k)},
         companions={"ppb_vintages_sec.csv": _euro_vintages,
                     "fin_rate_table_sec.csv": _euro_paths},
+        twin_arg_map=_euro_ages_and_total,
+        c4_also=_euro_c4_also,
     ),
     # TD's state is seven columns and S's own level_premium (_TD_STATE above), with no
     # companion.  pols_if_init becomes policy_count (the default), and every S point is new
@@ -1517,6 +1738,63 @@ SEC_SPECS: dict[str, SecSpec] = {
         derived_refs={(1, 66): {"tariff_drift": 0.02}, (10, 72): {"tariff_drift": 0.02}},
         twin_arg_map=_td_claims_total,
         c4_also=_td_c4_also,
+    ),
+    # ADE's state is two shares of the count, healthy and in IPT payment (_ADE_STATE above),
+    # and the ITT claims by claim duration, in a companion (_ade_cohorts).  pols_if_init
+    # becomes policy_count (the default), and status and claim_duration_months, S's one
+    # state and one duration for the whole of a point, are dropped for the three.  Ten of
+    # the twelve twins are new business and T1's.  Points 9 and 10, a claim in ITT and one
+    # in IPT whose every clock S restarts at the valuation date, are in force 24 and 12
+    # months (_ade_twin_years), on the age, the loan and the premium rate they adhered with.
+    #
+    # The derived rows, each opened with the state S holds then:
+    #   the anchor cell at 18, the vector half filled, mid-year; and at 60, on an
+    #     anniversary, the vector full and IPT in payment;
+    #   the CRD premium at 30, struck on its last anniversary's balance and age, the first
+    #     being 6 months gone;
+    #   the crd IPT basis at 42, on which the claims are in force and IPT is no state;
+    #   the ITT claim at 16, in cohort 35, with two payments left before the cap assesses
+    #     it, and the claims its recovered lives have made since;
+    #   the IPT claim at 12, the whole of the count in IPT payment;
+    #   the point whose ITT/IPT cover ends at 65, at 84, on that very anniversary, its
+    #     claims still held and their move into health month 0's first event; and at 90, 6
+    #     months past it, every life healthy and paying for the death cover alone;
+    #   and the indemnitaire point, female, on the CRD premium, at 45.
+    # The future row is that point issued 13 months after the valuation date: more than a
+    # year on and off a valuation anniversary, so that the months before issue read policy
+    # years -1 and 0, where a missing guard would show, and so that its CRD premium is
+    # struck a month past each anniversary of the valuation date.  T2's splice grid is built
+    # from this spec in a temporary table, not committed.
+    #
+    # No row needs References of its own (derived_refs): no history is kept beyond the three
+    # states, which every S month reaches at the shipped References.
+    #
+    # T1 holds on ADE at any count: neither model charges acquisition, and every flow is a
+    # count times an amount per policy.  It skips two S cells besides the default three,
+    # status and claim_duration_months, which the opening state replaces and which are
+    # healthy and 0 on every twin T1 compares.
+    #
+    # Phase 2 sizes its caches from the contract:
+    #   t 0..540: a loan of loan_term_max, 420 months, future_horizon_mth, 120, after the
+    #     valuation date, a frame of 540, and its month after, which the roll-forward reads;
+    #   z 1..36, itt_max_days_max, 1,095 days, in months; and the loan's time point 0..420;
+    #   ages 18..98, a loan of 420 months from issue_age_max, 64, the oldest; and policy
+    #     years 1..35.
+    # proj_len() refuses an age at adhesion outside issue_age_min to issue_age_max, a loan
+    # outside loan_term_min to loan_term_max, an ITT cap above itt_max_days_max, a loan that
+    # outlives its death cover and a point at or past its loan's expiry, each naming the
+    # point.
+    "ADE_FR_SEC": SecSpec(
+        twin="ADE_FR_S",
+        column_map={"status": None, "claim_duration_months": None},
+        duration_of=_ade_duration,
+        derived=((1, 18), (1, 60), (2, 30), (5, 42), (9, 16), (10, 12), (8, 84), (8, 90),
+                 (12, 45)),
+        future=((12, 13),),
+        state=_ADE_STATE,
+        twin_state=_ADE_TWIN_STATE,
+        exempt=frozenset({"status", "claim_duration_months"}),
+        companions={"inforce_cohorts_sec.csv": _ade_cohorts},
     ),
 }
 

@@ -156,22 +156,22 @@ at time `t` plus everything that has left in months `0 .. t − 1`. That identit
 
 Thin by construction: no *participation aux bénéfices* is credited to the individual
 contract, there is no bonus and no account value, and the net-of-tax premium is guaranteed
-for the whole term [S1] [S11]. What discretion exists is recorded, not projected. **Premium
-revision** — one insurer revises *downward* on a risk-reducing change of life habits and may
-revise the *perte d'emploi* rate only, at renewal, with three months' notice [S1]; two others
-pass on tax changes [S5] [S11]; base model: no revision **[std]**. **Underwriting outcome** —
-standard terms, a *surprime* and/or guarantee restrictions, or refusal [S1]; the model
-projects a standard-terms life only **[std]**, the *surprime* being a rate multiplier rather
-than a mechanic. One published scale does exist — the AERAS *grille de référence* states a
-**capped surcharge per guarantee** for its list II pathologies [R17] — but the grid itself
-was **not retrieved** here (spec, Underwriting) and its rates must not be invented; no
-insurer's standard-risk rate card is public at all, so there is no base rate to multiply.
-**Claim adjudication** — declines are material, 2.5 %–4.4 % on death/PTIA and 7.7 %–16.3 % on
-incapacity/invalidity for external alternative contracts against 2.5 %–3.8 % and
-10.2 %–12.8 % for bank group contracts [R12]; the base admits **every** claim **[std]**, and
-a portfolio calibration should scale `ben_itt` and `ben_ipt` by an admission ratio. The 2025
-*garantie aide à la famille* is a market undertaking, not a priced element, and is out of
-scope [S9] [R12].
+for the whole term [S1] [S2] [S11]. What discretion exists is recorded, not projected.
+**Premium revision** — one insurer revises *downward* on a risk-reducing change of life
+habits and may revise the *perte d'emploi* rate only, at renewal, with three months' notice
+[S1]; two others pass on tax changes [S5] [S11]; base model: no revision **[std]**.
+**Underwriting outcome** — standard terms, a *surprime* and/or guarantee restrictions, or
+refusal [S1]; the model projects a standard-terms life only **[std]**, the *surprime* being
+a rate multiplier rather than a mechanic. One published scale does exist — the AERAS *grille
+de référence* states a **capped surcharge per guarantee** for its list II pathologies [R17]
+— but the grid itself was **not retrieved** here (spec, Underwriting) and its rates must not
+be invented; no insurer's standard-risk rate card is public at all, so there is no base rate
+to multiply. **Claim adjudication** — declines are material, 2.5 %–4.4 % on death/PTIA and
+7.7 %–16.3 % on incapacity/invalidity for external alternative contracts against 2.5 %–3.8 %
+and 10.2 %–12.8 % for bank group contracts [R12]; the base admits **every** claim **[std]**,
+and a portfolio calibration should scale `ben_itt` and `ben_ipt` by an admission ratio. The
+2025 *garantie aide à la famille* is a market undertaking, not a priced element, and is out
+of scope [S9] [R12].
 
 ### (c) Behavioral / experience assumptions (modeler's view)
 

@@ -30,11 +30,11 @@ never by an assumption typed into a table.
 **The eight-year clock is a deadline, not an average.** A dotation carried to the PPB in
 financial year ``v`` must be applied to mathematical provisions or paid to policyholders
 within the eight financial years that follow. The model therefore carries a **per-vintage
-ledger**, ``ppb_vintage_pp(y, v)`` on the financial-year clock, released oldest-first,
-so that the clock is a real date on a real balance. So a contract in force brings its PPB
-**vintage by vintage**, each with the years it has already run: *ppb_vintages_sec.csv*
-holds the open ones by age, 1 to 8, the eldest due out within the year. The balance alone
-would not say when it has to be paid.
+ledger**, ``ppb_vintage_pp(y, a)`` on the financial-year clock, the vintage ``a`` years old
+at the start of year ``y``, released oldest-first, so that the clock is a real date on a
+real balance. So a contract in force brings its PPB **vintage by vintage**, each with the
+years it has already run: *ppb_vintages_sec.csv* holds the open ones by age, 1 to 8, the
+eldest due out within the year. The balance alone would not say when it has to be paid.
 
 **The `effet cliquet` is asserted, not assumed.** Credited `participation aux bénéfices`
 is definitively acquired and cannot be called back, so ``check_cliquet()`` asserts that
@@ -56,13 +56,15 @@ the rounding decide: the one place the two models credit differently.
     Reads the two tables it shares with :mod:`~.Euro_FR_S`, mortality and lapse, and its
     own model point table, PPB vintages and scenario paths, and holds their filename
     References. It takes no parameters, so each file is read **once per model**. It checks
-    each table before a value of it is read.
+    each table before a value of it is read, and hands the projection what the files hold as
+    numpy vectors and arrays of numbers, one element per model point or per key.
 
 :mod:`~.Euro_FR_SEC.Projection`
-    The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1, the notes' worked example. It reaches the input
-    tables through its ``data`` Reference, which resolves to the single
-    :mod:`~.Euro_FR_SEC.Data` Space.
+    The by-policy projection, parameterized by ``idx``, the position of a model point in the
+    ``Data`` vectors, as ``basiclife.BasicTerm_SC`` is: ``Projection[0]`` is an ItemSpace
+    projecting the table's first row, model point 1, the notes' worked example, and its
+    ``point_id()`` is that label. It reaches the inputs through its ``data`` Reference,
+    which resolves to the single :mod:`~.Euro_FR_SEC.Data` Space.
 
 The split matters for more than tidiness. Because ``Projection`` is parameterized,
 every ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed
@@ -72,6 +74,20 @@ however many policies are projected.
 Input data is **external**: CSVs in the model folder's parent directory, read at run
 time rather than stored inside the model. The model folder itself holds no data, so
 the model and its inputs must travel together.
+
+**Compiled.** The model compiles under modelx-cython into C-typed code, as
+``basiclife/BasicTerm_SC`` does, from the two inputs beside it: ``sample_sec.py``, the run
+that types each cells, and ``spec_sec.py``, the length of each cells' cache.
+``Projection``'s cells read every model point attribute a projection cells uses as a C
+number from a ``Data`` vector at ``idx``, and every table as an array indexed by integers; a
+timing or a kind is an int code; a text column is decoded into the number a formula branches
+on or reads a table by; the vintages of the PPB are named by their age; and every cells but
+the four reports, ``model_point`` and four label accessors returns a C ``bint``,
+``long long`` or ``double``, the eight checks among them, cached as a single value or in a C
+array sized from the frame. modelx reads and runs the same formulas, and computes the same
+numbers. ``products/assurance_vie_euro/model-sec.md`` says how to compile and run it, and
+what the compiled model does not do as modelx does. First among these, it clears no cache
+when a Reference is set, so every Reference is set on a model just imported.
 
 **Projection basis.** Monthly steps on three clocks. ``t`` counts months from the
 valuation date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: month ``t`` runs from
@@ -170,8 +186,8 @@ Example:
 
     >>> import modelx as mx
     >>> model = mx.read_model("products/assurance_vie_euro/Euro_FR_SEC")
-    >>> model.Projection[13].result_cf()      # the anchor cell in force ten years
-    >>> model.Projection[13].result_pb()
+    >>> model.Projection[12].result_cf()      # model point 13: the anchor cell in force
+    >>> model.Projection[12].result_pb()      # ten years
 """
 
 from modelx.serialize.jsonvalues import *

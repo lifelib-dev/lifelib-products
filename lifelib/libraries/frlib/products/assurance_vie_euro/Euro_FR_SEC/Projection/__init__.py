@@ -5,15 +5,32 @@
 
 """The by-policy projection of the :mod:`~.Euro_FR_SEC` model.
 
-The Space is parameterized by ``point_id``, so ``Projection[1]`` is an ItemSpace
-projecting model point 1, the twin of :mod:`~.Euro_FR_S`'s anchor cell::
+The Space is parameterized by ``idx``, the position of a model point in the table and in
+every :mod:`~.Euro_FR_SEC.Data` vector, as ``basiclife.BasicTerm_SC`` is: ``Projection[0]``
+is an ItemSpace projecting the table's first row, model point 1, the twin of
+:mod:`~.Euro_FR_S`'s anchor cell, and :func:`point_id` is its label::
 
-    >>> Projection[1].result_cf()          # the worked example's anchor cell
-    >>> Projection[7].result_pb()          # the same cell on the low scenario
-    >>> Projection[1].result_pols()        # the counts, the rates and the balances
+    >>> Projection[0].result_cf()          # the worked example's anchor cell
+    >>> Projection[6].result_pb()          # the same cell on the low scenario
+    >>> Projection[0].result_pols()        # the counts, the rates and the balances
+    >>> Projection[12].point_id()          # 13, the thirteenth row's point_id
+    >>> Projection.idx = 12                # or switch the default, before it computes
+
+Compiled, no cache is ever cleared: set ``idx``, like every Reference, on a model just
+imported, before anything is computed, or project through ``Projection[i]``. modelx
+recomputes what a Reference reaches when it is set; a compiled ItemSpace takes the
+References when it is made and keeps every value it has computed until it is deleted, and
+the base ``Projection`` and ``Data`` keep theirs for good.
+
+Any ``idx`` makes an ItemSpace, and none is refused here. ``Projection[-1]`` reads every
+vector at its last element, as numpy and a compiled memoryview both do, so it is the table's
+last point, under that point's own :func:`point_id`; an ``idx`` past the last row raises
+``IndexError`` at its first read of a vector, which modelx reports inside its
+``FormulaError``.
 
 This is :mod:`~.Euro_FR_S` taught to run in force at a valuation date, as lifelib's
-``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S``. A formula of
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S``, and then made to compile, as
+``basiclife.BasicTerm_SC`` is made from ``basiclife.BasicTerm_S``. A formula of
 :mod:`~.Euro_FR_S` is rewritten where it depends on where the projection starts, where it
 must answer for a month or a year the contract is not on the books, where it took the
 financial year for the policy year, and where rounding alone would decide what an account
@@ -21,7 +38,13 @@ its withdrawals have emptied is credited; and a check of it is rewritten where i
 NaN, allowed for no more rounding than the opening account's, or did not look at the last
 close. Every other formula is :mod:`~.Euro_FR_S`'s own.
 ``products/assurance_vie_euro/model-sec.md`` lists the rewritten cells with the reason for
-each.
+each. Making it compile changed how each cells reads its inputs and spells its codes, and no
+number: every model point attribute a projection cells uses is read as a number from a
+``Data`` vector, every table as an array indexed by integers, every timing and kind is an
+int code (*Codes*, below), every text column is decoded into the number a formula branches
+on or reads a table by, a vintage of the PPB is named by its age instead of its year, and
+every sum Python's ``sum`` took over the months of a year or the vintages is written out as
+the loop ``sum`` runs.
 
 ``t`` counts **months from the valuation date**, 0-based: ``t = 0`` is the first projected
 month for every model point, however old the contract, and the frame is
@@ -78,6 +101,15 @@ lapse_table_file        data.lapse_table()              lapse_table.csv
 fin_rate_file           data.fin_rate_table()           fin_rate_table_sec.csv
 ======================  ==============================  ==========================
 
+No cells here but :func:`model_point` and the labels reads the readers' DataFrames, but for
+:func:`proj_len`, whose refusals name the sex as the model point does. Every other reads
+:mod:`~.Euro_FR_SEC.Data`'s vectors and arrays, one element at a time: a model point's
+attribute at its position, ``data.issue_age()[idx]``, decoded already into the number the
+formula needs; the mortality table at the row of the point's sex and the attained age less
+the sex's first; the lapse table at the policy year; the scenario paths at the row of the
+point's own and the year less its first; and the vintages a contract in force brings at its
+position and their age. ``Data``'s docstring lists them.
+
 .. rubric:: The month and the financial year, and which cells carries which
 
 A monthly grid is not a monthly product. The **crediting machinery** is a financial-year
@@ -129,8 +161,8 @@ balance its financial year opens on: an initial `versement` paid inside the year
 nothing until the next, and neither the 4.5%-of-premiums limb nor the withdrawal cap has a
 form for part of a year in :mod:`~.Euro_FR_S` or its notes.
 
-``pols_if(t)`` is the count that weights row ``t``: ``pols_if_at(t, "BEF_DECR")``, the count
-carried in from ``t - 1`` (``"BEF_NB"``) plus the month's new business,
+``pols_if(t)`` is the count that weights row ``t``: ``pols_if_at(t, BEF_DECR)``, the count
+carried in from ``t - 1`` (``BEF_NB``) plus the month's new business,
 :func:`pols_new_biz`, before the month's decrements. A point in force opens with
 :func:`pols_if_init`, its ``policy_count``; any other opens with none, and takes its
 ``policy_count`` as new business in its issue month. The account a contract opens with, its
@@ -162,6 +194,53 @@ reads a rate, a charge, a premium or a statement of a year before the valuation 
 rate with the rate of the year **under way**, which that year's 31 December will declare
 (:func:`lapse_dyn_add`), and the next declaration is struck on the balances alone.
 
+.. rubric:: Codes
+
+What :mod:`~.Euro_FR_S` spells as text, a timing or a kind, is here an int Reference named
+as the text it replaces, so that every cells takes and returns C numbers. A call site reads
+as it did, less the quotes: ``av_pp_at(t, AFT_WD)``, ``claims(t, DEATH)``.
+
+=============  =====  ==============================================================
+Reference      Value  Meaning
+=============  =====  ==============================================================
+BEF_NB         0      :func:`pols_if_at`: the count carried in from month t - 1
+BEF_DECR       1      :func:`pols_if_at`: that count plus month t's new business
+BEF_LAPSE      2      :func:`pols_if_at`: after the month's deaths, before its
+                      `rachats totaux`
+AFT_DECR       3      :func:`pols_if_at`: the end of the month, after both
+BEF_PREM       4      :func:`av_pp_at`, :func:`av_at`: the month's opening balance
+AFT_PREM       5      :func:`av_pp_at`, :func:`av_at`: after its `versement`
+AFT_WD         6      :func:`av_pp_at`, :func:`av_at`: after its `rachat partiel`
+AFT_INT        7      :func:`av_pp_at`, :func:`av_at`: after the revalorisation of a
+                      31 December
+DEATH          0      :func:`claim_pp`, :func:`claims`: the payout on death
+LAPSE          1      :func:`claim_pp`, :func:`claims`: the payout on a `rachat total`
+ALL            2      :func:`claims`: the two kinds' total
+=============  =====  ==============================================================
+
+A code a cells takes indexes that cells' cache, a C array, so codes are numbered densely
+from 0. The timings are one family, so that no number means two of them: the count's first,
+``BEF_NB`` before ``BEF_DECR`` as in every SEC model, and then the account's, each in the
+order :mod:`~.Euro_FR_S` steps through the month. Kinds are numbered in :func:`result_cf`'s
+order, the order :mod:`~.Euro_FR_S` adds them in its total, and then ``ALL``, which is
+:mod:`~.Euro_FR_S`'s ``kind=None``. A code a cells does not take raises, ``invalid timing``
+or ``invalid kind``: the other ladder's timings, and ``ALL`` of :func:`claim_pp`, which has
+no payout for two kinds at once. They are References, not cells, so the symbol map below
+does not list them.
+
+.. rubric:: Reporting cells
+
+:func:`model_point`, the label accessors :func:`policy_id`, :func:`sex`,
+:func:`guarantee_form` and :func:`scenario_id`, and the reports :func:`result_cf`,
+:func:`result_cf_annual`, :func:`result_pb` and :func:`result_pols` return Python values, a
+table row, a column's own value and DataFrames, for a reader and for the comparison with
+:mod:`~.Euro_FR_S`, which has every one of them. No cells but these calls a label or a
+report: every other reads the number ``Data`` decoded from the same column instead, the row
+of the mortality table, the guarantee's flag and the row of the path. So they stay Python
+when the model compiles, and every other cells returns a C ``bint``, ``long long`` or
+``double``. The eight checks, ``check_*`` with no argument, are reporting cells too, which
+no cells calls, and each compiles to a ``bint``, a verdict over residual cells that compile.
+
 .. rubric:: Naming
 
 Cells names follow lifelib's ``savings.CashValue_SE`` and ``basiclife.BasicTerm_S``
@@ -169,11 +248,15 @@ wherever those models have an analogue — ``av_pp_at(t, timing)`` for the withi
 account value, ``pols_*`` for policy counts, plural nouns for cash flows, ``*_rate`` for
 annual rates and ``*_rate_mth`` for monthly ones, ``*_pp`` for per-policy amounts,
 ``*_mth_pp`` for the monthly instalment of a per-policy annual amount,
-``claims(t, kind)`` with an uppercase ``kind`` string. What running in force adds is named
+``claims(t, kind)`` with a ``kind`` code. What running in force adds is named
 as ``basiclife.BasicTerm_SE`` names it: ``duration_mth`` read from the model point,
-``policy_count``, ``pols_new_biz``, ``pols_if_at``'s ``"BEF_NB"`` timing and ``is_active``;
-and each opening-state cells is the cells it opens with ``_init`` added. The technical notes
-use compact symbols instead. The mapping is:
+``policy_count``, ``pols_new_biz``, ``pols_if_at``'s ``BEF_NB`` timing and ``is_active``;
+and each opening-state cells is the cells it opens with ``_init`` added. What compiling adds
+is named as ``basiclife.BasicTerm_SC`` names it: ``idx``, ``point_id`` and the ``Data``
+vectors under their columns' names; a decoded text column is the number it selects,
+``sex_code`` and ``scenario_code`` the rows of the mortality table and of the paths, and
+``is_gross`` the guarantee's flag. The technical notes use compact symbols instead. The
+mapping is:
 
 =========================  ==============================  ==========================
 Notes symbol               Cells                           Meaning
@@ -190,6 +273,10 @@ y                          proj_year(t)                    Projection year, ``t 
 (none)                     is_active(t)                    Whether month t is on the books
 (none)                     is_active_year(y)               Whether year y is on the books
 (the row)                  model_point()                   The selected model point
+(none)                     point_id()                      The model point's label
+(sex)                      sex_code()                      The mortality table's row
+(guarantee)                is_gross()                      Whether it is `brute`
+(scenario)                 scenario_code()                 The financial path's row
 x                          issue_age()                     Age at `adhésion` (ALB)
 x + d + y                  age(t)                          Attained age in month t
 d                          duration_init()                 Completed years at valuation
@@ -221,13 +308,13 @@ s*                         ts_target()                     Target `taux servi`
 Q(0)                       ppb_pp_init()                   PPB at t = 0, or at issue
 (none)                     ppb_vintage_pp_init(a)          Its vintage a years old
 Q(y)                       ppb_pp(y)                       PPB, start of year y
-Q_v(y)                     ppb_vintage_pp(y, v)            The vintage ledger
+Q_v(y), v = y - a          ppb_vintage_pp(y, a)            The vintage ledger, by age
 (ledger total)             ppb_ledger_pp(y)                The ledger rebuilt
 D(y)                       ppb_dotation_pp(y)              PPB dotation in year y
 (discretionary)            ppb_discr_rel_pp(y)             Release the target wants
 (the clock)                ppb_forced_pp(y)                Release the clock forces
 R(y)                       ppb_release_pp(y)               max of the two
-(FIFO draw)                ppb_vintage_release_pp(y, v)    Which vintage paid it
+(FIFO draw)                ppb_vintage_release_pp(y, a)    Which vintage paid it
 X(y)                       pb_credited_pp(y)               PB credited, gross of F(y)
 (before the floor)         ts_raw(y)                       Rate that implies
 g                          tmg_rate()                      `Taux minimum garanti`
@@ -246,6 +333,7 @@ L(y)                       soc_levy_pp(y)                  `Prélèvements socia
 (at t = 0)                 pb_cum_pp_init()                PB credited to date
 G(t)                       guar_floor_pp(t)                Contractual capital floor
 G(0)                       guar_floor_pp_init()            The floor at t = 0
+(none)                     mort_age_cap()                  Last age the table is read at
 q(y)                       mort_rate(t)                    Annual mortality rate
 q_m(y)                     mort_rate_mth(t)                Monthly mortality rate
 w(y)                       lapse_rate(t)                   Annual surrender rate
@@ -445,11 +533,21 @@ every vintage; :func:`check_ppb_clock` asserts that nothing survives the year af
 deadline.
 
 **The vintage clock is not made finer by the monthly grid**, and that is deliberate: art.
-A132-16 counts *financial years*, so both the vintage index ``v`` and the balance's own
-index ``y`` stay on the financial-year clock and the deadline stays a year deadline on a
-year balance.
+A132-16 counts *financial years*, so both the year ``v`` a vintage is carried in and the
+balance's own index ``y`` stay on the financial-year clock and the deadline stays a year
+deadline on a year balance.
 
-The opening balance is held vintage by vintage, by **age**: the vintage carried ``a``
+**A vintage is named by its age.** ``ppb_vintage_pp(y, a)`` is the balance, at the start of
+year ``y``, of the vintage carried ``a`` financial years before it, the one
+:mod:`~.Euro_FR_S` names by that year, ``v = y - a``: the same balance under another key.
+The ages are 1 to 9 in every year, eight a vintage may stand at and the ninth, at which
+:func:`check_ppb_clock` asserts nothing is left, so the ledger is as wide on every point,
+where its years ``v`` run from eight before the contract's first to the last of the frame.
+There is no vintage of any other age, and the balance of one is 0: a dotation is a year old
+when the year it was carried in has closed, and what is left of a vintage at 8 is released
+in that year whole.
+
+The opening balance is held the same way: the vintage carried ``a``
 financial years before the first one on the books, ``a`` from 1 to 8, falls due at its
 ``y = 8 - a``, so the eldest is out within the year. A contract in force states each one,
 :func:`ppb_vintage_pp_init`, the dotations and releases of the years before the valuation
@@ -565,7 +663,7 @@ ending is a modelling truncation and not a contractual event.
 
 from modelx.serialize.jsonvalues import *
 
-_formula = lambda point_id: None
+_formula = lambda idx: None
 
 _bases = []
 
@@ -579,23 +677,44 @@ _spaces = []
 def model_point():
     """The selected model point, its row of ``model_point_table_sec.csv``, as a Series.
 
-    A row of this model's own table, which carries the in-force interface beside
-    :mod:`~.Euro_FR_S`'s columns.  Each attribute a formula reads has an accessor below.
+    Row ``idx`` of this model's own table, which carries the in-force interface beside
+    :mod:`~.Euro_FR_S`'s columns, for a reader who wants every column at once: a reporting
+    cells (the Space docstring), which no projection cells reads.  Each attribute a formula
+    reads has an accessor below, which reads its own ``Data`` vector instead.
     """
-    return data.model_point_table().loc[point_id]                    # noqa: F821
+    return data.model_point_table().iloc[idx]                        # noqa: F821
+
+
+def point_id():
+    """The label of the selected model point, its ``point_id``, from ``Data.point_id``.
+
+    ``Projection`` is indexed by position, ``idx``, as ``basiclife.BasicTerm_SC`` is; the
+    label is what a reader finds in the table, so every refusal names it.
+    """
+    return int(data.point_id()[idx])                                 # noqa: F821
 
 
 def policy_id():
-    """The model point's policy identifier, for reporting."""
+    """The model point's policy identifier: a label no formula reads."""
     return str(model_point()["policy_id"])
 
 
 def sex():
-    """The sex (M / F) of the model point; the mortality table is sex-distinct."""
+    """The sex (M / F) of the model point; the mortality table is sex-distinct.
+
+    A reporting cells, :mod:`~.Euro_FR_S`'s: :func:`mort_rate` reads the table by its row,
+    :func:`sex_code`.
+    """
     v = model_point()["sex"]
     if v not in ("M", "F"):
         raise ValueError("invalid sex")
     return v
+
+
+def sex_code():
+    """The row of the mortality table the point's ``sex`` selects, 0 for M and 1 for F, from
+    ``Data.sex_code``."""
+    return int(data.sex_code()[idx])                                 # noqa: F821
 
 
 def issue_age():
@@ -609,7 +728,7 @@ def issue_age():
     :func:`proj_len` refuses a point issued below ``issue_age_min``, 18, the youngest age
     the mortality table rates.
     """
-    return int(model_point()["issue_age"])
+    return int(data.issue_age()[idx])                                # noqa: F821
 
 
 def policy_count():
@@ -625,7 +744,7 @@ def policy_count():
     anchor cell: every per-policy amount is identical and every cash flow is 250 times
     as large.
     """
-    return float(model_point()["policy_count"])
+    return float(data.policy_count()[idx])                           # noqa: F821
 
 
 def pols_if_init():
@@ -651,7 +770,7 @@ def duration_mth_init():
     ``future_horizon_mth`` months ahead.  It is read as ``basiclife.BasicTerm_SE`` reads
     it, and is the one fact the policy clock takes from the model point.
     """
-    return int(model_point()["duration_mth"])
+    return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_init():
@@ -678,7 +797,7 @@ def av_pp_init():
     charge.  :func:`av_pp` opens on it in the first month on the books, and ``Data``
     requires it above 0.
     """
-    return float(model_point()["av_pp_init"])
+    return float(data.av_pp_init()[idx])                             # noqa: F821
 
 
 def ppb_pp_init():
@@ -696,7 +815,7 @@ def ppb_pp_init():
     is refused.  On a contract not yet in force it is the balance its vintages are equal
     shares of.
     """
-    return float(model_point()["ppb_pp_init"])
+    return float(data.ppb_pp_init()[idx])                            # noqa: F821
 
 
 def ppb_vintages_init():
@@ -709,7 +828,7 @@ def ppb_vintages_init():
     joins it is attributed its share of each.  **[std]**: no insurer publishes its own
     vintage profile, and this is the assumption that decides *when* the clock bites.
     """
-    return int(model_point()["ppb_vintages_init"])
+    return int(data.ppb_vintages_init()[idx])                        # noqa: F821
 
 
 def ppb_vintage_pp_init(a):
@@ -727,9 +846,17 @@ def ppb_vintage_pp_init(a):
     `taux servi` it lifts.  On a contract not yet in force it is an equal share of
     :func:`ppb_pp_init` in each of its ``ppb_vintages_init`` youngest vintages, and 0 in the
     older ones: :mod:`~.Euro_FR_S`'s own construction **[std]**.
+
+    There is no vintage of another age to bring, and one asked for is refused by name: the
+    ages index ``Data.ppb_vintages_array``, whose column 0 is no vintage's and which a
+    negative age would read from its other end.
     """
+    if a < 1 or a > 8:
+        raise ValueError(
+            f"point_id {point_id()}: a contract brings PPB vintages 1 to 8 financial years "
+            f"old, not {a}")
     if duration_mth_init() > 0:
-        return float(data.ppb_vintages().loc[point_id, a])           # noqa: F821
+        return float(data.ppb_vintages_array()[idx, a])              # noqa: F821
     if a > ppb_vintages_init():
         return 0.0
     return ppb_pp_init() / ppb_vintages_init()
@@ -750,7 +877,7 @@ def guar_floor_pp_init():
     more than it paid in, since what is withdrawn is interest too.  On a contract not yet in
     force it is the account at issue, which ``Data`` requires.
     """
-    return float(model_point()["guar_floor_pp_init"])
+    return float(data.guar_floor_pp_init()[idx])                     # noqa: F821
 
 
 def soc_levy_cum_pp_init():
@@ -763,7 +890,7 @@ def soc_levy_cum_pp_init():
     them against an account already short of them.  0 on a contract not yet in force, which
     ``Data`` requires.
     """
-    return float(model_point()["soc_levy_cum_pp_init"])
+    return float(data.soc_levy_cum_pp_init()[idx])                   # noqa: F821
 
 
 def pb_cum_pp_init():
@@ -775,7 +902,7 @@ def pb_cum_pp_init():
     valuation date on cannot reach back to it.  0 on a contract not yet in force, which
     ``Data`` requires.
     """
-    return float(model_point()["pb_cum_pp_init"])
+    return float(data.pb_cum_pp_init()[idx])                         # noqa: F821
 
 
 def prem_charge_rate():
@@ -784,7 +911,7 @@ def prem_charge_rate():
     0.00% on the composite, which is what the bank-distributed and direct contracts
     charge; 0.50% on model point 9, the observed association-contract level.
     """
-    return float(model_point()["prem_charge_rate"])
+    return float(data.prem_charge_rate()[idx])                       # noqa: F821
 
 
 def wd_prog_pp():
@@ -796,7 +923,7 @@ def wd_prog_pp():
     a year - nil before ``wd_start_year`` and capped at the balance it comes out of - and
     :func:`withdrawals_mth_pp` is the month's twelfth of it.
     """
-    return float(model_point()["wd_pp"])
+    return float(data.wd_pp()[idx])                                  # noqa: F821
 
 
 def wd_start_year():
@@ -811,7 +938,7 @@ def wd_start_year():
     is stated afresh at each one: an election that starts in five years is 5 today, 4 at the
     next 31 December, and 0 once its withdrawals are under way.
     """
-    return int(model_point()["wd_start_year"])
+    return int(data.wd_start_year()[idx])                            # noqa: F821
 
 
 def fee_rate():
@@ -823,7 +950,7 @@ def fee_rate():
     **[std]**; the charge itself and its timing are sourced, `pro rata temporis` at
     31 December or when the contract closes, if that is sooner (:func:`fee_exit_pp`).
     """
-    return float(model_point()["fee_rate"])
+    return float(data.fee_rate()[idx])                               # noqa: F821
 
 
 def tmg_rate():
@@ -837,7 +964,7 @@ def tmg_rate():
     have to do inside the year.  Whether the management charge comes off it is the
     guarantee's to say, :func:`ts_guar`.
     """
-    return float(model_point()["tmg_rate"])
+    return float(data.tmg_rate()[idx])                               # noqa: F821
 
 
 def ts_target():
@@ -850,12 +977,12 @@ def ts_target():
     drains its PPB in a handful of years trying to pay it.  **[std]**: no insurer's
     forward crediting policy is public.
     """
-    return float(model_point()["ts_target"])
+    return float(data.ts_target()[idx])                              # noqa: F821
 
 
 def soc_levy_rate():
     """The `prélèvements sociaux` rate, 17.2%, withheld as interest is credited."""
-    return float(model_point()["soc_levy_rate"])
+    return float(data.soc_levy_rate()[idx])                          # noqa: F821
 
 
 def guarantee_form():
@@ -870,12 +997,23 @@ def guarantee_form():
 
     It sets two floors, and both say who bears the charge of a year whose PB does not cover
     it: the capital one, :func:`guar_floor_pp`, and the one under the `taux servi`,
-    :func:`ts_guar`.
+    :func:`ts_guar`.  Those two and :func:`fee_exit_pp` branch on ``Data``'s decode of the
+    column, :func:`is_gross`: this is a reporting cells (the Space docstring),
+    :mod:`~.Euro_FR_S`'s, which returns the column as read.
     """
     v = model_point()["guarantee_form"]
     if v not in ("net", "gross"):
         raise ValueError("invalid guarantee_form")
     return v
+
+
+def is_gross():
+    """Whether the guarantee is the `garantie brute`, from ``Data.is_gross``.
+
+    ``Data`` decodes the column as :mod:`~.Euro_FR_S`'s ``guarantee_form() == "gross"``
+    compares it, and refuses a form other than the two.
+    """
+    return bool(data.is_gross()[idx])                                # noqa: F821
 
 
 def avance_on():
@@ -888,7 +1026,7 @@ def avance_on():
     this one: :mod:`~.Euro_FR_S`, whose reader checks nothing, calls it from every report
     and every check instead.
     """
-    return int(model_point()["avance_on"]) != 0
+    return bool(data.avance_on()[idx])                               # noqa: F821
 
 
 def scenario_id():
@@ -896,11 +1034,20 @@ def scenario_id():
 
     ``base``, ``low`` or ``high``, :mod:`~.Euro_FR_S`'s three, or one of them from a later
     year on, such as ``base-M60``, on a row restated from :mod:`~.Euro_FR_S` at that date.
+
+    A reporting cells, :mod:`~.Euro_FR_S`'s: :func:`r_fin` and :func:`ref_rate` read the
+    path by its row, :func:`scenario_code`.
     """
     v = str(model_point()["scenario_id"])
     if v not in tuple(data.fin_rate_table().index.levels[0]):        # noqa: F821
         raise ValueError("unknown scenario_id")
     return v
+
+
+def scenario_code():
+    """The row of the path the point's ``scenario_id`` names, from ``Data.scenario_code``,
+    which numbers the paths in the order their file first names them."""
+    return int(data.scenario_code()[idx])                            # noqa: F821
 
 
 def proj_len():
@@ -913,7 +1060,9 @@ def proj_len():
     fact: the euro support has no term, so it is a modelling choice rather than a contract
     fact, and each of :mod:`~.Euro_FR_S`'s scenarios carries exactly forty rows.  Forty
     years carries the anchor cell from attained age 60 to 99 and covers five full turns of
-    the eight-year PPB clock.
+    the eight-year PPB clock.  It is a float, 40.0, as is every Reference a formula computes
+    with, and the frame takes its ``int``: a Python call the compiled model makes once a
+    point, as it does :func:`mort_age_cap`'s.
 
     These raise here, naming the point, rather than project nothing, a frame the model is
     not sized for or numbers no contract can have, each checked in this order:
@@ -924,7 +1073,7 @@ def proj_len():
     * a point issued below ``issue_age_min``, 18, the youngest age the mortality table
       rates, where :mod:`~.Euro_FR_S` raises the table's ``KeyError``;
     * ``proj_years`` that is not a whole number from 1 to ``proj_years_max``, 40, the
-      longest frame a compiled model's caches will be sized from;
+      longest frame the compiled model's caches are sized from;
     * a point issued at or past the end of the frame, which would project nothing;
     * a point whose sex *mort_table.csv* does not rate; ``omega_age`` that is not a whole
       number, or not an age the table rates for that sex, since every older age is read at
@@ -950,100 +1099,108 @@ def proj_len():
     here.  Every report and every check reads this cells first, and so do every balance and
     every rate, through :func:`is_active`, so no point outside them is projected.  Each
     check is a comparison no NaN passes, a finite bound written as the largest float,
-    1.7976931348623157e308, and each Reference is printed as the compiled model will type
-    it: one its own domain refuses through ``float()``, and a bound a point is past through
-    ``int()``.
+    1.7976931348623157e308, and met by the Reference as a double, ``float()`` of it: beside
+    a number in single precision numpy casts the bound itself to an infinity, which an
+    infinite one is not past.  Each Reference is printed as the compiled model types it,
+    whichever engine refuses it: one its own domain refuses through ``float()``, and a bound
+    a point is past through ``int()``.  ``issue_age_min`` and ``proj_years_max``, which this
+    cells alone reads, to refuse, are the two int References besides the codes.
     """
     x = issue_age()
     if not (issue_age_min >= 0 and issue_age_min < 9007199254740992.0  # noqa: F821
             and issue_age_min == issue_age_min // 1):                # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: issue_age_min must be a whole number "  # noqa: F821
+            f"point_id {point_id()}: issue_age_min must be a whole number "
             f"below 2**53, 0 or more, not {float(issue_age_min)}")   # noqa: F821
     if not (proj_years_max >= 1                                      # noqa: F821
             and proj_years_max < 9007199254740992.0                  # noqa: F821
             and proj_years_max == proj_years_max // 1):              # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: proj_years_max must be a whole number "  # noqa: F821
+            f"point_id {point_id()}: proj_years_max must be a whole number "
             f"below 2**53, 1 or more, not {float(proj_years_max)}")  # noqa: F821
     if x < issue_age_min:                                            # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the issue age, {x}, is below "    # noqa: F821
+            f"point_id {point_id()}: the issue age, {x}, is below "
             f"issue_age_min, {int(issue_age_min)}")                  # noqa: F821
     if not (proj_years >= 1 and proj_years < 9007199254740992.0      # noqa: F821
             and proj_years == proj_years // 1):                      # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: proj_years must be a whole number "  # noqa: F821
+            f"point_id {point_id()}: proj_years must be a whole number "
             f"below 2**53, 1 or more, not {float(proj_years)}")      # noqa: F821
     if proj_years > proj_years_max:                                  # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the frame, proj_years "           # noqa: F821
+            f"point_id {point_id()}: the frame, proj_years "
             f"{int(proj_years)}, is longer than proj_years_max, "    # noqa: F821
             f"{int(proj_years_max)}")                                # noqa: F821
-    n = 12 * int(proj_years)                                         # noqa: F821
-    if t_entry() >= n:
+    if t_entry() >= 12 * proj_years:                                 # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the contract is issued {t_entry()} months "  # noqa: F821
-            f"after the valuation date, at or past the end of the frame, month {n}")
-    s = sex()
-    first = data.mort_age_first()                                    # noqa: F821
-    last = data.mort_age_last()                                      # noqa: F821
-    if s not in first.index:
+            f"point_id {point_id()}: the contract is issued {t_entry()} months "
+            f"after the valuation date, at or past the end of the frame, month "
+            f"{12 * int(proj_years)}")                               # noqa: F821
+    s = sex_code()
+    first = data.mort_age_first()[s]                                 # noqa: F821
+    last = data.mort_age_last()[s]                                   # noqa: F821
+    if last < first:
         raise ValueError(
-            f"point_id {point_id}: mort_table.csv rates no age for sex {s}")  # noqa: F821
+            f"point_id {point_id()}: mort_table.csv rates no age for sex "
+            f"{data.model_point_table()['sex'][point_id()]}")        # noqa: F821
     if not (omega_age >= 0 and omega_age < 9007199254740992.0        # noqa: F821
             and omega_age == omega_age // 1):                        # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: omega_age must be a whole number below "  # noqa: F821
+            f"point_id {point_id()}: omega_age must be a whole number below "
             f"2**53, 0 or more, not {float(omega_age)}")             # noqa: F821
-    if omega_age < first[s] or omega_age > last[s]:                  # noqa: F821
+    if omega_age < first or omega_age > last:                        # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: omega_age, {int(omega_age)}, is not an "  # noqa: F821
-            f"age mort_table.csv rates for sex {s}, {first[s]} to {last[s]}")
+            f"point_id {point_id()}: omega_age, {int(omega_age)}, is not "  # noqa: F821
+            f"an age mort_table.csv rates for sex "
+            f"{data.model_point_table()['sex'][point_id()]}, "       # noqa: F821
+            f"{first} to {last}")
     a = x + duration_init()
-    if a < first[s]:
+    if a < first:
         raise ValueError(
-            f"point_id {point_id}: the attained age, {a}, is below "  # noqa: F821
-            f"{first[s]}, the first mort_table.csv rates for sex {s}")
+            f"point_id {point_id()}: the attained age, {a}, is below {first}, the first "
+            f"mort_table.csv rates for sex "
+            f"{data.model_point_table()['sex'][point_id()]}")        # noqa: F821
     if not (mort_be_factor >= 0.0                                    # noqa: F821
-            and mort_be_factor <= 1.7976931348623157e308):           # noqa: F821
+            and float(mort_be_factor) <= 1.7976931348623157e308):    # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: mort_be_factor must be a finite number, 0 "  # noqa: F821
+            f"point_id {point_id()}: mort_be_factor must be a finite number, 0 "
             f"or more, not {float(mort_be_factor)}")                 # noqa: F821
     if not (expense_maint >= 0.0                                     # noqa: F821
-            and expense_maint <= 1.7976931348623157e308):            # noqa: F821
+            and float(expense_maint) <= 1.7976931348623157e308):     # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: expense_maint must be a finite number, 0 "  # noqa: F821
+            f"point_id {point_id()}: expense_maint must be a finite number, 0 "
             f"or more, not {float(expense_maint)}")                  # noqa: F821
     if not (expense_prop_rate >= 0.0                                 # noqa: F821
-            and expense_prop_rate <= 1.7976931348623157e308):        # noqa: F821
+            and float(expense_prop_rate) <= 1.7976931348623157e308):  # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: expense_prop_rate must be a finite "  # noqa: F821
+            f"point_id {point_id()}: expense_prop_rate must be a finite "
             f"number, 0 or more, not {float(expense_prop_rate)}")    # noqa: F821
     if not (expense_inflation >= -1.0                                # noqa: F821
-            and expense_inflation <= 1.7976931348623157e308):        # noqa: F821
+            and float(expense_inflation) <= 1.7976931348623157e308):  # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: expense_inflation must be a finite "  # noqa: F821
+            f"point_id {point_id()}: expense_inflation must be a finite "
             f"number, -1 or more, not {float(expense_inflation)}")   # noqa: F821
-    if not (lapse_dyn_a >= 0.0 and lapse_dyn_a <= 1.7976931348623157e308):  # noqa: F821
+    if not (lapse_dyn_a >= 0.0                                       # noqa: F821
+            and float(lapse_dyn_a) <= 1.7976931348623157e308):       # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: lapse_dyn_a must be a finite number, 0 or "  # noqa: F821
+            f"point_id {point_id()}: lapse_dyn_a must be a finite number, 0 or "
             f"more, not {float(lapse_dyn_a)}")                       # noqa: F821
-    if not (lapse_dyn_tol >= -1.7976931348623157e308                 # noqa: F821
-            and lapse_dyn_tol <= 1.7976931348623157e308):            # noqa: F821
+    if not (float(lapse_dyn_tol) >= -1.7976931348623157e308          # noqa: F821
+            and float(lapse_dyn_tol) <= 1.7976931348623157e308):     # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: lapse_dyn_tol must be a finite number, "  # noqa: F821
+            f"point_id {point_id()}: lapse_dyn_tol must be a finite number, "
             f"not {float(lapse_dyn_tol)}")                           # noqa: F821
     if not (lapse_cap >= 0.0 and lapse_cap <= 1.0):                  # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: lapse_cap must be a number from 0 to 1, "  # noqa: F821
+            f"point_id {point_id()}: lapse_cap must be a number from 0 to 1, "
             f"not {float(lapse_cap)}")                               # noqa: F821
     if not (depletion_threshold >= 0.0                               # noqa: F821
-            and depletion_threshold <= 1.7976931348623157e308):      # noqa: F821
+            and float(depletion_threshold) <= 1.7976931348623157e308):  # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: depletion_threshold must be a finite "  # noqa: F821
+            f"point_id {point_id()}: depletion_threshold must be a finite "
             f"number, 0 or more, not {float(depletion_threshold)}")  # noqa: F821
-    return n
+    return 12 * int(proj_years)                                      # noqa: F821
 
 
 def t_entry():
@@ -1181,13 +1338,16 @@ def r_fin(y):
 
     The scenario table is an **annual** path and stays one; the month reaches it through
     ``proj_year(t)``.  It runs from the valuation date, so a contract in force earns today's
-    path from its first projected year, whatever was earned before.  0 in a year the
-    contract is not on the books.
+    path from its first projected year, whatever was earned before.  It is read from
+    ``Data.r_fin_array`` at the row of the point's path, :func:`scenario_code`, and the
+    column of the year, which is the year less the path's first, every year past its last at
+    its last.  0 in a year the contract is not on the books.
     """
     if not is_active_year(y):
         return 0.0
-    tbl = data.fin_rate_table().loc[scenario_id()]                   # noqa: F821
-    return float(tbl.loc[min(y, int(tbl.index.max())), "r_fin"])
+    s = scenario_code()
+    x = min(y, data.fin_rate_last()[s]) - data.fin_rate_first()[s]   # noqa: F821
+    return float(data.r_fin_array()[s, x])                           # noqa: F821
 
 
 def ref_rate(y):
@@ -1195,13 +1355,14 @@ def ref_rate(y):
 
     2.20% throughout, the 2025 average Livret A rate.  It is carried in the scenario
     table rather than as a Reference because in a different financial scenario the rate
-    available elsewhere is a different rate too.  0 in a year the contract is not on the
-    books, as :func:`r_fin` is.
+    available elsewhere is a different rate too.  Read as :func:`r_fin` is, from
+    ``Data.ref_rate_array``, and 0 in a year the contract is not on the books.
     """
     if not is_active_year(y):
         return 0.0
-    tbl = data.fin_rate_table().loc[scenario_id()]                   # noqa: F821
-    return float(tbl.loc[min(y, int(tbl.index.max())), "ref_rate"])
+    s = scenario_code()
+    x = min(y, data.fin_rate_last()[s]) - data.fin_rate_first()[s]   # noqa: F821
+    return float(data.ref_rate_array()[s, x])                        # noqa: F821
 
 
 def prem_gross_pp(y):
@@ -1216,7 +1377,7 @@ def prem_gross_pp(y):
     """
     if not is_active_year(y):
         return 0.0
-    return float(model_point()["prem_gross_pp"])
+    return float(data.prem_gross_pp()[idx])                          # noqa: F821
 
 
 def prem_to_av_pp(y):
@@ -1305,13 +1466,31 @@ def pm_avg_pp(y):
     Nil, too, in a year the contract is not on the books, before its issue and after the
     frame, and with it every amount struck on it: the `frais de gestion`, the two accounts,
     the statutory minimum, the dotation and the interest.
+
+    :mod:`~.Euro_FR_S` adds the twelve up with Python's ``sum``, which compensates from
+    Python 3.12, Neumaier's improvement of Kahan's summation; here the loop is written out,
+    the error of each addition carried and added back at the end where it is a finite number
+    other than zero, ``abs(c) <= 1.7976931348623157e308``, the largest double, so the total
+    is ``sum``'s, bit for bit, and compiled it is C on doubles, added in the order written.
+    :func:`ppb_ledger_pp` and :func:`ppb_vintage_release_pp` add their vintages the same
+    way.
     """
     if not is_active_year(y):
         return 0.0
-    return av_pp(12 * y) + sum(
-        prem_wt_mth(k) * (prem_to_av_mth_pp(12 * y + k)
-                          - withdrawals_mth_pp(12 * y + k))
-        for k in range(12))
+    total = 0.0
+    c = 0.0
+    for k in range(12):
+        x = prem_wt_mth(k) * (prem_to_av_mth_pp(12 * y + k)
+                              - withdrawals_mth_pp(12 * y + k))
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return av_pp(12 * y) + total
 
 
 def pm_ytd_pp(t):
@@ -1363,7 +1542,7 @@ def fee_exit_pp(t):
     Nor is it in the `compte technique`, whose every amount, like the return in the `compte
     financier`, is that of a contract which reaches 31 December **[std]**.
     """
-    if guarantee_form() == "gross" or is_anniv(t):
+    if is_gross() or is_anniv(t):
         return 0.0
     return min(fee_rate() * pm_ytd_pp(t), av_pp(t + 1))
 
@@ -1379,8 +1558,18 @@ def inflation_factor(y):
     On the **valuation** clock, as in :mod:`~.Euro_FR_S`: ``expense_maint`` is in the euros
     of the valuation date for every point, however old its contract or late its issue, and
     every point of a block inflates alike (USLIB-SEC-PLAN.md D7).
+
+    Python refuses a power past the largest float, where C hands back an infinity: there the
+    cells raises Python's ``OverflowError`` in both engines, asking Python's own power for
+    it.  The Reference is read through ``float()``, as a compiled model holds it: a base in
+    single precision passes its own largest float sooner, and Python's power refuses to take
+    it.
     """
-    return (1.0 + expense_inflation) ** y                            # noqa: F821
+    base = 1.0 + float(expense_inflation)                            # noqa: F821
+    factor = base ** y
+    if factor - factor != 0.0 and base - base == 0.0:
+        raise float.__pow__(base, y)
+    return factor
 
 
 def expenses_pp(y):
@@ -1542,58 +1731,93 @@ def ppb_vintage_first():
     eight years before it.  On a contract in force at the valuation date they are carried in
     years -1, -2, ... , -8 and fall due at ``y = 7, 6, ... , 0``.  A vintage the contract
     does not hold is a balance of 0.
+
+    No formula asks it here: the ledger is named by age, and its oldest vintage in year
+    ``y`` is ``y - ppb_vintage_first()`` years old, or no longer in it.
     """
     return y_entry() - 8
 
 
-def ppb_vintage_pp(y, v):
-    """Q_v(y): the remaining balance of the vintage carried in year v, at the start of y.
+def ppb_vintage_pp(y, a):
+    """Q_v(y): the remaining balance of the vintage ``a`` years old, at the start of year y.
 
-    Both indices are **financial years**, which is what art. A132-16 counts: the monthly
-    grid does not reach into this ledger.  At the start of its first year on the books the
-    contract's vintages are the ones it brings, each read by its age ``y - v``
-    (:func:`ppb_vintage_pp_init`).  A vintage opened by a dotation in year ``v`` carries
-    ``D(v)`` at the start of year ``v + 1`` and is drawn down by
-    :func:`ppb_vintage_release_pp` thereafter.
+    The vintage carried in year ``v = y - a``, by which :mod:`~.Euro_FR_S` names it.  The
+    age and the year are both **financial years**, which is what art. A132-16 counts: the
+    monthly grid does not reach into this ledger.  At the start of its first year on the
+    books the contract's vintages are the ones it brings, by age
+    (:func:`ppb_vintage_pp_init`).  A dotation is a vintage one year old at the start of the
+    year after it, and each vintage is a year older in each year that follows, drawn down by
+    :func:`ppb_vintage_release_pp`.
+
+    The ages are 1 to 9, and any other is a balance of 0.  At 8 the vintage is due, and its
+    year releases all that is left of it, so at 9 there is nothing: the check on the clock
+    reads that age, :func:`check_ppb_clock_resid`, and nothing is older.
 
     It **changes only by releases**.  The return on PPB assets is earned inside the
     `compte financier`, which is struck on ``pm_avg_pp + ppb_pp``; accreting the vintages
     as well would distribute that return twice.
     """
-    if v < ppb_vintage_first() or v >= y:
+    if a < 1 or a > 9:
         return 0.0
     if y < y_entry() or 12 * y > proj_len():
         return 0.0
     if y == y_entry():
-        return ppb_vintage_pp_init(y - v)
-    if v == y - 1:
+        return ppb_vintage_pp_init(a) if a <= 8 else 0.0
+    if a == 1:
         return ppb_dotation_pp(y - 1)
-    return ppb_vintage_pp(y - 1, v) - ppb_vintage_release_pp(y - 1, v)
+    return ppb_vintage_pp(y - 1, a - 1) - ppb_vintage_release_pp(y - 1, a - 1)
 
 
-def ppb_vintage_release_pp(y, v):
-    """How much of year y's release is drawn from the vintage carried in year v.
+def ppb_vintage_release_pp(y, a):
+    """How much of year y's release is drawn from the vintage ``a`` years old.
 
     **FIFO, oldest vintage first.**  The statute prescribes no release order, but FIFO is
     the only order that satisfies the eight-year constraint without slack, and it is what
     makes the ledger testable: releasing LIFO would let an old vintage age past its
     deadline behind a young one that keeps being spent.
+
+    What the older vintages have paid is added up from the oldest, in the loop
+    :func:`pm_avg_pp` writes out, so it is ``sum``'s total, bit for bit.  0 at an age the
+    ledger does not hold, as :func:`ppb_vintage_pp` is.
     """
-    if v < ppb_vintage_first() or v >= y:
+    if a < 1 or a > 9:
         return 0.0
-    drawn = sum(ppb_vintage_release_pp(y, u)
-                for u in range(ppb_vintage_first(), v))
-    return min(max(0.0, ppb_release_pp(y) - drawn), ppb_vintage_pp(y, v))
+    drawn = 0.0
+    c = 0.0
+    for b in range(9, a, -1):
+        x = ppb_vintage_release_pp(y, b)
+        u = drawn + x
+        if abs(drawn) >= abs(x):
+            c = c + ((drawn - u) + x)
+        else:
+            c = c + ((x - u) + drawn)
+        drawn = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        drawn = drawn + c
+    return min(max(0.0, ppb_release_pp(y) - drawn), ppb_vintage_pp(y, a))
 
 
 def ppb_ledger_pp(y):
     """The PPB rebuilt from the vintage ledger: the sum of the open vintages.
 
     Computed independently of :func:`ppb_pp`, which runs its own aggregate recursion, so
-    that :func:`check_ppb_roll_fwd` compares two things rather than restating one.
+    that :func:`check_ppb_roll_fwd` compares two things rather than restating one.  Added up
+    from the oldest age, in :func:`pm_avg_pp`'s loop, which is ``sum``'s; 0.0 in a year
+    before the contract brings any vintage.
     """
-    return sum(ppb_vintage_pp(y, v)
-               for v in range(ppb_vintage_first(), max(y, 0)))
+    total = 0.0
+    c = 0.0
+    for a in range(9, 0, -1):
+        x = ppb_vintage_pp(y, a)
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def ppb_dotation_pp(y):
@@ -1620,17 +1844,21 @@ def ppb_discr_rel_pp(y):
 def ppb_forced_pp(y):
     """The release the eight-year clock forces in year y.
 
-    The sum of every vintage carried in a year ``v`` with ``v + 8 <= y``: sums carried to
-    the PPB must be applied to mathematical provisions or paid to policyholders within
-    the eight financial **years** following the one they were carried in.  This is a
-    **deadline**, and it can exceed what the insurer would have chosen to release - which
-    is the whole reason the ledger is per vintage.  Nil in a year the contract is not on the
-    books: the release of the year after the frame is not projected.
+    The sum of every vintage 8 years old or more, those carried in a year ``v`` with
+    ``v + 8 <= y``: sums carried to the PPB must be applied to mathematical provisions or
+    paid to policyholders within the eight financial **years** following the one they were
+    carried in.  This is a **deadline**, and it can exceed what the insurer would have
+    chosen to release - which is the whole reason the ledger is per vintage.  One of the two
+    ages it adds is empty (:func:`check_ppb_clock`), so the total is ``sum``'s with no
+    rounding to carry.  Nil in a year the contract is not on the books: the release of the
+    year after the frame is not projected.
     """
     if not is_active_year(y):
         return 0.0
-    return sum(ppb_vintage_pp(y, v)
-               for v in range(ppb_vintage_first(), y - 7))
+    total = 0.0
+    for a in range(9, 7, -1):
+        total = total + ppb_vintage_pp(y, a)
+    return total
 
 
 def ppb_release_pp(y):
@@ -1704,7 +1932,7 @@ def ts_guar(y):
     """
     if not is_active_year(y):
         return 0.0
-    if guarantee_form() == "gross" or pm_avg_pp(y) <= depletion_threshold:  # noqa: F821
+    if is_gross() or pm_avg_pp(y) <= depletion_threshold:            # noqa: F821
         return tmg_rate()
     left = av_pp(12 * y) + prem_to_av_pp(y) - withdrawals_pp(y)
     return max(tmg_rate() - fee_rate(), -left / pm_avg_pp(y))
@@ -1833,35 +2061,38 @@ def pb_cum_pp(t):
 def av_pp_at(t, timing):
     """The `épargne acquise` per policy at a point inside month t.
 
-    ``"BEF_PREM"``
+    ``BEF_PREM``
         the opening balance, ``AV(t)``; the same number as :func:`av_pp`.
 
-    ``"AFT_PREM"``
+    ``AFT_PREM``
         after the month's `versement`, credited net of the entry charge.
 
-    ``"AFT_WD"``
+    ``AFT_WD``
         after the month's `rachat partiel`.
 
-    ``"AFT_INT"``
+    ``AFT_INT``
         after the 31 December revalorisation - which is nil in eleven months of twelve,
-        so in those months this equals ``"AFT_WD"``.  **The `frais de gestion`
+        so in those months this equals ``AFT_WD``.  **The `frais de gestion`
         is inside** ``I(y)``, not a further deduction from this balance.
 
     The `prélèvements sociaux` are withheld after this last point, and
-    ``av_pp(t + 1) = av_pp_at(t, "AFT_INT") - soc_levy_mth_pp(t)``.  The levy is not given
-    a timing string of its own because it is not a movement on the contract in the same
+    ``av_pp(t + 1) = av_pp_at(t, AFT_INT) - soc_levy_mth_pp(t)``.  The levy is not given
+    a timing of its own because it is not a movement on the contract in the same
     sense: it is a tax the insurer withholds and remits, and keeping it out of the timing
     ladder is what keeps it out of ``net_cf``.  :func:`av_pp` takes the month's movements in
     this order in one step, so the ladder reads the account and the account never reads it.
+
+    These are int References, 4 to 7, named as :mod:`~.Euro_FR_S`'s strings (the Space
+    docstring's *Codes*), and any other raises.
     """
-    if timing == "BEF_PREM":
+    if timing == BEF_PREM:                                           # noqa: F821
         return av_pp(t)
-    if timing == "AFT_PREM":
+    if timing == AFT_PREM:                                           # noqa: F821
         return av_pp(t) + prem_to_av_mth_pp(t)
-    if timing == "AFT_WD":
-        return av_pp_at(t, "AFT_PREM") - withdrawals_mth_pp(t)
-    if timing == "AFT_INT":
-        return av_pp_at(t, "AFT_WD") + int_credited_mth_pp(t)
+    if timing == AFT_WD:                                             # noqa: F821
+        return av_pp_at(t, AFT_PREM) - withdrawals_mth_pp(t)         # noqa: F821
+    if timing == AFT_INT:                                            # noqa: F821
+        return av_pp_at(t, AFT_WD) + int_credited_mth_pp(t)          # noqa: F821
     raise ValueError("invalid timing")
 
 
@@ -1924,9 +2155,23 @@ def guar_floor_pp(t):
         return guar_floor_pp_init()
     prev = (guar_floor_pp(t - 1) + prem_to_av_mth_pp(t - 1)
             - withdrawals_mth_pp(t - 1))
-    if guarantee_form() == "net" and is_anniv(t - 1):
+    if not is_gross() and is_anniv(t - 1):
         prev = prev - fee_pp(proj_year(t - 1))
     return prev
+
+
+def mort_age_cap():
+    """The last age the mortality table is read at, every older one being read at it.
+
+    ``int(omega_age)``, 120, once :func:`proj_len` has held the Reference to a whole number
+    and to an age the table rates for the point's sex.  ``omega_age`` is a float, as is
+    every Reference a formula computes with, so that one which is not whole meets
+    :func:`proj_len`'s refusal in the compiled model as in modelx; and the age it caps is an
+    index, which has to be an int.  A Python call the compiled model makes once a point,
+    where :func:`mort_rate` would make it every month.
+    """
+    proj_len()
+    return int(omega_age)                                            # noqa: F821
 
 
 def mort_rate(t):
@@ -1946,12 +2191,17 @@ def mort_rate(t):
     released - far less than in any protection product.  Capped at 1, the bound second,
     ``min(q, 1.0)``, so that a missing input, a NaN, stays NaN, where ``min(1.0, q)``
     would read it as 1.  0 in a month the contract is not on the books.
+
+    Read from ``Data.mort_table_array`` at the row of the point's sex, :func:`sex_code`, and
+    the column of the attained age, which is the age, no older than :func:`mort_age_cap`,
+    less the first the table rates for that sex: :func:`proj_len` has refused a contract
+    younger than that on any day it is on the books.
     """
     if not is_active(t):
         return 0.0
-    x = min(age(t), omega_age)                                       # noqa: F821
-    return min(float(data.mort_table().loc[                          # noqa: F821
-        (sex(), x), "mort_rate"]) * mort_be_factor, 1.0)             # noqa: F821
+    s = sex_code()
+    x = min(age(t), mort_age_cap()) - data.mort_age_first()[s]       # noqa: F821
+    return min(float(data.mort_table_array()[s, x]) * mort_be_factor, 1.0)  # noqa: F821
 
 
 def mort_rate_mth(t):
@@ -1975,13 +2225,13 @@ def lapse_rate_base(t):
     which is what ``lapse_table.csv``'s ``policy_duration`` column is stated on - so the
     step is **twelve months wide**, ``t = 24 ... 35`` on the anchor cell, from the
     contract's own seventh anniversary to its eighth whichever month of the financial year
-    they fall in.  0 in a month the contract is not on the books.
+    they fall in.  It is an element of ``Data.lapse_table_array``, whose last is
+    ``Data.lapse_last_year``.  0 in a month the contract is not on the books.
     """
     if not is_active(t):
         return 0.0
-    last = data.lapse_last_year()                                    # noqa: F821
-    return float(data.lapse_table().loc[min(policy_year(t), last),   # noqa: F821
-                                        "lapse_rate_base"])
+    x = min(policy_year(t), data.lapse_last_year())                  # noqa: F821
+    return float(data.lapse_table_array()[x])                        # noqa: F821
 
 
 def lapse_dyn_add(t):
@@ -2022,7 +2272,7 @@ def lapse_rate(t):
     the HCSF's power to freeze surrenders for up to six consecutive months is precisely
     what would change the answer and is not modelled.
     """
-    return min(lapse_cap, lapse_rate_base(t) + lapse_dyn_add(t))     # noqa: F821
+    return min(float(lapse_cap), lapse_rate_base(t) + lapse_dyn_add(t))  # noqa: F821
 
 
 def lapse_rate_mth(t):
@@ -2040,29 +2290,29 @@ def lapse_rate_mth(t):
 def pols_if(t):
     """l(t): the number of policies in force at the **start** of month t.
 
-    ``pols_if_at(t, "BEF_DECR")``: the count carried in from ``t - 1`` and the month's new
+    ``pols_if_at(t, BEF_DECR)``: the count carried in from ``t - 1`` and the month's new
     business, before any decrement.  It is the weight on every flow of the month.
     """
-    return pols_if_at(t, "BEF_DECR")
+    return pols_if_at(t, BEF_DECR)                                   # noqa: F821
 
 
 def pols_if_at(t, timing):
     """The number of policies in force at a point inside month t.
 
-    ``"BEF_NB"``
+    ``BEF_NB``
         the count carried in from month ``t - 1``, before the policies issued in month t.
         It opens in :func:`t_entry` on :func:`pols_if_init` and is one cells a month, where
         :mod:`~.Euro_FR_S` spends three: the survivors of month ``t - 1`` take both of its
         decrements in one step, to the same last bit (USLIB-SEC-PLAN.md D5).
 
-    ``"BEF_DECR"``
+    ``BEF_DECR``
         the start of the month, before any decrement; :func:`pols_if`.
 
-    ``"BEF_LAPSE"``
+    ``BEF_LAPSE``
         after deaths, before `rachats totaux` - the processing order is
         death before surrender **[std]**.
 
-    ``"AFT_DECR"``
+    ``AFT_DECR``
         the end-of-month count.
 
     Both decrements act at the **end of every month**, on the monthly rates, and after
@@ -2072,24 +2322,27 @@ def pols_if_at(t, timing):
     paid.
 
     0 before issue, and past the frame but for the count its last month closes on,
-    ``"BEF_NB"`` at ``t = proj_len()``.  The euro support has no term, so those survivors
+    ``BEF_NB`` at ``t = proj_len()``.  The euro support has no term, so those survivors
     are paid nothing: the end of the frame is a truncation.
+
+    These are int References, 0 to 3, named as :mod:`~.Euro_FR_S`'s strings (the Space
+    docstring's *Codes*), and any other raises.
     """
-    if timing == "BEF_NB":
+    if timing == BEF_NB:                                             # noqa: F821
         if t < t_entry() or t > proj_len():
             return 0.0
         if t == t_entry():
             return pols_if_init()
-        return ((pols_if_at(t - 1, "BEF_NB") + pols_new_biz(t - 1))
+        return ((pols_if_at(t - 1, BEF_NB) + pols_new_biz(t - 1))    # noqa: F821
                 * (1.0 - mort_rate_mth(t - 1)) * (1.0 - lapse_rate_mth(t - 1)))
-    if timing == "BEF_DECR":
-        return pols_if_at(t, "BEF_NB") + pols_new_biz(t)
-    if timing == "BEF_LAPSE":
+    if timing == BEF_DECR:                                           # noqa: F821
+        return pols_if_at(t, BEF_NB) + pols_new_biz(t)               # noqa: F821
+    if timing == BEF_LAPSE:                                          # noqa: F821
         if not is_active(t):
             return 0.0
         return pols_if(t) * (1.0 - mort_rate_mth(t))
-    if timing == "AFT_DECR":
-        return pols_if_at(t, "BEF_LAPSE") * (1.0 - lapse_rate_mth(t))
+    if timing == AFT_DECR:                                           # noqa: F821
+        return pols_if_at(t, BEF_LAPSE) * (1.0 - lapse_rate_mth(t))  # noqa: F821
     raise ValueError("invalid timing")
 
 
@@ -2111,7 +2364,7 @@ def pols_death(t):
 
 def pols_lapse(t):
     """`Rachats totaux` at the end of month t, from the survivors of mortality."""
-    return pols_if_at(t, "BEF_LAPSE") * lapse_rate_mth(t)
+    return pols_if_at(t, BEF_LAPSE) * lapse_rate_mth(t)              # noqa: F821
 
 
 def db_pp(t):
@@ -2145,10 +2398,10 @@ def cv_pp(t):
 def claim_pp(t, kind):
     """The payout per claim in month t, by kind.
 
-    ``"DEATH"``
+    ``DEATH``
         :func:`db_pp` - the `épargne acquise`, no uplift.
 
-    ``"LAPSE"``
+    ``LAPSE``
         :func:`cv_pp` - the same amount, no penalty.
 
     They are equal, and that equality is the product statement: on the euro support the
@@ -2156,28 +2409,36 @@ def claim_pp(t, kind):
     which quietly added a death uplift or a surrender charge would show up as a
     difference rather than disappear into a shared cells.
 
-    There is no ``"MATURITY"``: the euro support has no term.
+    There is no kind for a maturity, the euro support having no term, and no payout for the
+    two kinds together: ``ALL`` raises here, as every code but the two does.
     """
-    if kind == "DEATH":
+    if kind == DEATH:                                                # noqa: F821
         return db_pp(t)
-    if kind == "LAPSE":
+    if kind == LAPSE:                                                # noqa: F821
         return cv_pp(t)
     raise ValueError("invalid kind")
 
 
-def claims(t, kind=None):
-    """Benefit outgo in month t, by kind; the total when kind is omitted.
+def claims(t, kind):
+    """Benefit outgo in month t, by kind, and the two kinds' total.
 
-    ``"DEATH"`` and ``"LAPSE"`` weight :func:`claim_pp` by the corresponding decrement.
+    ``DEATH`` and ``LAPSE`` weight :func:`claim_pp` by the corresponding decrement.
     `Rachats partiels` are **not** here: they are an owner election and live in
     :func:`withdrawals`.
+
+    ``ALL`` is the two kinds' total, :mod:`~.Euro_FR_S`'s ``claims(t)``, whose ``kind=None``
+    adds the two with Python's ``sum``.  It is written left to right from ``0.0``,
+    ``sum``'s start, which turns a negative zero to ``0.0``; and the rounding error ``sum``
+    carries from one addition of two amounts, added back, rounds to the total it came from.
+    So it is :mod:`~.Euro_FR_S`'s float in every month.  The codes are int References (the
+    Space docstring's *Codes*), and any other raises.
     """
-    if kind is None:
-        return sum(claims(t, k) for k in ("DEATH", "LAPSE"))
-    if kind == "DEATH":
-        return claim_pp(t, "DEATH") * pols_death(t)
-    if kind == "LAPSE":
-        return claim_pp(t, "LAPSE") * pols_lapse(t)
+    if kind == ALL:                                                  # noqa: F821
+        return 0.0 + claims(t, DEATH) + claims(t, LAPSE)             # noqa: F821
+    if kind == DEATH:                                                # noqa: F821
+        return claim_pp(t, DEATH) * pols_death(t)                    # noqa: F821
+    if kind == LAPSE:                                                # noqa: F821
+        return claim_pp(t, LAPSE) * pols_lapse(t)                    # noqa: F821
     raise ValueError("invalid kind")
 
 
@@ -2231,7 +2492,7 @@ def liability_cf(t):
     revalorisation and the social levy are not in it: the first is a state movement and
     the second is a tax.
     """
-    return (claims(t, "DEATH") + claims(t, "LAPSE") + withdrawals(t)
+    return (claims(t, DEATH) + claims(t, LAPSE) + withdrawals(t)     # noqa: F821
             + expenses(t) - premiums(t))
 
 
@@ -2240,8 +2501,20 @@ def net_cf(t):
 
     The library's sign convention.  Both orientations are published so that neither the
     notes' reader nor the library's has to negate anything in their head.
+
+    A flow that is not a finite number is refused here, naming the point, the month and the
+    four amounts it is made of.  Each input is a finite number, and an amount built on them
+    can still pass the largest a float holds, which arithmetic hands on as an infinity, or
+    as a NaN where two meet.  The reports and the balances show such an amount as it is, and
+    no check passes one: this is where a projection built on it stops.
     """
-    return -liability_cf(t)
+    net = -liability_cf(t)
+    if net - net != 0.0:
+        raise ValueError(
+            f"point_id {point_id()}: net_cf({t}) is {net}, not a finite number: "
+            f"premiums of {premiums(t)}, claims of {claims(t, ALL)}, "  # noqa: F821
+            f"withdrawals of {withdrawals(t)} and expenses of {expenses(t)}")
+    return net
 
 
 def check_av_roll_fwd_resid(t):
@@ -2256,9 +2529,9 @@ def check_av_roll_fwd_resid(t):
     month t.
     """
     return (av(t) + premiums(t) - withdrawals(t) + int_credited(t)
-            - soc_levy(t) - claims(t, "DEATH") - claims(t, "LAPSE")
+            - soc_levy(t) - claims(t, DEATH) - claims(t, LAPSE)      # noqa: F821
             - fee_exit_pp(t) * (pols_death(t) + pols_lapse(t))
-            - av_pp(t + 1) * pols_if_at(t + 1, "BEF_NB"))
+            - av_pp(t + 1) * pols_if_at(t + 1, BEF_NB))              # noqa: F821
 
 
 def check_av_roll_fwd():
@@ -2283,7 +2556,7 @@ def check_av_roll_fwd():
     opened = max(av_pp_init() * policy_count(), 1.0)
     for t in range(proj_len()):
         tol = 1e-9 * max(av(t) + premiums(t) + int_credited(t),
-                         av_pp(t + 1) * pols_if_at(t + 1, "BEF_NB"), opened)
+                         av_pp(t + 1) * pols_if_at(t + 1, BEF_NB), opened)  # noqa: F821
         if not (abs(check_av_roll_fwd_resid(t)) <= tol
                 and tol <= 1.7976931348623157e308):
             return False
@@ -2347,16 +2620,17 @@ def check_ppb_roll_fwd():
 
 
 def check_ppb_clock_resid(y):
-    """What is left at the start of year y in vintages whose eight years are up; zero.
+    """What is left at the start of year y in the vintage whose eight years are up; zero.
 
     A vintage carried in year ``v`` must be exhausted by the end of year ``v + 8``, so at
-    the start of year ``y`` nothing may survive in any vintage with ``v <= y - 9``.  Note
-    the index: a vintage with ``v = y - 8`` is due *during* year y and is still standing at
-    its start - that is what :func:`ppb_forced_pp` is about to take out.  The vintages the
-    contract brings are held to it as those of the projection are, by their ages.
+    the start of year ``y`` nothing may survive in the one carried in ``y - 9``, nine years
+    old.  Note the age: a vintage 8 years old is due *during* year y and is still standing
+    at its start - that is what :func:`ppb_forced_pp` is about to take out.  Every vintage
+    passes the age of nine at the start of one year or another, those the contract brings
+    and those of the projection alike, and what one still holds there is seen in that year;
+    :mod:`~.Euro_FR_S` adds up, in each year, all that have passed it.
     """
-    return sum(ppb_vintage_pp(y, v)
-               for v in range(ppb_vintage_first(), y - 8))
+    return ppb_vintage_pp(y, 9)
 
 
 def check_ppb_clock():
@@ -2380,7 +2654,7 @@ def check_pols_roll_fwd_resid(t):
     into ``t + 1``, which is taken before that month's new business, no part of month t's
     movement.
     """
-    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB")
+    return (pols_if(t) - pols_if_at(t + 1, BEF_NB)                   # noqa: F821
             - pols_death(t) - pols_lapse(t))
 
 
@@ -2591,8 +2865,8 @@ def result_cf():
             "pols_if": [pols_if(t) for t in ts],
             "premiums": [premiums(t) for t in ts],
             "withdrawals": [withdrawals(t) for t in ts],
-            "claims_death": [claims(t, "DEATH") for t in ts],
-            "claims_lapse": [claims(t, "LAPSE") for t in ts],
+            "claims_death": [claims(t, DEATH) for t in ts],          # noqa: F821
+            "claims_lapse": [claims(t, LAPSE) for t in ts],          # noqa: F821
             "expenses": [expenses(t) for t in ts],
             "int_credited": [int_credited(t) for t in ts],
             "soc_levy": [soc_levy(t) for t in ts],
@@ -2723,15 +2997,37 @@ def result_pols():
 
 data = ("Interface", ("..", "Data"), "auto")
 
-point_id = 1
+idx = 0
+
+BEF_NB = 0
+
+BEF_DECR = 1
+
+BEF_LAPSE = 2
+
+AFT_DECR = 3
+
+BEF_PREM = 4
+
+AFT_PREM = 5
+
+AFT_WD = 6
+
+AFT_INT = 7
+
+DEATH = 0
+
+LAPSE = 1
+
+ALL = 2
 
 issue_age_min = 18
 
 proj_years_max = 40
 
-proj_years = 40
+proj_years = 40.0
 
-omega_age = 120
+omega_age = 120.0
 
 mort_be_factor = 0.8
 

@@ -8,9 +8,13 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -52,9 +56,13 @@ Cells Descriptions
 
 .. autofunction:: guarantee_form
 
+.. autofunction:: is_gross
+
 .. autofunction:: avance_on
 
 .. autofunction:: scenario_id
+
+.. autofunction:: scenario_code
 
 .. autofunction:: proj_len
 
@@ -173,6 +181,8 @@ Cells Descriptions
 .. autofunction:: av
 
 .. autofunction:: guar_floor_pp
+
+.. autofunction:: mort_age_cap
 
 .. autofunction:: mort_rate
 

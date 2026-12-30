@@ -35,8 +35,9 @@ Access date for all citations: **2026-08-26**.
 - URL: https://assurance-de-pret-expert.com/wp-content/uploads/2022/07/Conditions-Generales-Cardif-Liberte-Emprunteur-cotisations-variables.pdf
 - Retrieved: YES (PDF downloaded, full text extracted).
 - Used for: the decreasing-premium twin of S1 — premium rebased on the *capital restant dû*
-  at the attained age and the partial-early-repayment rule; identical *franchise* set and
-  1 095-day cap; IPT paid as the CRD.
+  at the attained age and the partial-early-repayment rule; its net-of-tax premium
+  guaranteed for the whole term, as S1's (§11.2); identical *franchise* set and 1 095-day
+  cap; IPT paid as the CRD.
 
 (frlib-assurance_emprunteur-s3)=
 

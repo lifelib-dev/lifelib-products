@@ -771,10 +771,11 @@ take, is the PTIA claims; `disc_factor(1.5)`, which modelx computes, is `disc_fa
 and `Projection[1.5]` is the table's second point. And a Reference is held in its C type
 whatever it is set to: a rate set as a numpy `float32` is held in double precision, where
 modelx computes with it in single, as `TD_FR_S` does, and their numbers part, a claim by up
-to 6 parts in 10,000 on the committed points with `ptia_ratio` so set; and a file's name set
-as a `pathlib.Path`, which modelx reads, raises `TypeError` as it is set. So pass whole
-numbers, set a rate as a Python number, and name a file by a `str`. The same test holds what
-the compiled model does with each.
+to 6 parts in 10,000 on the committed points with `ptia_ratio` so set, but for the three
+rates raised to a power, `tariff_drift`, `tech_rate` and `expense_infl`, which are read in
+double in both; and a file's name set as a `pathlib.Path`, which modelx reads, raises
+`TypeError` as it is set. So pass whole numbers, set a rate as a Python number, and name a
+file by a `str`. The same test holds what the compiled model does with each.
 
 An annual death rate above 1 and a lapse rate above 1 are not refused but capped, in both:
 `mort_rate` and `lapse_rate` cap theirs at 1 as `TD_FR_S`'s do, and a compile test holds the

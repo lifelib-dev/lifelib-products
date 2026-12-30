@@ -1,14 +1,14 @@
 # Plan — `*_FR_SEC`: frlib models that run in force, then compile
 
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
-drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests
-workflow's run 72 (§3, *Record — M0*), and so is M1, TD in force, 2026-12-21, by run 76
-(§6.1, *Record — M1*). M2, TD compiled, and M11, Euro in force, are built and reviewed,
-2026-12-23, their gates met on this machine and waiting for CI: M2's for gcc and M11's for
-`sec_fr`'s three systems (§6.1, *Record — M2*; §6.5, *Record — M11*). Like USLIB-SEC-PLAN.md
-and UKLIB-SEC-PLAN.md, this document is both the specification and the record: each
-milestone records what it actually did, including where the implementation departed from the
-plan.
+drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests workflow's
+run 72 (§3, *Record — M0*); so is M1, TD in force, 2026-12-21, by run 76 (§6.1, *Record —
+M1*); and so are M2, TD compiled, and M11, Euro in force, 2026-12-29, both by run 88 (§6.1,
+*Record — M2*; §6.5, *Record — M11*). M3, ADE in force, and M12, Euro compiled, are built,
+2026-12-29, and wait on a run (§6.2, *Record — M3*; §6.5, *Record — M12*). Like
+USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the specification and the
+record: each milestone records what it actually did, including where the implementation
+departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -167,11 +167,13 @@ the contract that S rebuilds from today's References, or restarts at 0:
 - EC: S's four opening balances, the year's investment income to date, and the *apports*.
 - PER: S's three balances, the death floor's among them.
 
-ADE alone carries none: its loan and both premium bases rebuild from data fixed at issue.
-Three products consume a discretionary revalorisation out of the participation, which S
-re-derives from one flat rate: Obsèques' capital, Rente's annuity, and Dep's rente and
-premium. T2 cannot see a missing history column, since S and the splice recompute it alike,
-so each column gets a K14 test, as uklib's did.
+ADE alone carries none: its loan and both premium bases rebuild from data fixed at issue,
+the scale of the premium charged on the balance among it, which a contract of that kind
+guarantees for its whole term (§6.2, *Record — M3*). Three products consume a discretionary
+revalorisation out of the participation, which S re-derives from one flat rate: Obsèques'
+capital, Rente's annuity, and Dep's rente and premium. T2 cannot see a missing history
+column, since S and the splice recompute it alike, so each column gets a K14 test, as
+uklib's did.
 
 **H4 — Opening states of shapes neither library met.**
 - A vector whose length a statute fixes: `Euro_FR_S`'s PPB, eight financial-year vintages
@@ -378,13 +380,14 @@ M26 included, its job tests reading `cython_fr`, `sec_fr` and the two checks' st
 
 ### V6 — Tests: the settled forms, a core by default (U6, unchanged)
 
-Every product module holds T1–T6 and, at its C step, C1–C6 with the release, stack,
-refusal and Reference tests, in the forms the two plans' records settled. Each module runs
-a **core** of its splice grid by default and the rest under `sec_full`, which skips unless
+Every product module holds T1–T6 and, at its C step, C1–C6 with the release, stack, refusal
+and Reference tests, in the forms the two plans' records settled. Each module runs a
+**core** of its splice grid by default and the rest under `sec_full`, which skips unless
 `FRLIB_SEC_FULL=1`, from its first commit; a test asserts the core reaches every branch,
 opening-state column, kind of valuation month and side of every `min` and `max` the full
-grid reaches. The default run of a module is budgeted at five minutes; a module past it
-records why, and what a cut would cost.
+grid reaches. The default run of a module is budgeted at five minutes, its compiled tests
+apart and on the fast cores of the machine, where a processor has two kinds (M12); a module
+past it records why, and what a cut would cost.
 
 ### V7 — CI: two more jobs for frlib (U7)
 
@@ -856,6 +859,20 @@ product a fix stage are uklib's §4 list, unchanged: the clocks; no policy month
   projection opens on the parts and the total is their control. And a test types no computed
   number of a committed table: pandas before 3.1 misreads the last digit of a quarter to a
   third of them.
+- **What ADE's E step settled** (M3). An assumption never scales what an opening state holds
+  as a fact: `claim_admission` stays at 1.00 on an extract, and what is to come has a
+  Reference of its own. Every state S reaches is accepted as an extract writes it, amounts
+  to the cent and shares to six decimals, and the projection opens on it as it stands. A
+  check S states from issue keeps its range, the months before the valuation date among
+  them. And the variants part every parameter the shipped points let coincide: terms,
+  covers, caps and bases.
+- **What Euro's C step settled** (M12). A finite bound is met by `float()` of the Reference,
+  `float(x) <= 1.7976931348623157e308`, and a rate is raised to a power as `1.0 + float(x)`:
+  beside a numpy single the bound is cast to an infinity, and Python's own power takes no
+  single. Caches of one outer size and as many dimensions take one inner width, for gcc. A
+  test asks the spec's `twin_arg_map` for every key S can hold, since the comparison skips
+  what it answers `None` for. And a decode is tried on files out of sorted order, S's
+  readers sorting theirs.
 
 ---
 
@@ -1163,7 +1180,7 @@ time sums to 33 h, and the longest wait for a runner was 1 h 36 min (K6).
   lost with them; and a rule on an amount allows for the rounding of every amount summed
   into it, not of the columns alone.
 
-#### Record — M2, built and reviewed 2026-12-23
+#### Record — M2, built 2026-12-23, done 2026-12-29
 
 Built in two commits, as uklib's M2 was: the C step (`0ad52ed`) and its docs with C6
 (`a04ce5d`), the review's rework folded into both. One agent built it, injecting 56 faults,
@@ -1263,8 +1280,21 @@ add about three minutes to every leg of the `test` job.
 and the harness's tests, 383 passed; TD's shard, C1 to C5, 15 passed; the rest of frlib's
 suite with the toolchain's compile, 776; the other libraries' compiled conventions, which
 read the workflow, 262; the fingerprint reproduced, unedited; and `doccheck.py`, 589 pages
-and no warning; all green. The milestone stays open until `cython_fr` has run TD's shard
-under gcc.
+and no warning; all green.
+
+In CI, Tests run 88 on `542b9aa`, this branch with `main` merged again (§3), 2026-12-29: 252
+of its 273 jobs passed and none failed. The other 21, all on macOS, were cancelled after 5.4
+to 6 hours in the queue, no runner ever given them. TD's core is one of the 21, and this
+gate does not ask for it: C1 to C5 are green on Linux, under gcc, and on Windows.
+- `cython_fr`'s TD legs: 15 passed, in 5 min 46 s on Ubuntu and 4 min 38 s on Windows. The
+  deepest cold call runs on 512 KiB of stack under gcc and not on 384, twice this machine's,
+  and on the Windows runner on 384 and not on 256; the test allows it 1 MiB.
+- `cython_fr`'s `toolchain` legs: 1 passed, 2,974 deselected, in 16.4 s on Ubuntu and 37.7 s
+  on Windows.
+- `sec_fr`'s TD legs, on the module's 944 tests: the full grid on Ubuntu, 932 passed and 12
+  skipped in 8 min 0 s; the core on Windows, 607 passed and 337 skipped in 4 min 15 s.
+- The ten legs of the `test` job that ran each had 9,896 passed and 248 skipped, in 82 to
+  104 min.
 
 **Carried into the later products.**
 - *The sample calls every cell,* `Data`'s readers among them, or the sample's test names it.
@@ -1297,8 +1327,8 @@ restarts: `net_cf`'s value at 2.5 % is 8.2, 9.7 and 13.8 % off from `d` = 12, 60
 point 1. Under a flat lapse table and inflation at 0 the same rows reproduce S at every
 anniversary tried to 1.2e-12: an anniversary loses the lapse year alone. Mid-year the age
 step, the cover end and the CRD premium's anniversaries also fall late, 14.1 to 34.5 % off.
-S's one-row form, the whole count healthy, drops the claims in payment: from `d = 60` it
-values point 1's `net_cf` at 432.42 against −683.35.
+S's one-row form, the whole count healthy, drops the claims in payment: from `d = 60`, at
+inflation 0, it values point 1's `net_cf` at 432.42 against −683.35.
 
 *E — the opening state* (D6), beyond `policy_count` and `duration_mth`, which replace
 `pols_if_init`, `status` and `claim_duration_months`:
@@ -1392,18 +1422,164 @@ cohorts in force; each cap binding, on a factor.
 - Caches: `t` to 12 × 35 + 120 + 2 = 542; `k` to 422; `z` 0..36; policy years 35, ages 99,
   seven kinds, three timings.
 - Bounds S does not enforce, refused by `proj_len()` through lower-case References:
-  `issue_age_min` 18 and `issue_age_max` 64 ("before the 65th birthday"), `loan_term_min`
-  12 and `loan_term_max` 420, `itt_max_days_max` 1,095, which sizes `z`; and a loan
-  outliving its death cover, which S projects with no cover at all (issued at 64 over 420
-  months, 168 months from age 85 carry EUR 2,279.06 of expected premium per policy and no
-  claim, every check passing). In `Data`: a capital above 0, `income_loss_ratio` 0 to 1, a
-  finite loan rate of 0 or more.
+  `issue_age_min` 18 and `issue_age_max` 64 ("before the 65th birthday"), `loan_term_min` 12
+  and `loan_term_max` 420, `itt_max_days_max` 1,095, which sizes `z`; and a loan outliving
+  its death cover, which S projects with no cover at all (issued at 64 over 420 months, 168
+  months from age 85 carry EUR 957.20 of expected premium per policy and no claim, every
+  check passing). In `Data`: a capital above 0, `income_loss_ratio` 0 to 1, a finite loan
+  rate of 0 or more.
 - Never reached by a report: `disc_factor`, `duration_mth`, `itt_annuity_months`,
   `itt_benefit_per_inception`, `itt_surv`, `loan_interest_total`, `policy_id`,
   `pols_if_at` and the four `pv_*`.
 - Cold depth: S's cold `net_cf(T − 1)` runs the IPT chain, four cells a month: 942 on
   points 1, 9 and 10, 1,204 on point 6 (300 months), and 1,684 at the contract's longest,
   420 months. D5's one cell a month bounds it by the cover from issue plus an overhead.
+
+#### Record — M3, built 2026-12-29
+
+Built in four commits, as V1 and §7 ask: `ADE_FR_S` copied with only `_name` changed
+(`1c24047`); the enhancement (`1e57a1a`), the review's rework folded into it; a source read
+again (`ba850f8`, below); and the Phase 1 fingerprint, frozen alone (`c4618da`). One agent
+built it, injecting 113 faults, all caught. A second reviewed it: 672 splices of its own on
+96 random contracts agree with `ADE_FR_S` within 1.2e-12, a model it wrote from the notes
+agrees on 399 contracts, and so do 32 contracts issued later and two claims followed by
+hand. It found no wrong number. Of its 52 faults four passed every test, and of 465 changes
+of one node in the new formulas, one. Five findings were of substance, none of which
+changed a formula:
+- *An assumption in the opening state.* `claim_admission` scales what each claim held is
+  paid, those in payment at the valuation date among them, whose admission is a fact there:
+  at 0.90, point 14's lose EUR 94.31. The page told an extract to divide its shares by the
+  ratio, which writes today's assumption into the state (D6, K14) and which a contract
+  wholly in claim cannot do. The ratio now stays at 1.00 on an extract, and the refusals to
+  come are a `selection_load` of the ratio less 1, so that a life refused stays in health
+  and pays.
+- *A guarantee cited to the wrong contracts.* On the CRD basis the premium of the year
+  under way is struck again on the scale the model reads. The page called that scale a term
+  of the contract by [S1] and [S11], which both charge a level premium, and the research
+  recorded no guarantee for a contract that charges on the balance. So the rework called it
+  an assumption alone. Its sources were then read again, and one of those contracts does
+  guarantee its premium, net of tax, for the whole term, in [S1]'s own words ([S2 §11.2]):
+  the scale is a term of that contract, and S's assumption that no premium is revised
+  **[std]** for the others. The page says so, the product's notes and the research cite it,
+  and H3 stands. The page says too what another scale costs, read in place of the
+  contract's: a tenth dearer, EUR 61.38 over point 15's six months to its anniversary.
+- *A rate in per cent.* The page had 0.84 for 0.84 % refused. A rate is held to 1 at most,
+  so it passes, as S passes it, and bills a hundredfold. The page says so.
+- *What an extract holds* and the page did not place: a claim paid to its cap that awaits
+  its assessment, one refused, a relapse, and two claims at one duration.
+- *Parameters that coincide.* Every point had a loan of whole years, a cap of 12 or 36
+  months, its PTIA cover ending last where the two part, and a *quotité* and an indemnity
+  of 1 where the IPT pays the capital; and no market premium was above the contract's. So
+  the PTIA gate read off the wrong cover, the loan's end found by whole years and the
+  premium gap without its floor each passed the full grid. A fifth variant parts them all,
+  and the floor has a test.
+
+Its minors: the runner printed eight points before it met a claims file it refused; and the
+page's numbers were held by nothing, two of which could be mistyped. Each is closed.
+
+The rework was shown by 51 faults more, all caught, and the reviewer verified it: every
+finding settled, 0 of 598,733 values moved, and the default core meeting all 262 branches
+and sides the full grid does. Of 35 new faults 13 were caught, and 22 passed: fifteen in
+the page's words and numbers, five in the runner's guard, the fifth variant set back to the
+point it varies, and the gap's floor lost on new business alone. Its second patch is folded
+in and catches fifteen of them. Left to a reader's eye are two rows of the page's table
+beside the wrong change and four of its numbers, and one fault of the runner's shows only
+once the model is compiled.
+
+**What exists now.**
+- *`ADE_FR_SEC` at stage `"E"`.* `Projection` holds 130 cells, S's 121 less `status` and
+  `claim_duration_months` and eleven new: 81 are S's text and 38 rewritten.
+  - The clocks and the count: `policy_count`, `duration_mth_init`, `t_entry`, `is_active`
+    and `pols_new_biz`; `duration_mth` and `duration` move to the policy clock, and with
+    them the policy year and the ages. The loan is read at the instalments paid since
+    adhesion.
+  - The opening state's accessors, `pols_healthy_init`, `pols_itt_dur_init(z)`,
+    `pols_ipt_init` and `pols_states_init`; `loan_annuity`; and `result_pols`.
+  - The healthy count, the claims and the IPT population run one cell a month each. The ten
+    contracts issued at the valuation date are S's bit for bit.
+  - The References `issue_age_min` 18, `issue_age_max` 64, `loan_term_min` 12,
+    `loan_term_max` 420 and `itt_max_days_max` 1,095.
+
+  `Data` holds 11 cells for S's 8.
+- *The opening state* (D6), as the list above has it: three shares of the count, in health,
+  in IPT and in ITT by claim duration, measured before month 0's own events, so that on the
+  anniversary the ITT/IPT cover ends the claims are still held, and move first (H10).
+- *The refusals.* `Data` checks the model point table by twelve rules, the claims by eight
+  and the six assumption tables, naming every point or line at fault; `proj_len()` the age,
+  the loan's term, the cap, a loan that outlives its death cover, a point past its loan,
+  and the domain of thirteen References.
+- *Inputs,* generated from ADE's `SecSpec`: `model_point_table_sec.csv`, 22 rows, S's
+  twelve as twins, nine in force (point 1 at months 18 and 60; 2 at 30; 5 at 42; 9 at 16;
+  10 at 12; 8 at 84 and 90; 12 at 45) and point 12 issued at 13 months; and
+  `inforce_cohorts_sec.csv`, 209 claim durations of eight points. Searched, ignoring case,
+  accents and punctuation, for the names `sources.md` cites: none.
+- *`tests/test_assurance_emprunteur_fr_sec.py`,* in TD's and Euro's forms: T2 on 36 of 300
+  splice cases by default and T3 on 6 of 28; T4 to T6; the rules, depth, cap, NaN and
+  runner tests; a K14 test for the state; every state S reaches accepted as an extract
+  carries it, each share to six decimals; the product written out month by month, which the
+  model agrees with as each assumption, and all of them, changes at the valuation date; the
+  loan against exact arithmetic; and the numbers of the page's two tables, with five
+  amounts beside them. 79 functions, 1,018 cases, 717 by default.
+- *The rest*: `run_sec.py`, `model-sec.md`, the registry entry, the generated pages,
+  frlib's `index.md`, and `assurance_emprunteur` in the `sec_fr` job.
+
+**Departures and precisions.**
+- *A loan near a rate of 0 is summed* below 0.0001 a month, instalment by instalment, where
+  §9 item 11 had a limit at `1 + i == 1`: the closed form loses its digits well above that,
+  and S's instalment at 1.4e-15 a year is 47 % too low, which its own `check_crd` reports.
+  On both sides of the threshold the error is 1.2e-12 at most, and every shipped loan is
+  S's bit for bit. `ADE_FR_S` is left as it is (§9 item 7).
+- *The shares may miss 1* by half a millionth for each the point can hold, 19 millionths at
+  most, so that an extract at six decimals is read. The projection opens on them as they
+  stand, and `check_states` holds the population to them. One contract in 52,632 can so be
+  left out unseen, and the page says it.
+- *`check_crd` runs over the whole loan,* the instalments before the valuation date too:
+  over the frame alone a point in force never holds its balances to the capital.
+- *The lapse bound and the premium gap's floor are written value first,* where the list
+  above keeps S's order, so that a NaN stays one. S has capped its three rates value first
+  since M0.
+- *The reader of the claims returns a sparse series,* sized by nothing in the file: a dense
+  frame, asked by one absurd `itt_max_days`, wanted 2.10 PiB.
+- *Point 9 is held to S under a flat lapse table,* as the list has it, and so is 10, whose
+  lives lapse only once its cover has ended.
+- *Three figures above.* 432.42 and −683.35 are at inflation 0: as shipped, 416.27 and
+  −703.22. And the premium past the death cover on the anchor cell's terms, 420 months from
+  64, is EUR 957.20 and not 2,279.06.
+- *`check_benefit_split`'s tolerance* is met by a bare bound still, which an infinity in
+  single precision passes, at some 1e36 policies: M4 closes it.
+
+**Measured for K6 and K2.** On this machine's fast cores, with other runs beside it: the
+module's core 252 s and 1,522 MiB, against V6's five minutes; its full grid 681 s and 1,743
+MiB, or 382 s in three parts. Cold, on the 240 months of point 1, `net_cf(239)` runs 251
+cells deep where S runs 942; at 420 months no chain passes 433, S's 1,684.
+
+**The gate,** at `edd8b39`, M3, M12 (§6.5) and the two corrections of `TD_FR_SEC` that M12
+asked for joined on one tree, on this machine: this module's full grid, 1,018 passed, and
+717 by default; Euro's, 843 and 631; TD's, 952 and 628; the conventions and the harness's
+tests, 468; the rest of frlib's suite, 810; Euro's shard, C1 to C5, 19, TD's, 15, both at
+the core's size and at the full grid's, and the toolchain's compile, 1; the other
+libraries' compiled conventions, which read the workflow, 480; the three models' tables and
+fingerprints, and the generated pages, reproduced; the checks of the copies the libraries
+share; and `doccheck.py`, 677 pages and no warning; all green, in 33 minutes, most parts
+side by side. Under pandas 3.0.0 the three modules pass by default. A run in CI is still to
+come.
+
+**Carried into M4 and after.**
+- *M4:* the codes and the cohort restructure of the list above; the seven sums over claims
+  written out; the claims as an array by point and `z`, sized by `itt_max_days_max`; the
+  rounding of `itt_max_months` in `Data`; `check_crd`'s loop over the instalments before
+  the valuation date, `proj_len()` asked first; the powers past the largest float; the
+  page's list of rewritten cells, which lets go of a cell once it is on it, `claims` among
+  them; the 36 refusals in single precision, compared message for message; and `float()`
+  round `check_benefit_split`'s tolerance.
+- *Obsèques, Rente and Dep:* a check that reads anything before the frame asks `proj_len()`
+  first, and each refused point is tried in every report and every check; shares held to
+  six decimals, and the population to the shares as they stand; a check S states from issue
+  is not cut to the frame; and variants whose terms, covers, caps and bases do not
+  coincide.
+- *Dep:* what an opening claim is, said on the page case by case (inside its franchise,
+  awaiting a decision, refused, a relapse, two at one duration); a companion whose reader
+  sizes nothing by a column of the file, its cohorts running to 839.
 
 ### 6.3 Contrat obsèques — `Obseques_FR_SEC` (E: M, C: M)
 
@@ -1758,9 +1934,10 @@ cells, for dust of 2.2e-11. Variants: a TMG of 2 %; a withdrawal of 1e6 (the cap
 `lapse_dyn_a` of 60; `mort_be_factor` above 1 on point 10.
 
 *C:*
-- Arrays: `mort_table` to `[sex, age]` padded from 0, read at `min(age, omega_age)`;
-  `lapse_table` to `[policy_year]`, its last key an int cell; `fin_rate_table` and its
-  companion to `[scenario, y]`, a scenario index per point; the vintages to `[idx, age]`.
+- Arrays: `mort_table` to `[sex, age]` from its first age (§4), read at `min(age,
+  omega_age)`; `lapse_table` to `[policy_year]`, its last key an int cell; `fin_rate_table`
+  and its companion to `[scenario, y]`, a scenario index per point; the vintages to `[idx,
+  age]`.
 - Decoded: `sex`, `guarantee_form`, `scenario_id` and `avance_on`, refused unless 0 (H10).
   Codes: the count's `BEF_NB` 0 to `AFT_DECR` 3 and the account's `BEF_PREM` 4 to `AFT_INT`
   7, one family as UL's; kinds `DEATH` and `LAPSE`.
@@ -1777,12 +1954,12 @@ cells, for dust of 2.2e-11. Variants: a TMG of 2 %; a withdrawal of 1e6 (the cap
 - Never reached by a report: `av_at`, `avance_on`, `check_ppb_roll_fwd_resid`, `policy_id`,
   and the keys `claims(t, None)`, `av_pp_at(t, "BEF_PREM")` and
   `pols_if_at(t, "BEF_DECR")`.
-- Depth: S's cold `net_cf(479)` runs 1,930 cells on every point, the account's four a
-  month, and its cold `pols_if(480)` 1,457, three a month. With the account and the count
-  each one cell a month, bit for bit S's on all eleven points, a cold `net_cf(479)` runs
-  490 and `pols_if(480)` 491, about 122 KiB at 255 bytes a level.
+- Depth: S's cold `net_cf(479)` runs 1,930 cells on every point, the account's four a month,
+  and its cold `pols_if(480)` 1,457, three a month. With the account and the count each one
+  cell a month, bit for bit S's on all eleven points, a cold `net_cf(479)` runs 490 and
+  `pols_if(480)` 491 (497 as built), about 122 KiB at 255 bytes a level.
 
-#### Record — M11, built and reviewed 2026-12-23
+#### Record — M11, built 2026-12-23, done 2026-12-29
 
 Built in two commits, as V1 and §7 ask: `Euro_FR_S` copied with only `_name` changed
 (`7a7afad`), and the enhancement (`449ac5f`), the review's rework folded into it; the Phase
@@ -1966,7 +2143,7 @@ the toolchain's compile, 1; the rest of frlib's suite, 776; the other libraries'
 conventions, which read the workflow, 262; both models' tables and fingerprints reproduced;
 the checks of the copies the libraries share; and `doccheck.py`, 593 pages and no warning;
 all green. Under pandas 3.0.0 both modules pass by default, 574 and 620, TD's compiled tests
-among them. The milestone stays open until `sec_fr` has run Euro's three legs.
+among them.
 
 **The gate again,** 2026-12-28, at `06ed295`, with the owner's two rulings in, on this
 machine: the full grid, 792 passed, and 581 by default; TD's module, the conventions and the
@@ -1981,6 +2158,12 @@ second, on every branch. On every shipped point the exits' charge is the whole o
 moved. And of 75 faults put in one at a time, 36 in the first rule and 39 in the second,
 each is caught: four of the first passed until the second's commits tried `check_cliquet` on
 contracts that break it.
+
+In CI, Tests run 88 on `542b9aa` (§6.1, *Record — M2*) passed `sec_fr`'s three Euro legs, on
+the module's 792 tests: the full grid on Ubuntu, all passed in 22 min 44 s; and the core on
+Windows and on macOS, 580 passed and 212 skipped on each, in 6 min 36 s on each. The
+fingerprint, frozen on this machine, is reproduced on all three, two of which the model had
+not run on before.
 
 **Carried into M12 and after.**
 - *M12:* the mid-year rows through the compiled package (`compiled_case`), since C4 runs
@@ -1999,6 +2182,128 @@ contracts that break it.
 - *Every product:* a test types no computed number of a committed table, and reads it from
   the table; and it compares a rewritten copy with a copy rewritten the same way, not with
   the committed file, so that a reader's last digit parts neither.
+
+#### Record — M12, built 2026-12-29
+
+Built in two commits, as M2 was: the C step (`7aa80cb`) and its docs with C6 (`edd8b39`),
+the review's rework folded into both. One agent built it, injecting 71 faults, all caught
+once one had shown a gap: S's reader sorts its scenario paths, so the file generated from
+it is sorted too, and paths numbered in sorted order passed. A second reviewed it, with a
+comparator of its own and some 300 faults more. No number had moved: of some 38 million
+values, on the committed points, on contracts of its own, spliced, inside a policy year,
+about the threshold, on altered tables and up to the largest float, the model parted from
+M11's in a sum of no vintages, the int 0 there and 0.0 here, and in cash flows past the
+largest float, refused now; and of 37.5 million the compiled model parted from modelx in
+none. Of the faults 29 changed nothing that matters, and eleven passed every test, the full
+grid and the compiled ones among them. What it found:
+- *A rate in single precision.* `inflation_factor` raises Python's own power where its is
+  past the largest float, and that takes no numpy single: an expense inflation above some
+  870 % a year, so set, raised a `TypeError` that names nothing, where the compiled model
+  computes. The Reference is read through `float()` now, as in `TD_FR_SEC`'s three powers,
+  which had the same defect, mended in a commit of its own (`ef108ae`).
+- *The frame's ages.* A table that starts at 60 projects a contract issued at 55 and now
+  60, as it does in S. Nothing held the model to that: asked for the issue age, the frame
+  refused such a table and every test passed.
+- *A column of whole numbers.* pandas reads whole euros as int64. The vectors are held to
+  float64, which nothing tried: without it such a table raises, and once compiled alone.
+- *The map from S's keys.* The comparison skips, without a word, a key the spec's
+  `twin_arg_map` answers `None` for. A map that dropped S's late vintages compared them
+  nowhere and passed. A test now asks it for every key S can hold.
+- *Edges nothing tried:* the last age and the last year of a path a table may hold, 2**53 −
+  1; a sex rated at one age alone; an age 0 given twice; and `mort_age_cap()`, asked on a
+  frame `proj_len()` refuses.
+
+Its minors were the page's: one of the four calls that read past a cache from an argument
+inside it; "bit for bit" said of the zeros that changed their type too; and a size of the
+compiled ItemSpace that no test held. Its patch closes the nine. Tried again apart from the
+review, nine of the errors it names passed the default run together, 624 tests, and each
+alone fails it now.
+
+**What exists now.**
+- *`Euro_FR_SEC` at stage `"EC"`,* compiled under modelx-cython and checked against modelx.
+  - `Projection` holds 131 cells, keyed by `idx`: stage E's 126 and `point_id`, `is_gross`,
+    `sex_code`, `scenario_code` and `mort_age_cap`. 122 compile to a `bint`, a `long long`
+    or a `double`, and 9 only report.
+  - The timings are one family, the count's `BEF_NB` 0 to `AFT_DECR` 3 and the account's
+    `BEF_PREM` 4 to `AFT_INT` 7; the kinds `DEATH` 0 and `LAPSE` 1, and their total `ALL`
+    2.
+  - The PPB's ledger is keyed by a vintage's age, `ppb_vintage_pp(y, a)`, 1 to 9, the
+    spec's `twin_arg_map` carrying S's `(y, v)`.
+  - `Data` holds 43: nine readers, 22 vectors by point, the vintages by point and age,
+    eight arrays and extents of the tables, and three checked counts. A compiled
+    `Projection` ItemSpace is 498,680 bytes.
+- *Beside the model:* `sample_sec.py`; `spec_sec.py`, `t` 482, the caches by timing and by
+  kind `[482][8]`, `y` 41, the ledger `[41][10]` and `k` 12, each held to its derivation
+  from the contract; `run_sec.py --cython` and `--build`; and *The compiled model* in
+  `model-sec.md`.
+- *Tests.* The module's 119 functions run 631 cases by default and 843 on the full grid,
+  and 16 compiled, with which the conventions' three make the `assurance_vie_euro` shard's
+  19. C4 runs on the splice grid, inside a policy year, at the longest frame and the
+  oldest ages, where each bound decides, on either side of the threshold, past the largest
+  float and on keys written as floats.
+- *Shared files:* the registry and the spec; `cython_fr`'s shard; the 3.11 step, with four
+  of the module's tests and that of their guard; and in the conventions two floors for
+  Python 3.11, with a test of their scope.
+
+**Departures and precisions.**
+- *The arrays start at a table's first key,* the paths' years as the ages (§4, M2), where
+  the C list above pads them from 0.
+- *The kinds, three, are held eight wide,* as the timings are. Cython takes two arrays of
+  one outer size for one type whatever their inner sizes, and gcc refuses the code it then
+  writes, which MSVC accepts. So caches of one outer size and as many dimensions take one
+  inner width.
+- *The PPB's clock* reads the ninth age alone, where S sums every vintage past its
+  deadline: nothing older can hold anything. What S's sum would find, a leftover in each of
+  several vintages and each within the tolerance, fails the PPB's roll-forward here.
+- *`proj_years` and `omega_age` ship as floats,* since a formula reads them, and
+  `mort_age_cap()` makes an index of the second.
+- *Every finite bound is met by `float()` of the Reference.* At stage E `mort_be_factor` at
+  an infinity in single precision ended every contract in its first month, and every check
+  passed. `TD_FR_SEC` took such an infinity on 13 of its 16 float References: mended in a
+  commit of its own (`174ec5b`), with the 14 cases that failed before.
+- *Where the engines part,* beside what TD's page says: `check_cliquet_resid(40)`, and at
+  month 481 the residuals of the account and of the count and `fee_exit_pp`, read past a
+  cache from an argument inside it and raise compiled alone. No report and no check asks
+  them there.
+- *A cold `pols_if(480)`* runs 497 cells, not 491.
+- *Python 3.11.* Four tests hold the bits of a sum, or of what is made of one, and skip
+  them there, after holding the rest to 1e-9; and T1's two residuals that round about zero,
+  the ratchet's and the allocation's, take a floor of 1e-9 there.
+- *One test gave way* to the conventions' own check of what a computed cell may build, and
+  one moved to the full grid: it moves a row's opening state a unit, 13.5 s that try the
+  comparison and not the model.
+
+**Speed and stack** (C6; `model-sec.md` has the runs). Compiled, 0.416 ms a point on
+`net_cf` and 0.870 on `result_cf`, 15 and 8 times the export and 369 and 189 times modelx,
+on the fast cores of this machine's Core i7-12700KF. The deepest cold calls run on 192 KiB
+of stack under MSVC and not on 128, and on 112 to 128 under gcc, in the reviewer's own
+build on Linux.
+
+**Measured for K6 and K2.** Where the time is taken decides it: the module's core took 275
+s alone on this machine's eight fast cores and 552 s where Windows placed it, its four slow
+ones running a Python loop 1.8 times slower. Local times are the fast cores' from here on
+(V6). With the review's tests in and one moved (above), it takes 253 s there and 3,231 MiB.
+Its full grid 926 s and 3,477 MiB; the shard 345 s at the full grid's size; and the
+conventions 29 s for Euro, 15 of them the three tests stage `"EC"` adds.
+
+**The gate** is M3's (§6.2, *Record — M3*), taken on the tree that joins the two. gcc has
+compiled the model in the reviewer's hands alone, on Linux, for Python 3.10 and 3.11, where
+it answered 4.2 million calls as modelx does; the milestone waits for `cython_fr`'s own
+legs.
+
+**Carried into PER, UC and EC.**
+- *The state:* a PPB's vintages named by age from the E step on.
+- *The tests:* a generated file put out of sorted order where a decode is tried, and seen
+  to be; the map from S's keys asked for each key S can hold; a table whose every amount is
+  a whole number; a table that starts at the attained age; and a fault in a cache's size
+  aimed at the test of C types or of the spec's sizes, since the builder widens a cache the
+  sample overruns and says nothing.
+- *Their time:* S's values from one sweep, and one modelx model for every refusal, from the
+  start; and the module run early under a left-folded `sum`, which parts any test that
+  holds S's bits, not the sums' alone.
+- *The close (M19):* the other libraries' finished models raise 74 powers from the bare
+  Reference, uklib 31, krlib 25, jplib 17 and uslib 1, and some meet a finite bound so,
+  uklib's most of them. Only a numpy single far outside a product shows either.
 
 ### 6.6 Assurance vie — unités de compte — `UC_FR_SEC` (E: M, C: M)
 
@@ -2660,10 +2965,10 @@ libraries, and where an item adopts their answer it says so.
       `tariff_factor_init`; a card changed at the valuation date applies from the next
       renewal, through `prem_pp_init`; S's expiring cohort at `pols_if(proj_len())` stays;
       `level_premium` is required on a `constante` point in force.
-    - *ADE:* the cohorts restructured at C as `[t, 37]`, E merging S's two-cell list
-      chain; the in-claim twins on the generator's clock with the loan restated; a
-      zero-rate loan by its limit, `C / T` and a linear CRD where `1 + i == 1`, tested at
-      1e-17 and the least rate where it is not, as `Term_UK_SEC`'s zero discount; a loan
+    - *ADE:* the cohorts restructured at C as `[t, 37]`, E merging S's two-cell list chain;
+      the in-claim twins on the generator's clock with the loan restated; a loan near a rate
+      of 0 summed instalment by instalment below 0.0001 a month (as built; the limit at `1 +
+      i == 1` first proposed here leaves the closed form 47 % out just above it); a loan
       past 420 months, and one outliving its death cover, refused.
     - *Obsèques:* S's surrender value on the capital at issue and its per-point
       revalorisation rate kept; `omega_age_max` 113.
