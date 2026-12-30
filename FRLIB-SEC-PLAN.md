@@ -3,12 +3,12 @@
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
 drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests workflow's
 run 72 (§3, *Record — M0*); so is M1, TD in force, 2026-12-21, by run 76 (§6.1, *Record —
-M1*); and so are M2, TD compiled, and M11, Euro in force, 2026-12-29, both by run 88 (§6.1,
-*Record — M2*; §6.5, *Record — M11*). M3, ADE in force, and M12, Euro compiled, are built,
-2026-12-29, and wait on a run (§6.2, *Record — M3*; §6.5, *Record — M12*). Like
-USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the specification and the
-record: each milestone records what it actually did, including where the implementation
-departed from the plan.
+M1*); so are M2, TD compiled, and M11, Euro in force, 2026-12-29, both by run 88 (§6.1,
+*Record — M2*; §6.5, *Record — M11*); and so is M12, Euro compiled, 2026-12-30, by run 91
+(§6.5, *Record — M12*). M3, ADE in force, is built, 2026-12-29, and waits on its macOS leg
+alone, which run 91 never gave a runner (§6.2, *Record — M3*). Like USLIB-SEC-PLAN.md and
+UKLIB-SEC-PLAN.md, this document is both the specification and the record: each milestone
+records what it actually did, including where the implementation departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -1557,12 +1557,17 @@ cells deep where S runs 942; at 420 months no chain passes 433, S's 1,684.
 asked for joined on one tree, on this machine: this module's full grid, 1,018 passed, and
 717 by default; Euro's, 843 and 631; TD's, 952 and 628; the conventions and the harness's
 tests, 468; the rest of frlib's suite, 810; Euro's shard, C1 to C5, 19, TD's, 15, both at
-the core's size and at the full grid's, and the toolchain's compile, 1; the other
-libraries' compiled conventions, which read the workflow, 480; the three models' tables and
+the core's size and at the full grid's, and the toolchain's compile, 1; the other libraries'
+compiled conventions, which read the workflow, 480; the three models' tables and
 fingerprints, and the generated pages, reproduced; the checks of the copies the libraries
 share; and `doccheck.py`, 677 pages and no warning; all green, in 33 minutes, most parts
-side by side. Under pandas 3.0.0 the three modules pass by default. A run in CI is still to
-come.
+side by side. Under pandas 3.0.0 the three modules pass by default.
+
+In CI, run 91 (§6.5, *Record — M12*) passed two of `sec_fr`'s three ADE legs, on the
+module's 1,018 tests: the full grid on Ubuntu, all passed in 12 min 19 s; and the core on
+Windows, 716 passed and 302 skipped in 5 min 21 s. The fingerprint, frozen on this machine,
+is reproduced on both. The macOS leg never had a runner, and the milestone stays open for
+it.
 
 **Carried into M4 and after.**
 - *M4:* the codes and the cohort restructure of the list above; the seven sums over claims
@@ -2183,7 +2188,7 @@ not run on before.
   the table; and it compares a rewritten copy with a copy rewritten the same way, not with
   the committed file, so that a reader's last digit parts neither.
 
-#### Record — M12, built 2026-12-29
+#### Record — M12, built 2026-12-29, done 2026-12-30
 
 Built in two commits, as M2 was: the C step (`7aa80cb`) and its docs with C6 (`edd8b39`),
 the review's rework folded into both. One agent built it, injecting 71 faults, all caught
@@ -2286,10 +2291,27 @@ ones running a Python loop 1.8 times slower. Local times are the fast cores' fro
 Its full grid 926 s and 3,477 MiB; the shard 345 s at the full grid's size; and the
 conventions 29 s for Euro, 15 of them the three tests stage `"EC"` adds.
 
-**The gate** is M3's (§6.2, *Record — M3*), taken on the tree that joins the two. gcc has
-compiled the model in the reviewer's hands alone, on Linux, for Python 3.10 and 3.11, where
-it answered 4.2 million calls as modelx does; the milestone waits for `cython_fr`'s own
-legs.
+**The gate** is M3's (§6.2, *Record — M3*), taken on the tree that joins the two. gcc had by
+then compiled the model in the reviewer's hands alone, on Linux, for Python 3.10 and 3.11,
+where it answered 4.2 million calls as modelx does.
+
+In CI, Tests run 91 on `94c349c`, 2026-12-30: 245 of its 278 jobs passed and none failed.
+The other 33, all on macOS, were never given a runner (§8, K6). ADE's core is one of them
+(§6.2), and this gate does not ask for it: C1 to C5 are green on Linux, under gcc, and on
+Windows.
+- `cython_fr`'s Euro legs: 19 passed, in 6 min 31 s on Ubuntu and 4 min 17 s on Windows. The
+  deepest cold call runs on 384 KiB of stack under gcc and not on 256, twice this machine's,
+  and on the Windows runner on 256 and not on 192; the test allows it 1 MiB.
+- `sec_fr`'s Euro legs, on the module's 859 tests: the full grid on Ubuntu, 843 passed and
+  16 skipped in 18 min 30 s; the core on Windows and on macOS, 630 passed and 229 skipped on
+  each, in 6 min 23 s and 5 min 58 s.
+- The 3.11 step, 23 passed and 48 skipped: Euro's tests of a sum's bits skip them there, in
+  seven cases, after holding the rest.
+- TD with the two corrections M12 asked for: 15 passed compiled, in 6 min 58 s on Ubuntu and
+  4 min 44 s on Windows, its deepest cold call on the stack run 88 gave it; the full grid,
+  952 passed and 12 skipped; and the core on Windows and on macOS, 627 passed on each.
+- The nine legs of the `test` job that ran each had 9,943 passed and 251 skipped, in 83 to
+  99 min.
 
 **Carried into PER, UC and EC.**
 - *The state:* a PPB's vintages named by age from the E step on.
@@ -2856,11 +2878,16 @@ adds:
   a cohort companion, Euro on six and a vintage companion, UC on eight and a path
   companion. Each is documented in `model-sec.md` with the instant it is measured at, and
   an extract carrying every amount to the cent is read (D6).
-- **K6 — CI time and concurrency.** uklib's close was 111 jobs. V7 adds 27 legs to
-  `sec_fr` (nine modules on three systems) and 20 to `cython_fr` (ten shards on two): 158
-  jobs at the close, against a concurrency limit that queues the rest. Each step records
-  its module's default and full-grid times against V6's five minutes, and its legs' times
-  in CI.
+- **K6 — CI time and concurrency.** uklib's close was 111 jobs. V7 adds 27 legs to `sec_fr`
+  (nine modules on three systems) and 20 to `cython_fr` (ten shards on two): 158 jobs at the
+  close, against a concurrency limit that queues the rest. Each step records its module's
+  default and full-grid times against V6's five minutes, and its legs' times in CI. What
+  queues longest is macOS. A full run asks it for about 640 machine-minutes, four `test`
+  legs of 83 and 51 core legs of about 6, and runs 88 to 91 had 0.8 to 1.7 machines at once
+  on average, which GitHub puts down to its own capacity. It gives a job up after some four
+  to six hours, so each run completed since 2026-12-25 has lost 5 to 33 of its 42 to 55
+  macOS jobs, where none was lost through 2026-12-20. Such a run ends red with no test
+  failed, so what a gate asks for is read job by job.
 - **K10 — Three harnesses drift.** V3's check holds both copies to uslib's. What it cannot
   stop is a fix one library needs and the others do not; such a divergence is listed in
   the tool, per copy, with its reason, and reviewed like code.
