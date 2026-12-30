@@ -8,11 +8,15 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: age_at_entry
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: capital_initial
 
@@ -25,6 +29,8 @@ Cells Descriptions
 .. autofunction:: quotite
 
 .. autofunction:: premium_basis
+
+.. autofunction:: is_prem_on_crd
 
 .. autofunction:: premium_rate_annual
 
@@ -44,6 +50,8 @@ Cells Descriptions
 
 .. autofunction:: ipt_benefit_basis
 
+.. autofunction:: is_ipt_capital
+
 .. autofunction:: deces_end_age
 
 .. autofunction:: ptia_end_age
@@ -59,6 +67,8 @@ Cells Descriptions
 .. autofunction:: pols_healthy_init
 
 .. autofunction:: pols_itt_dur_init
+
+.. autofunction:: itt_dur_init_max
 
 .. autofunction:: pols_ipt_init
 
@@ -130,8 +140,6 @@ Cells Descriptions
 
 .. autofunction:: itt_surv_step
 
-.. autofunction:: itt_rate_vectors
-
 .. autofunction:: itt_surv
 
 .. autofunction:: itt_annuity_months
@@ -148,9 +156,11 @@ Cells Descriptions
 
 .. autofunction:: premiums
 
-.. autofunction:: itt_cohorts_raw
+.. autofunction:: itt_dur_live
 
-.. autofunction:: itt_cohorts
+.. autofunction:: pols_itt_dur_raw
+
+.. autofunction:: pols_itt_raw
 
 .. autofunction:: pols_itt_dur
 

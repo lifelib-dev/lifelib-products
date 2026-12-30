@@ -1,15 +1,16 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-29. `ADE_FR_SEC` is [`ADE_FR_S`](model.md) taught to project from
+**Status:** Draft, 2026-12-31. `ADE_FR_SEC` is [`ADE_FR_S`](model.md) taught to project from
 a valuation date. Besides contracts issued at that date, it takes contracts already in force
 there, in any month of their policy year, with lives in health, in ITT payment at any claim
 duration and in IPT payment, and contracts to be issued in the ten years after it, as
 lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
 [`product-spec.md`](product-spec.md) specifies and
 [`technical-notes.md`](technical-notes.md) models; this page says what running in force
-changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
-and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model's next step
-adds (FRLIB-SEC-PLAN.md V2). Until then it runs in modelx alone.
+changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
+force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
+the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py` beside
+the model (FRLIB-SEC-PLAN.md V2).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `ADE_FR_S` on another time axis, and it reads `ADE_FR_S`'s assumption tables in place,
@@ -23,10 +24,17 @@ adds (FRLIB-SEC-PLAN.md V2). Until then it runs in modelx alone.
 ## Run it
 
 ```bash
-python products/assurance_emprunteur/run_sec.py          # point 1: the anchor cell at issue
-python products/assurance_emprunteur/run_sec.py 13       # point 13: the same, 18 months on
-python products/assurance_emprunteur/run_sec.py --block  # every model point, summed by row
+python products/assurance_emprunteur/run_sec.py             # point 1: the anchor cell
+python products/assurance_emprunteur/run_sec.py 13          # point 13: it, 18 months on
+python products/assurance_emprunteur/run_sec.py --block     # every point, summed by row
+python products/assurance_emprunteur/run_sec.py 13 --cython # point 13, compiled
 ```
+
+`--cython` runs the compiled model and prints the same lines. The runner builds it beside
+the model with the library's own `build_sec_cy.py` the first time, in about a minute, and
+again whenever the model, `sample_sec.py`, `spec_sec.py` or the tool is newer than the
+build, and says so on stderr. Nothing the build leaves there is committed, and `.gitignore`
+covers it.
 
 The first prints the first twelve of the rows `run.py` prints for `ADE_FR_S`'s point 1, with
 the policy counts behind them. Three lines to the same thing for point 13:
@@ -34,17 +42,19 @@ the policy counts behind them. Three lines to the same thing for point 13:
 ```python
 import modelx as mx
 model = mx.read_model("products/assurance_emprunteur/ADE_FR_SEC")
-model.Projection[13].result_cf()
+model.Projection[12].result_cf()      # point 13, the table's thirteenth row
 ```
 
-`result_cf()` and `result_states()` keep `ADE_FR_S`'s columns. `result_pols()`, a row a
-month, is this model's own: the count and the new business in it, the three states, what the
-end of the ITT/IPT cover moves back into health, every movement of the month in processing
-order, and the premium and the capital insured per policy. Row 0 of a contract in force
-shows the state it was opened with.
+`Projection` takes `idx`, the position of a point in the table, as `basiclife/BasicTerm_SC`
+does, where `ADE_FR_S`'s takes a `point_id`: `Projection[12]` is point 13, and its
+`point_id()` says so. `result_cf()` and `result_states()` keep `ADE_FR_S`'s columns.
+`result_pols()`, a row a month, is this model's own: the count and the new business in it,
+the three states, what the end of the ITT/IPT cover moves back into health, every movement
+of the month in processing order, and the premium and the capital insured per policy. Row 0
+of a contract in force shows the state it was opened with.
 
 `--block` projects every point and releases its ItemSpace once its frame is read, so the run
-holds the cells of one point at a time. Deleting it, `del model.Projection[13]`, is not
+holds the cells of one point at a time. Deleting it, `del model.Projection[12]`, is not
 enough: an ItemSpace sits in reference cycles, which only Python's cyclic collector frees,
 so the runner collects after each release. It freezes everything alive (`gc.freeze()`) once
 the model and its tables are read, and again once it has asked every point for its frame, so
@@ -53,11 +63,9 @@ it goes, compensated as pandas sums a `groupby`, so that the block is, bit for b
 frames concatenated and summed by `t`. `crd` is left out of it: it is the balance of one
 loan, which no count weights.
 
-The runner already takes `--cython`, which runs the compiled model in place of modelx,
-building it first with the library's `build_sec_cy.py`, at the library's root, and
-`--build DIR`, which runs a build made elsewhere. The model compiles from its next step on,
-which brings the build's `sample_sec.py` and `spec_sec.py`; until then a build stops, saying
-why. A product directory taken out of its library has no build tool above it, and there
+`--build DIR` runs a build made elsewhere (*The compiled model*, below). The tool goes with
+the library, into lifelib and into a `lifelib.create()` copy, so `--cython` builds there as
+here. A product directory taken out of its library has no build tool above it, and there
 `--cython` stops before building, saying so.
 
 ## Three clocks
@@ -74,9 +82,9 @@ why. A product directory taken out of its library has no build tool above it, an
   the CRD premium's scale. `BasicTerm_SE` reaches the same numbers by adding one a month, a
   recursion as long as the frame; the closed form needs no such chain of calls.
 - **`z`, the claim clock**, counts a claim's monthly payments. The lives in ITT payment at
-  the start of month `t` are held by claim duration: cohort `z` incepted at the end of month
-  `t − z`, and month `t` is its `z`-th payment. The three exits from ITT read `z` and
-  nothing else. It is `ADE_FR_S`'s, unchanged.
+  the start of month `t` are held by claim duration, `pols_itt_dur(t, z)`: cohort `z`
+  incepted at the end of month `t − z`, and month `t` is its `z`-th payment. The three exits
+  from ITT read `z` and nothing else. It is `ADE_FR_S`'s, unchanged.
 
 Point 13 is the anchor cell in force 18 months: at `t = 0` it is in policy year 2 at
 attained age 53, 0.895122 of it in force, and its frame has 222 rows, `ADE_FR_S`'s rows 18
@@ -93,7 +101,8 @@ by row, which is what `run_sec.py --block` prints:
 
 ```python
 import pandas as pd
-frames = [model.Projection[p].result_cf() for p in model.Data.model_point_table().index]
+points = range(len(model.Data.model_point_table()))
+frames = [model.Projection[i].result_cf() for i in points]
 block = pd.concat(frames).groupby(level="t").sum()
 ```
 
@@ -360,6 +369,16 @@ read by its value, so an age written `55.0` is 55. Each rate is a number from 0 
 each *franchise* factor finite and 0 or more. Each refusal names the file, the column and
 its lines, whether or not a point reads them.
 
+**The extents of its arrays.** `Data` hands `Projection` the tables kept by age as arrays,
+one element a whole age from `rate_age_min`, 18, to `rate_age_max`, 98, and the claims as
+one by point and claim duration, over the months of its own `itt_max_days_max`, 1,095 days.
+The three are what the contract's bounds below make: 98 is the last age of the longest loan
+of a borrower of 64. `Data` cannot read those bounds, which are `Projection`'s, so whoever
+moves one past them moves its own beside it. Until then an age outside the arrays is refused
+where the rate is read, and an ITT cap of more months by `proj_len()`, naming the point and
+the Reference. Each of the three is refused off its domain: whole numbers, the ages in their
+order and below 1,000, the days at most 36,525.
+
 ### What `proj_len()` refuses
 
 Whether the contract admits a point, and whether its loan still runs, are rules of the
@@ -374,7 +393,7 @@ then asks every point for its frame, and stops before it projects or prints anyt
 - A loan of fewer than `loan_term_min`, 12, or more than `loan_term_max`, 420 months, the
   sourced band of 1 to 35 years [S1] [S9], short of the 40 years one insurer lets a loan be
   extended to [S1]; an `itt_max_days` above `itt_max_days_max`, 1,095 [S1] [S11] [S12]. A
-  compiled model's caches will be sized from these.
+  compiled model's caches are sized from these.
 - A loan that outlives its death cover. `ADE_FR_S` projects one with no cover at all: the
   anchor cell's terms issued at 64 over 420 months carry EUR 957.20 of expected premium over
   the 168 months from age 85, no claim, and every check true. In some contracts the death
@@ -460,18 +479,19 @@ already in force, 0 for any other. `pols_new_biz(t)` is `policy_count` in the is
 the month with `duration_mth(t) = 0`, and 0 in every other; every contract is issued
 healthy. `pols_if(t)` is the lives in health, in ITT and in IPT together, the weight of row
 `t`; premiums fall on those in health alone. `pols_if_at(t, timing)` keeps `ADE_FR_S`'s two
-timings and adds `basiclife/BasicTerm_SE`'s `"BEF_NB"`:
+timings and adds `basiclife/BasicTerm_SE`'s `BEF_NB`:
 
-- `"BEF_NB"`, the count carried in from month `t − 1`, before month `t`'s new business:
+- `BEF_NB`, the count carried in from month `t − 1`, before month `t`'s new business:
   `pols_if(t)` less `pols_new_biz(t)`, exactly, since new business arrives on an empty book;
-- `"BEF_DECR"`, the count before month `t`'s transitions, `pols_if(t)`;
-- `"AFT_DECR"`, the count after them: `"BEF_NB"` at `t + 1`, which counts none of that
-  month's new business, and 0 in the loan's last month and off the books.
+- `BEF_DECR`, the count before month `t`'s transitions, `pols_if(t)`;
+- `AFT_DECR`, the count after them: `BEF_NB` at `t + 1`, which counts none of that month's
+  new business, and 0 in the loan's last month and off the books.
 
-Any other timing raises. The roll-forward closes as
+Each is an int code, a Reference of `Projection`'s named as `ADE_FR_S` spells it, and any
+other raises. The roll-forward closes as
 
 ```
-pols_if(t) − pols_if_at(t + 1, "BEF_NB") = pols_exit(t) + pols_maturity(t)
+pols_if(t) − pols_if_at(t + 1, BEF_NB) = pols_exit(t) + pols_maturity(t)
 ```
 
 at every `t` of every frame, `pols_maturity(t)` being the lives the last month closes on,
@@ -489,10 +509,10 @@ closes on.
 
 **Each population runs one cell a month.** `ADE_FR_S` reaches `pols_healthy(t)` through
 three cells of month `t − 1`, the claims through two and IPT through four. Here a month of
-`pols_healthy`, `itt_cohorts_raw` and `pols_ipt_raw` is formed from its own value the month
+`pols_healthy`, `pols_itt_dur_raw` and `pols_ipt_raw` is formed from its own value the month
 before, its movements in the same order, so the numbers are `ADE_FR_S`'s, bit for bit, on
 each of its ten contracts issued at the valuation date. On a model just read, a cold
-`net_cf(239)` of point 1 runs 251 cells deep, `ADE_FR_S`'s 942; at the longest loan, 420
+`net_cf(239)` of point 1 runs 252 cells deep, `ADE_FR_S`'s 942; at the longest loan, 420
 months, no cell's chain is longer than 433.
 
 ## The end of the covers
@@ -511,9 +531,13 @@ what moves, the whole count. A month later, point 20's state six months on, the 
 
 ## Departures from ADE_FR_S
 
-Of `ADE_FR_S`'s 121 cells 38 have a formula of their own here, and 81 are its text. Two are
-gone, `status()` and `claim_duration_months()`, which the shares replace, and eleven are
-new.
+Of `ADE_FR_S`'s 121 cells 75 have a formula of their own here, and 41 are its text. Five are
+gone: `status()` and `claim_duration_months()`, which the shares replace, and the three that
+return a list or a tuple of them, `itt_cohorts_raw()`, `itt_cohorts()` and
+`itt_rate_vectors()`, whose elements are cells of a claim duration here. Nineteen are new,
+eleven of them with running in force and eight with compiling.
+
+What running in force changed:
 
 | Cells | `ADE_FR_S` | `ADE_FR_SEC` | Why |
 |---|---|---|---|
@@ -522,11 +546,11 @@ new.
 | `t_entry`, `is_active`, new | — | the first month on the books, and whether one is | A contract may be issued after the valuation date |
 | `pols_if_init`; `policy_count`, `pols_new_biz`, new | the column | `policy_count()` in force, 0 for any other | New business joins the count in its issue month |
 | `pols_healthy`; `pols_healthy_init`, new | the whole count at `t == 0` on a `healthy` point; then `pols_healthy_close(t − 1)` and the transfer | at `t_entry()` the healthy share and the new business; then the month formed from `pols_healthy(t − 1)`; the transfer in the first month too | The opening state, one cell a month, and an anniversary at the valuation date |
-| `itt_cohorts_raw`, `itt_cohorts`; `pols_itt_dur_init`, new | the whole count in cohort `claim_duration_months() + 1` at `t == 0`; then from `itt_cohorts(t − 1)` | at `t_entry()` the shares of the companion; then from `itt_cohorts_raw(t − 1)`, or from nobody past the cover's end | The same |
+| `pols_itt_dur`; `pols_itt_dur_init`, new | the whole count in cohort `claim_duration_months() + 1` at `t == 0`; then from `itt_cohorts(t − 1)` | at `t_entry()` the shares of the companion; then from the claims of month `t − 1` before the cover's end moved them, or from nobody past it | The same |
 | `pols_ipt_raw`; `pols_ipt_init`, new | the whole count at `t == 0` on an `ipt` point; then `pols_ipt_close(t − 1)` | at `t_entry()` the IPT share; then the month formed from `pols_ipt_raw(t − 1)`; 0 on the `crd` IPT basis | The same |
 | `pols_ipt`, `pols_itt_transfer`, `pols_ipt_transfer`, `pols_itt_close`, `pols_ipt_close` | the frame tested on `t` | on `is_active(t)`, or on the cover, which is 0 off the books | The books start at `t_entry()` |
 | `pols_maturity` | in the month `proj_len() − 1` | in the month `duration_mth(t) = loan_term_months() − 1` | The loan's last month is one of the policy clock |
-| `pols_if_at` | `"AFT_DECR"` is `pols_if(t + 1)` | `"BEF_NB"` added, and `"AFT_DECR"` is that at `t + 1` | Next month's new business is not this month's survivors |
+| `pols_if_at` | `"AFT_DECR"` is `pols_if(t + 1)` | `BEF_NB` added, and `AFT_DECR` is that at `t + 1` | Next month's new business is not this month's survivors |
 | `pols_exit_cum` | from `t = 0` | from `t_entry()` | The identity is stated on the books |
 | `cover_deces`, `cover_ptia`, `cover_itt` | on the age, at every `t` | the same, and 0 off the books | No age before issue |
 | `mort_rate`, `itt_inception_rate`, `lapse_rate_base`, `crd_rate`, `prem_pp` | at every `t` | the same, and 0 off the books, before a table is read | The same |
@@ -539,9 +563,27 @@ new.
 | `check_crd` | the instalments of the frame | those before the valuation date too, the frame asked for first, and no comparison a NaN passes | The balances of a point in force would otherwise be held to one another, and not to the capital |
 | `check_states_resid`; `pols_states_init`, new | on `pols_if_init()` | on the shares the point opened with and its new business, and 0 off the books | The shares come to 1 but for their rounding |
 | `check_states`, `check_pols_roll_fwd` | tolerance on `pols_if_init()` | on `policy_count()` | `pols_if_init()` is 0 on new business here |
-| `check_pols_roll_fwd_resid` | on `pols_if(t + 1)` | on `pols_if_at(t + 1, "BEF_NB")` | The next month's new business is no part of month `t`'s movement |
+| `check_pols_roll_fwd_resid` | on `pols_if(t + 1)` | on `pols_if_at(t + 1, BEF_NB)` | The next month's new business is no part of month `t`'s movement |
 | `check_benefit_split` | tolerance on `pols_if_init()` | on `policy_count()`, the frame asked for first, and none where that tolerance is infinite | The same; and an infinite tolerance passes anything |
 | `result_pols`, new | — | the counts, the states and the movements by month | After `basiclife/BasicTerm_SE`'s `result_pols()` |
+
+What compiling changed, which moves no number:
+
+| Cells | `ADE_FR_S` | `ADE_FR_SEC` | Why |
+|---|---|---|---|
+| `age_at_entry`, `capital_initial`, `loan_rate_annual`, `loan_term_months`, `quotite`, `premium_rate_annual`, `income_loss_ratio`, `franchise_days`, `itt_max_days`, `deces_end_age`, `ptia_end_age`, `itt_ipt_end_age`; `sex_code`, `is_prem_on_crd`, `is_ipt_capital`, new | a column of the point's row, a text compared wherever it is read | the point's element of a `Data` vector, a text decoded once into a code or a flag | A compiled cell reads a number from memory, and holds no text |
+| `franchise_factor`, `indemnity_ratio`, `itt_max_months` | a line of a table, a branch on a text, a rounding | the same, taken once for every point in `Data` | The same |
+| `mort_rate`, `itt_inception_rate`, `crd_rate`, `lapse_rate_base`, `claim_dur_year`, `itt_recovery_rate`, `itt_to_ipt_rate`, `itt_mort_rate` | the table looked up, and interpolated, in the cell | an element of a `Data` array, filled once by the same arithmetic; an age or a claim duration no element holds is refused by name | A DataFrame is read in Python |
+| `pols_itt_dur`, `pols_itt`; `pols_itt_dur_raw`, `pols_itt_raw`, `itt_dur_live`, `itt_dur_init_max`, new | an element of the month's list, and the sum of it | a cell of the month and the claim duration, and the sum of those a claim can have reached | A compiled cell cannot return a list |
+| `pols_itt_recovery`, `pols_itt_to_ipt`, `pols_itt_death`, `pols_itt_stay`, `pols_itt_transfer`, `pols_itt_close`, `itt_annuity_months`, `pv_premiums`, `pv_claims`, `pv_expenses` | `sum` of a list or of a generator | the same terms in the same order, summed in a loop compensated as `sum` compensates them from Python 3.12, Neumaier's | A compiled cell cannot run a generator, and the loop is `sum`'s float to the last bit |
+| `claims`, `liability_cf`, `pv_outgo` | `claims(t, kind=None)`, the kinds by name and, with no kind, their total by `sum` | `claims(t, kind)`, no default: a code for each kind, and `ALL` for the total, the same loop | A default and `None` do not compile; the twin identity compares `claims(t)` with `claims(t, ALL)` |
+| `pols_if_at`, `pols_ipt_raw`, `pols_ipt_close`, `pols_ipt_capital`, `prem_pp`, `check_pols_roll_fwd_resid`, `check_benefit_split_resid`, `check_cover_end_resid`, `result_cf` | a timing, a kind or a basis compared as text | the code or the flag | A compiled cell holds no text |
+| `check_crd`, `check_states`, `check_pols_roll_fwd`, `check_benefit_split`, `check_cover_end` | `all` of a generator | a loop that returns `False` at the first month that parts | A generator is a Python object |
+| `inflation_factor`, `disc_factor` | a power, which raises `OverflowError` past the largest float | the same, raised by Python's own power, the rate read in double precision; `disc_factor` asks for the frame first | C's power gives an infinity, and Python's own takes no numpy single |
+| `net_cf` | an infinity, or a NaN, where an amount is past the largest float | refused, naming the point, the month, the premiums, the claims and the expenses | No flow of money is one, and no check reads it |
+| `lapse_rate` | the bound as it was given | as a float | A cell returns one type, whatever its References are given as |
+| `proj_len` | — | an ITT cap of more months than `Data` tables the claims for is refused | An array has an end |
+| `model_point`; `point_id`, new | the row labelled `point_id`, the point's key | the row at `idx`, and its label | `Projection` takes a position, which indexes a vector |
 
 **The caps are `ADE_FR_S`'s, value first**, `min(q, 1.0)`, on the three rates a factor
 scales: PTIA, ITT inception and IPT mortality. None binds as shipped, and a NaN stays one
@@ -562,11 +604,53 @@ A rate of 1 % or less written in per cent is refused by neither model: a
 `premium_rate_annual` of 0.84 for 0.84 % is a premium of EUR 14,000 a month on the anchor
 cell, and no check sees it.
 
-**What is left to the compiled step.** An amount past the largest float is an infinity here,
-or Python's `OverflowError` where a power makes it: `inflation_factor` and `disc_factor` at
-rates near the edge of their domains, over the longest frames, as in `ADE_FR_S`. The next
-step, whose engine would carry the infinity in silence, decides what to refuse. The vector
-of claims is still a list a month, and the sums over it Python's `sum`.
+## The compiled model
+
+The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
+and modelx reads and runs the same formulas (FRLIB-SEC-PLAN.md V2, M4).
+
+### Building it
+
+The library carries the tool at its root, so a model builds wherever the library is: in the
+source repository, in lifelib or in a `lifelib.create()` copy. From the library's folder:
+
+```bash
+python build_sec_cy.py assurance_emprunteur                 # in place, beside the model
+python build_sec_cy.py assurance_emprunteur --out /tmp/ade  # elsewhere, with the CSVs
+```
+
+The tool exports the model to `ADE_FR_SEC_nomx/`, the Python package modelx's `export`
+writes, which runs without modelx. It copies the CSVs beside the export when it builds
+anywhere but here, because the package reads the CSVs of the directory that holds it. It
+then runs mx2cy, modelx-cython's compiler, on the export, with `sample_sec.py` and
+`spec_sec.py`. The result is `ADE_FR_SEC_nomx_cy/`, whose spaces are C extension types, and
+it is imported as the export is:
+
+```python
+import sys
+sys.path.insert(0, "products/assurance_emprunteur")  # the directory holding the build
+from ADE_FR_SEC_nomx_cy import mx_model as model
+model.Projection[12].result_cf()                     # point 13, compiled
+```
+
+Compiled, no cache is ever cleared. An ItemSpace takes the References when it is made, and
+keeps the values it computes until it is deleted; the base `Projection` and `Data` keep
+theirs for good. So a Reference set on `Projection` after it has computed, `inflation_rate`
+say, leaves every value computed before as it was, in the base `Projection` and in every
+ItemSpace made before, and only an ItemSpace made afterwards computes with it. Set every
+Reference on a model just imported, before anything is computed, where modelx would
+recompute; a test holds the compiled model to this.
+
+A build takes about half a minute here, with MSVC, twice that beside other heavy work, and
+needs modelx-cython, which needs a C compiler, so the models do not require it:
+`pip install modelx-cython`, or `pip install -r requirements-cython.txt` in the source
+repository, which pins the release the compile tests run. `run_sec.py --cython` builds in
+place when it finds no build, or one older than the model, the sample, the spec or the tool,
+and `--build DIR` runs a build made with `--out DIR`. Nothing a build writes is committed.
+All of it derives from committed files, and an extension module is built for one operating
+system, processor and Python (`_mx_classes.cp313-win_amd64.pyd` here); in place,
+`.gitignore` covers all of it. The tool is the library's own, so lifelib and a
+`lifelib.create()` copy build as the source repository does.
 
 ## Tests
 

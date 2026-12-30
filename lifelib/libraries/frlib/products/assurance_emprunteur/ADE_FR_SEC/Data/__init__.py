@@ -7,10 +7,10 @@
 
 The eight input CSVs are read here, **once per model**, and referenced from
 :mod:`~.ADE_FR_SEC.Projection` as ``data``. :mod:`~.ADE_FR_SEC.Projection` is
-parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its
-own cells cache; if the readers lived there, every model point would re-read every file.
-Holding them in an unparameterized Space reads each file once no matter how many policies
-are projected.
+parameterized by ``idx``, a model point's position in the vectors below, so each
+``Projection[N]`` is a separate ItemSpace with its own cells cache; if the readers lived
+there, every model point would re-read every file. Holding them in an unparameterized Space
+reads each file once no matter how many policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/assurance_emprunteur/``, rather than data stored inside the model. The model
@@ -63,13 +63,92 @@ naming the missing column or every point that fails it. The contract's bounds on
 age, the loan's term and the ITT cap are References of the projection, and
 ``Projection.proj_len`` checks them.
 
-**Each assumption table is checked before a value of it is read**, by :func:`pivot_table`,
-:func:`year_table` or :func:`franchise_table`. Its keys are read by their value, so an age
-written ``55.0`` is age 55, and a key that is blank, text or not whole is refused, naming
-the file, the column and its lines; so are keys that repeat, and claim or policy years that
-leave a gap. A value that is blank, text, infinite or outside its range is refused, whether
-or not a point reads it: the caps of the projection's rates would otherwise meet it, or
-lose it.
+**Each assumption table is checked before a value of it is read**, by its reader. Its keys
+are read by their value, so an age written ``55.0`` is age 55, and a key that is blank, text
+or not whole is refused, naming the file, the column and its lines; so are keys that repeat,
+and claim or policy years that leave a gap. A value that is blank, text, infinite or outside
+its range is refused, whether or not a point reads it: the caps of the projection's rates
+would otherwise meet it, or lose it. Every cells made from a table asks its reader first, so
+whichever is asked first refuses a table in the same words.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.ADE_FR_SEC.Projection` cells but a reporting one, ``model_point``, reads them. Every
+other reads the arrays below instead, one element at a time, a model point's attribute being
+the element at its position, ``data.entry_age()[idx]``. That is what lets the model compile
+to C, as ``basiclife.BasicTerm_SC`` does: each array is a numpy vector or table of int64 or
+float64, which compiles to a typed memoryview, never one of bools, objects or text, and each
+extent that is one number is an int.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.ADE_FR_S` reads each value. The sex becomes its row of the mortality and
+the inception tables, M 0 and F 1. The basis of the premium and that of the IPT benefit each
+become a flag, 1 where the premium is a rate on the *capital restant dû* and where IPT is
+paid as one capital. The basis of the indemnity and ``income_loss_ratio`` become one ratio,
+1 on the *forfaitaire* basis. The ITT cap becomes a number of whole months, rounded here and
+nowhere else, half to even, as Python's ``round`` rounds. And each table becomes an array
+indexed by integers:
+
+============================  =======  =============  ====================================
+Cells                         dtype    Shape          From
+============================  =======  =============  ====================================
+point_id()                    int64    [point]        the table's index
+policy_count()                float64  [point]        ``policy_count``
+duration_mth()                int64    [point]        ``duration_mth``
+pols_healthy_init()           float64  [point]        ``pols_healthy_init``
+pols_ipt_init()               float64  [point]        ``pols_ipt_init``
+entry_age()                   int64    [point]        ``entry_age``
+sex_code()                    int64    [point]        ``sex``: 0 for M, 1 for F
+capital_initial()             float64  [point]        ``capital_initial``
+loan_rate_annual()            float64  [point]        ``loan_rate_annual``
+loan_term_months()            int64    [point]        ``loan_term_months``
+quotite()                     float64  [point]        ``quotite``
+is_prem_on_crd()              int64    [point]        ``premium_basis``, 1 where
+                                                      ``capital_restant_du``
+premium_rate_annual()         float64  [point]        ``premium_rate_annual``
+indemnity_ratio()             float64  [point]        ``indemnity_basis``: 1.0, or
+                                                      ``income_loss_ratio``
+income_loss_ratio()           float64  [point]        ``income_loss_ratio``
+franchise_days()              int64    [point]        ``franchise_days``
+franchise_factor()            float64  [point]        *franchise_table.csv*, at the point's
+                                                      ``franchise_days``
+itt_max_days()                int64    [point]        ``itt_max_days``
+itt_max_months()              int64    [point]        ``itt_max_days``, in whole months
+is_ipt_capital()              int64    [point]        ``ipt_benefit_basis``, 1 where ``crd``
+deces_end_age()               int64    [point]        ``deces_end_age``
+ptia_end_age()                int64    [point]        ``ptia_end_age``
+itt_ipt_end_age()             int64    [point]        ``itt_ipt_end_age``
+itt_dur_max()                 int      scalar         ``itt_max_days_max``, in whole months
+itt_dur_init_max()            int64    [point]        *inforce_cohorts_sec.csv*
+pols_itt_dur_init_array()     float64  [point, z]     *inforce_cohorts_sec.csv*
+rate_age_first()              int      scalar         ``rate_age_min``
+rate_age_last()               int      scalar         ``rate_age_max``
+mort_table_array()            float64  [sex, age]     *mort_table.csv*
+itt_inception_table_array()   float64  [sex, age]     *itt_inception_table.csv*
+crd_rate_table_array()        float64  [age]          *crd_rate_table.csv*
+itt_termination_last_year()   int      scalar         *itt_termination_table.csv*
+itt_recovery_rate_array()     float64  [claim year]   ``itt_recovery_rate``
+itt_to_ipt_rate_array()       float64  [claim year]   ``itt_to_ipt_rate``
+itt_mort_rate_array()         float64  [claim year]   ``itt_mort_rate``
+lapse_last_year()             int      scalar         *lapse_table.csv*
+lapse_table_array()           float64  [policy year]  *lapse_table.csv*
+============================  =======  =============  ====================================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.ADE_FR_SEC.Projection`. The compiler types an array cells as a memoryview only once
+it has seen that every use of it, in either Space, is an element read: one ``len()``, slice,
+loop over it or numpy call on it anywhere, and the cells compiles as a Python object. So an
+array derived here reads the table's column, never another cells' array.
+
+**No key a file gives sizes an array.** The three tables :mod:`~.ADE_FR_S` interpolates may
+hold pivot ages as far apart as a file likes, and a claim's duration is the extract's. So
+the arrays of ages run over the attained ages the contract admits, 18 to 98, the References
+``rate_age_min`` and ``rate_age_max``, and the array of the claims over the months of the
+longest ITT cap it admits, 36, those of the Reference ``itt_max_days_max``. They are the
+extents ``Projection``'s own bounds make, ``issue_age_min``, ``issue_age_max``,
+``loan_term_max`` and ``itt_max_days_max``, which this Space cannot see; a contract whose
+bounds are moved past them needs them moved too, and until then ``Projection`` refuses the
+age an array does not hold, and the cap whose claims run past theirs, naming the point. The
+arrays of claim years and of policy years hold a row of their file an element, year 1 first.
 
 **There is no loan schedule file, and that is deliberate.** The *échéancier* is
 deterministic given the capital, the rate and the term, so ``Projection.crd`` computes
@@ -376,107 +455,8 @@ def inforce_cohorts():
     return shares
 
 
-def pivot_table(name, column, by_sex):
-    """The rates of a table keyed by pivot age, and by sex where ``by_sex``, checked.
-
-    The file *name*'s one read, indexed by its key and sorted: *mort_table.csv* and
-    *itt_inception_table.csv* by ``sex`` and ``age``, *crd_rate_table.csv* by ``age`` alone.
-    The projection interpolates ``column`` linearly between the ages and holds it flat
-    outside them, so any ages will do.  The rules, each over the whole table, the first that
-    fails raising ``ValueError`` and naming the missing column or the lines, the header line
-    1:
-
-    1. the key columns and ``column`` are present, and the table holds a line;
-    2. each ``sex``, where the table is keyed by it, is M or F;
-    3. each ``age`` is a whole number, 0 or more, read by its value, so ``55.0`` is 55;
-    4. no key has two lines;
-    5. each rate is a number from 0 to 1: a probability, or an annual premium as a share of
-       the balance.
-    """
-    table = pd.read_csv(input_dir() / name)                          # noqa: F821
-    for key in (("sex", "age", column) if by_sex else ("age", column)):
-        if key not in table.columns:
-            raise ValueError(f"{name} has no {key} column")
-    if len(table) == 0:
-        raise ValueError(f"{name} holds no line of rates")
-
-    def lines(bad):
-        return (table.index[bad] + 2).tolist()
-
-    bad = lines(~table["sex"].isin(("M", "F"))) if by_sex else []
-    if bad:
-        raise ValueError(f"{name}: sex must be M or F; it is not on line {bad}")
-    ages = pd.to_numeric(table["age"], errors="coerce")              # noqa: F821
-    bad = lines(~((ages % 1 == 0) & (ages >= 0) & (ages < 2.0 ** 53)))
-    if bad:
-        raise ValueError(f"{name}: age must be a whole number below 2**53, 0 or more; it "
-                         f"is not on line {bad}")
-    table = table.assign(age=ages.astype("int64"))
-    key = ["sex", "age"] if by_sex else ["age"]
-    faults = [", ".join(str(v) for v in row) + f" is on lines {(g.index + 2).tolist()}"
-              for row, g in table.groupby(key) if len(g) > 1]
-    if faults:
-        raise ValueError(f"{name}: each {' and '.join(key)} must have one line; "
-                         + "; ".join(faults))
-    rates = pd.to_numeric(table[column], errors="coerce")            # noqa: F821
-    bad = lines(~((rates >= 0) & (rates <= 1)))
-    if bad:
-        raise ValueError(f"{name}: {column} must be a number from 0 to 1; it is not on "
-                         f"line {bad}")
-    return table.set_index(key if by_sex else "age").sort_index()
-
-
-def year_table(name, key, columns):
-    """The rates of a table keyed by a year, claim or policy, checked.
-
-    The file *name*'s one read, indexed by ``key`` and sorted: *itt_termination_table.csv*
-    by ``claim_duration_year`` and *lapse_table.csv* by ``policy_year``.  The projection
-    reads every later year at the last.  The rules, each over the whole table, the first
-    that fails raising ``ValueError`` and naming the missing column or the lines, the header
-    line 1:
-
-    1. ``key`` and each of ``columns`` are present;
-    2. each year is a whole number, read by its value;
-    3. the years run from 1, one line a year, without a gap or a repeat, every fault named
-       in one message;
-    4. each rate is a number from 0 to 1, a probability.
-    """
-    table = pd.read_csv(input_dir() / name)                          # noqa: F821
-    for column in (key, *columns):
-        if column not in table.columns:
-            raise ValueError(f"{name} has no {column} column")
-
-    def lines(bad):
-        return (table.index[bad] + 2).tolist()
-
-    years = pd.to_numeric(table[key], errors="coerce").astype("float64")  # noqa: F821
-    bad = lines(~((years % 1 == 0) & (years.abs() < 2.0 ** 53)))
-    if bad:
-        raise ValueError(f"{name}: {key} must be a whole number below 2**53; it is not on "
-                         f"line {bad}")
-    years = years.astype("int64")
-    faults = [f"{key} {y}, {'below 1, is' if y < 1 else 'repeats'} on lines "
-              f"{lines(years == y)}"
-              for y in sorted(set(years[(years < 1) | years.duplicated()].tolist()))]
-    held = [0, *sorted({y for y in years.tolist() if y >= 1})]
-    for low, high in zip(held, held[1:]):
-        if high > low + 1:
-            faults.append(f"no line holds {key} {low + 1}"
-                          + (f" to {high - 1}" if high > low + 2 else ""))
-    if faults or held == [0]:
-        raise ValueError(f"{name}: the years must run from 1, one line a year, without a "
-                         f"gap or a repeat; " + ("; ".join(faults) or "no line holds one"))
-    for column in columns:
-        rates = pd.to_numeric(table[column], errors="coerce")        # noqa: F821
-        bad = lines(~((rates >= 0) & (rates <= 1)))
-        if bad:
-            raise ValueError(f"{name}: {column} must be a number from 0 to 1; it is not on "
-                             f"line {bad}")
-    return table.assign(**{key: years}).set_index(key).sort_index()
-
-
 def mort_table():
-    """Healthy-life annual mortality by sex and pivot age, from *mort_table.csv*.
+    """Healthy-life annual mortality by sex and pivot age, from *mort_table.csv*, checked.
 
     A **[std]** proxy.  The homologated French tables for a non-annuity contract are
     TH 00-02 / TF 00-02 with the annexed *décalage d'âge*, cited by name in the notes but
@@ -485,27 +465,101 @@ def mort_table():
     medically-selected insured experience, so the proxy overstates death cost for a
     standard-risk book and understates it for a book written without medical selection.
     The female rows are 0.60 x male, a pick; one sampled insurer is unisex instead.
-    :mod:`~.ADE_FR_S`'s reader's value, once :func:`pivot_table` has checked the table.
+
+    :mod:`~.ADE_FR_S`'s reader's value, ``sex`` and ``age`` its index, sorted.  The rates
+    are interpolated linearly between the ages and held flat outside them
+    (:func:`mort_table_array`), so any ages will do.  The rules, each over the whole table,
+    the first that fails raising ``ValueError`` and naming the missing column or the lines,
+    the header line 1:
+
+    1. ``sex``, ``age`` and ``mort_rate`` are present, and the table holds a line;
+    2. each ``sex`` is M or F;
+    3. each ``age`` is a whole number, 0 or more, read by its value, so ``55.0`` is 55;
+    4. no ``sex`` and ``age`` have two lines;
+    5. each ``mort_rate`` is a number from 0 to 1, a probability.
     """
-    return pivot_table(mort_table_file, "mort_rate", True)           # noqa: F821
+    name = mort_table_file                                           # noqa: F821
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    for column in ("sex", "age", "mort_rate"):
+        if column not in table.columns:
+            raise ValueError(f"{name} has no {column} column")
+    if len(table) == 0:
+        raise ValueError(f"{name} holds no line of rates")
+
+    def lines(bad):
+        return (table.index[bad] + 2).tolist()
+
+    bad = lines(~table["sex"].isin(("M", "F")))
+    if bad:
+        raise ValueError(f"{name}: sex must be M or F; it is not on line {bad}")
+    ages = pd.to_numeric(table["age"], errors="coerce")              # noqa: F821
+    bad = lines(~((ages % 1 == 0) & (ages >= 0) & (ages < 2.0 ** 53)))
+    if bad:
+        raise ValueError(f"{name}: age must be a whole number below 2**53, 0 or more; it "
+                         f"is not on line {bad}")
+    table = table.assign(age=ages.astype("int64"))
+    faults = [f"{sex}, {age} is on lines {(g.index + 2).tolist()}"
+              for (sex, age), g in table.groupby(["sex", "age"]) if len(g) > 1]
+    if faults:
+        raise ValueError(f"{name}: each sex and age must have one line; "
+                         + "; ".join(faults))
+    rates = pd.to_numeric(table["mort_rate"], errors="coerce")       # noqa: F821
+    bad = lines(~((rates >= 0) & (rates <= 1)))
+    if bad:
+        raise ValueError(f"{name}: mort_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    return table.set_index(["sex", "age"]).sort_index()
 
 
 def itt_inception_table():
-    """ITT claim-payment inception rates, read from *itt_inception_table.csv*.
+    """ITT claim-payment inception rates, read from *itt_inception_table.csv*, checked.
 
     Annual rates per life in ``healthy``, by sex and pivot age.  Shaped as a **claim
     payment** inception rate — the quantity a real disability basis publishes per
     deferred period — so a sickness spell that recovers inside the *franchise* never
     leaves ``healthy`` and no separate "sick, not yet in payment" state is needed.  The
     shipped rates are the *franchise* 90 days column; :func:`franchise_table` scales them
-    to the other four.  Every value is **[std]**.  :mod:`~.ADE_FR_S`'s reader's value, once
-    :func:`pivot_table` has checked the table.
+    to the other four.  Every value is **[std]**.
+
+    :mod:`~.ADE_FR_S`'s reader's value, ``sex`` and ``age`` its index, sorted, held to the
+    rules of :func:`mort_table`, its column ``itt_inception_rate``, in the same order and
+    the same words.
     """
-    return pivot_table(itt_inception_file, "itt_inception_rate", True)  # noqa: F821
+    name = itt_inception_file                                        # noqa: F821
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    for column in ("sex", "age", "itt_inception_rate"):
+        if column not in table.columns:
+            raise ValueError(f"{name} has no {column} column")
+    if len(table) == 0:
+        raise ValueError(f"{name} holds no line of rates")
+
+    def lines(bad):
+        return (table.index[bad] + 2).tolist()
+
+    bad = lines(~table["sex"].isin(("M", "F")))
+    if bad:
+        raise ValueError(f"{name}: sex must be M or F; it is not on line {bad}")
+    ages = pd.to_numeric(table["age"], errors="coerce")              # noqa: F821
+    bad = lines(~((ages % 1 == 0) & (ages >= 0) & (ages < 2.0 ** 53)))
+    if bad:
+        raise ValueError(f"{name}: age must be a whole number below 2**53, 0 or more; it "
+                         f"is not on line {bad}")
+    table = table.assign(age=ages.astype("int64"))
+    faults = [f"{sex}, {age} is on lines {(g.index + 2).tolist()}"
+              for (sex, age), g in table.groupby(["sex", "age"]) if len(g) > 1]
+    if faults:
+        raise ValueError(f"{name}: each sex and age must have one line; "
+                         + "; ".join(faults))
+    rates = pd.to_numeric(table["itt_inception_rate"], errors="coerce")  # noqa: F821
+    bad = lines(~((rates >= 0) & (rates <= 1)))
+    if bad:
+        raise ValueError(f"{name}: itt_inception_rate must be a number from 0 to 1; it is "
+                         f"not on line {bad}")
+    return table.set_index(["sex", "age"]).sort_index()
 
 
 def itt_termination_table():
-    """The three ITT exit rates by claim duration year, from *itt_termination_table.csv*.
+    """The three ITT exit rates by claim year, from *itt_termination_table.csv*, checked.
 
     Annual recovery, transition-to-IPT and death-in-claim rates.  Three columns rather
     than one because ITT has three competing exits and they move in opposite directions
@@ -513,11 +567,55 @@ def itt_termination_table():
     IPT transition rises 0.02 to 0.12.  Short claims mostly recover and long claims mostly
     consolidate, which is the qualitative structure of any disability termination basis
     and the reason the in-claim population needs a duration dimension at all.  The values
-    are **[std]** proxies with no French anchor.  :mod:`~.ADE_FR_S`'s reader's value, once
-    :func:`year_table` has checked the table.
+    are **[std]** proxies with no French anchor.
+
+    :mod:`~.ADE_FR_S`'s reader's value, ``claim_duration_year`` its index, sorted.  Every
+    year past the last is read at the last.  The rules, each over the whole table, the first
+    that fails raising ``ValueError`` and naming the missing column or the lines, the header
+    line 1:
+
+    1. ``claim_duration_year`` and the three rates' columns are present;
+    2. each year is a whole number, read by its value;
+    3. the years run from 1, one line a year, without a gap or a repeat, every fault named
+       in one message;
+    4. each rate is a number from 0 to 1, a probability.
     """
-    return year_table(itt_termination_file, "claim_duration_year",   # noqa: F821
-                      ("itt_recovery_rate", "itt_to_ipt_rate", "itt_mort_rate"))
+    name = itt_termination_file                                      # noqa: F821
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    exits = ("itt_recovery_rate", "itt_to_ipt_rate", "itt_mort_rate")
+    for column in ("claim_duration_year", *exits):
+        if column not in table.columns:
+            raise ValueError(f"{name} has no {column} column")
+
+    def lines(bad):
+        return (table.index[bad] + 2).tolist()
+
+    years = pd.to_numeric(table["claim_duration_year"], errors="coerce")  # noqa: F821
+    years = years.astype("float64")
+    bad = lines(~((years % 1 == 0) & (years.abs() < 2.0 ** 53)))
+    if bad:
+        raise ValueError(f"{name}: claim_duration_year must be a whole number below 2**53; "
+                         f"it is not on line {bad}")
+    years = years.astype("int64")
+    faults = [f"claim_duration_year {y}, {'below 1, is' if y < 1 else 'repeats'} on lines "
+              f"{lines(years == y)}"
+              for y in sorted(set(years[(years < 1) | years.duplicated()].tolist()))]
+    held = [0, *sorted({y for y in years.tolist() if y >= 1})]
+    for low, high in zip(held, held[1:]):
+        if high > low + 1:
+            faults.append(f"no line holds claim_duration_year {low + 1}"
+                          + (f" to {high - 1}" if high > low + 2 else ""))
+    if faults or held == [0]:
+        raise ValueError(f"{name}: the years must run from 1, one line a year, without a "
+                         f"gap or a repeat; " + ("; ".join(faults) or "no line holds one"))
+    for column in exits:
+        rates = pd.to_numeric(table[column], errors="coerce")        # noqa: F821
+        bad = lines(~((rates >= 0) & (rates <= 1)))
+        if bad:
+            raise ValueError(f"{name}: {column} must be a number from 0 to 1; it is not on "
+                             f"line {bad}")
+    return table.assign(claim_duration_year=years).set_index(
+        "claim_duration_year").sort_index()
 
 
 def franchise_table():
@@ -563,7 +661,7 @@ def franchise_table():
 
 
 def lapse_table():
-    """*Résiliation* rates by policy year, read from *lapse_table.csv*.
+    """*Résiliation* rates by policy year, read from *lapse_table.csv*, checked.
 
     The loi Lemoine substitution decrement, and the behavioural heart of the product:
     4 % in year 1, 12 % in years 2 and 3, 10 %, then a 7 % ultimate.  Materially higher
@@ -571,14 +669,49 @@ def lapse_table():
     borrower may cancel *à tout moment* and the insurer must remind them annually.  The
     shape is a reading of the statutory mechanics rather than of data: the published
     French series are counts of substitution *requests*, not portfolio lapse rates, so
-    the whole table is **[std]**.  :mod:`~.ADE_FR_S`'s reader's value, once
-    :func:`year_table` has checked the table.
+    the whole table is **[std]**.
+
+    :mod:`~.ADE_FR_S`'s reader's value, ``policy_year`` its index, sorted, held to the rules
+    of :func:`itt_termination_table`, its key ``policy_year`` and its one rate
+    ``lapse_rate``, in the same order and the same words.
     """
-    return year_table(lapse_table_file, "policy_year", ("lapse_rate",))  # noqa: F821
+    name = lapse_table_file                                          # noqa: F821
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    for column in ("policy_year", "lapse_rate"):
+        if column not in table.columns:
+            raise ValueError(f"{name} has no {column} column")
+
+    def lines(bad):
+        return (table.index[bad] + 2).tolist()
+
+    years = pd.to_numeric(table["policy_year"], errors="coerce")     # noqa: F821
+    years = years.astype("float64")
+    bad = lines(~((years % 1 == 0) & (years.abs() < 2.0 ** 53)))
+    if bad:
+        raise ValueError(f"{name}: policy_year must be a whole number below 2**53; it is "
+                         f"not on line {bad}")
+    years = years.astype("int64")
+    faults = [f"policy_year {y}, {'below 1, is' if y < 1 else 'repeats'} on lines "
+              f"{lines(years == y)}"
+              for y in sorted(set(years[(years < 1) | years.duplicated()].tolist()))]
+    held = [0, *sorted({y for y in years.tolist() if y >= 1})]
+    for low, high in zip(held, held[1:]):
+        if high > low + 1:
+            faults.append(f"no line holds policy_year {low + 1}"
+                          + (f" to {high - 1}" if high > low + 2 else ""))
+    if faults or held == [0]:
+        raise ValueError(f"{name}: the years must run from 1, one line a year, without a "
+                         f"gap or a repeat; " + ("; ".join(faults) or "no line holds one"))
+    rates = pd.to_numeric(table["lapse_rate"], errors="coerce")      # noqa: F821
+    bad = lines(~((rates >= 0) & (rates <= 1)))
+    if bad:
+        raise ValueError(f"{name}: lapse_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    return table.assign(policy_year=years).set_index("policy_year").sort_index()
 
 
 def crd_rate_table():
-    """The CRD-basis premium scale by attained age, from *crd_rate_table.csv*.
+    """The CRD-basis premium scale by attained age, from *crd_rate_table.csv*, checked.
 
     Annual rates applied to the *capital restant dû* at each policy anniversary, used
     only when ``premium_basis = capital_restant_du``.  A tariff, not a decrement, and
@@ -587,10 +720,490 @@ def crd_rate_table():
     which one contract on this basis guarantees for the whole term [S2] and is **[std]** for
     the others, so a contract in force reads one scale at every anniversary, the last before
     the valuation date among them, and this file must be the scale it pays on now
-    (``products/assurance_emprunteur/model-sec.md``).  :mod:`~.ADE_FR_S`'s reader's value,
-    once :func:`pivot_table` has checked the table.
+    (``products/assurance_emprunteur/model-sec.md``).
+
+    :mod:`~.ADE_FR_S`'s reader's value, ``age`` its index, sorted, held to the rules of
+    :func:`mort_table` but the sex's, its key ``age`` and its column ``crd_rate``, an annual
+    premium as a share of the balance, in the same order and the same words.
     """
-    return pivot_table(crd_rate_file, "crd_rate", False)             # noqa: F821
+    name = crd_rate_file                                             # noqa: F821
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    for column in ("age", "crd_rate"):
+        if column not in table.columns:
+            raise ValueError(f"{name} has no {column} column")
+    if len(table) == 0:
+        raise ValueError(f"{name} holds no line of rates")
+
+    def lines(bad):
+        return (table.index[bad] + 2).tolist()
+
+    ages = pd.to_numeric(table["age"], errors="coerce")              # noqa: F821
+    bad = lines(~((ages % 1 == 0) & (ages >= 0) & (ages < 2.0 ** 53)))
+    if bad:
+        raise ValueError(f"{name}: age must be a whole number below 2**53, 0 or more; it "
+                         f"is not on line {bad}")
+    table = table.assign(age=ages.astype("int64"))
+    faults = [f"{age} is on lines {(g.index + 2).tolist()}"
+              for age, g in table.groupby("age") if len(g) > 1]
+    if faults:
+        raise ValueError(f"{name}: each age must have one line; " + "; ".join(faults))
+    rates = pd.to_numeric(table["crd_rate"], errors="coerce")        # noqa: F821
+    bad = lines(~((rates >= 0) & (rates <= 1)))
+    if bad:
+        raise ValueError(f"{name}: crd_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    return table.set_index("age").sort_index()
+
+
+def rate_age_first():
+    """The first attained age the arrays of rates by age hold, ``rate_age_min``, checked.
+
+    18 as shipped, ``Projection``'s ``issue_age_min``, the least attained age a point the
+    contract admits can have.  ``Projection``'s three cells that read the arrays ask it and
+    :func:`rate_age_last` first, and refuse an age outside the two, naming the point.  The
+    two are refused unless they are whole numbers, 0 or more and below 1,000, the first no
+    more than the last: they size the three arrays, :func:`mort_table_array`,
+    :func:`itt_inception_table_array` and :func:`crd_rate_table_array`.
+    """
+    low, high = rate_age_min, rate_age_max                           # noqa: F821
+    if not (low >= 0 and low % 1 == 0 and high % 1 == 0 and low <= high < 1000):
+        raise ValueError(
+            f"rate_age_min and rate_age_max must be whole numbers, 0 <= rate_age_min <= "
+            f"rate_age_max < 1000; they are {float(low)} and {float(high)}")
+    return int(low)
+
+
+def rate_age_last():
+    """The last attained age the arrays of rates by age hold, ``rate_age_max``, checked as
+    :func:`rate_age_first` checks the two.
+
+    98 as shipped, the attained age of the last month of the longest loan taken at the
+    greatest age, ``issue_age_max + (loan_term_max - 1) // 12`` of ``Projection``'s bounds.
+    """
+    rate_age_first()
+    return int(rate_age_max)                                         # noqa: F821
+
+
+def mort_table_array():
+    """The healthy-life annual mortality rates by sex and attained age, interpolated from
+    *mort_table.csv*: float64 [sex, age].
+
+    Row ``s`` is a sex, M 0 and F 1, and column ``x - rate_age_first()`` the attained age
+    ``x``, to :func:`rate_age_last`, so that no column is of an age no contract reaches.
+    Each element is :mod:`~.ADE_FR_S`'s rate at its age, made as its cells makes it, on
+    Python floats, to the last bit: linear between the two pivot ages about ``x``,
+    ``r_lo + (r_hi - r_lo) (x - lo) / (hi - lo)``, and the first or the last pivot's outside
+    them.  A sex the file does not hold is a row of NaN, which no formula reads,
+    :func:`model_point_table` having refused each point of it.  ``Projection.mort_rate``
+    alone reads it.
+    """
+    first, last = rate_age_first(), rate_age_last()
+    table = mort_table()
+    rates = pd.to_numeric(table["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    keys = table.index.tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for s in range(2):
+        ages = [int(age) for sex, age in keys if sex == ("M", "F")[s]]
+        held = [float(rates[i]) for i in range(len(keys)) if keys[i][0] == ("M", "F")[s]]
+        for x in range(first, last + 1 if ages else first):
+            if x <= ages[0]:
+                r = held[0]
+            elif x >= ages[-1]:
+                r = held[-1]
+            else:
+                j = max(i for i in range(len(ages)) if ages[i] <= x)
+                r = held[j] + ((held[j + 1] - held[j]) * (x - ages[j])
+                               / (ages[j + 1] - ages[j]))
+            out[s, x - first] = r
+    return out
+
+
+def itt_inception_table_array():
+    """The annual ITT inception rates by sex and attained age, interpolated from
+    *itt_inception_table.csv*, on the 90-day *franchise*: float64 [sex, age].
+
+    Laid out, interpolated and padded as :func:`mort_table_array` is, and read by
+    ``Projection.itt_inception_rate`` alone, which floors, scales and caps it.
+    """
+    first, last = rate_age_first(), rate_age_last()
+    table = itt_inception_table()
+    rates = pd.to_numeric(table["itt_inception_rate"])               # noqa: F821
+    rates = rates.to_numpy(dtype="float64")
+    keys = table.index.tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for s in range(2):
+        ages = [int(age) for sex, age in keys if sex == ("M", "F")[s]]
+        held = [float(rates[i]) for i in range(len(keys)) if keys[i][0] == ("M", "F")[s]]
+        for x in range(first, last + 1 if ages else first):
+            if x <= ages[0]:
+                r = held[0]
+            elif x >= ages[-1]:
+                r = held[-1]
+            else:
+                j = max(i for i in range(len(ages)) if ages[i] <= x)
+                r = held[j] + ((held[j + 1] - held[j]) * (x - ages[j])
+                               / (ages[j + 1] - ages[j]))
+            out[s, x - first] = r
+    return out
+
+
+def crd_rate_table_array():
+    """The annual premium rates on the *capital restant dû* by attained age, interpolated
+    from *crd_rate_table.csv*: float64 [age].
+
+    Column ``x - rate_age_first()`` is the attained age ``x``, interpolated and held flat as
+    :func:`mort_table_array` is; the scale has no sex, and no padding.
+    ``Projection.crd_rate`` alone reads it, on the points whose premium is a rate on the
+    balance, so a block with none asks for no scale.
+    """
+    first, last = rate_age_first(), rate_age_last()
+    table = crd_rate_table()
+    rates = pd.to_numeric(table["crd_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    ages = [int(age) for age in table.index]
+    held = [float(rates[i]) for i in range(len(ages))]
+    out = np.zeros(last - first + 1)                                 # noqa: F821
+    for x in range(first, last + 1):
+        if x <= ages[0]:
+            r = held[0]
+        elif x >= ages[-1]:
+            r = held[-1]
+        else:
+            j = max(i for i in range(len(ages)) if ages[i] <= x)
+            r = held[j] + ((held[j + 1] - held[j]) * (x - ages[j])
+                           / (ages[j + 1] - ages[j]))
+        out[x - first] = r
+    return out
+
+
+def itt_termination_last_year():
+    """The last claim year *itt_termination_table.csv* gives rates for, at which every later
+    one is read, :mod:`~.ADE_FR_S`'s ``tbl.index.max()``: 3 as shipped, the year the
+    1 095-day cap falls in."""
+    return int(itt_termination_table().index.max())
+
+
+def itt_recovery_rate_array():
+    """The annual recovery rates out of ITT by claim year, from *itt_termination_table.csv*:
+    float64 [claim year], element ``y - 1`` the claim year ``y``.
+
+    The years run from 1 without a gap, which :func:`itt_termination_table` checks, so the
+    array holds a row of the file an element, and no padding.  ``Projection`` reads the
+    three exits at :func:`itt_termination_last_year` from there on.
+    """
+    table = itt_termination_table()
+    return pd.to_numeric(table["itt_recovery_rate"]).to_numpy(       # noqa: F821
+        dtype="float64")
+
+
+def itt_to_ipt_rate_array():
+    """The annual rates of transition from ITT to IPT by claim year: float64 [claim year],
+    laid out as :func:`itt_recovery_rate_array` is."""
+    table = itt_termination_table()
+    return pd.to_numeric(table["itt_to_ipt_rate"]).to_numpy(         # noqa: F821
+        dtype="float64")
+
+
+def itt_mort_rate_array():
+    """The annual mortality rates in ITT by claim year: float64 [claim year], laid out as
+    :func:`itt_recovery_rate_array` is."""
+    table = itt_termination_table()
+    return pd.to_numeric(table["itt_mort_rate"]).to_numpy(           # noqa: F821
+        dtype="float64")
+
+
+def lapse_last_year():
+    """The last policy year *lapse_table.csv* gives a rate for, at which every later one is
+    read, :mod:`~.ADE_FR_S`'s ``tbl.index.max()``: 5 as shipped."""
+    return int(lapse_table().index.max())
+
+
+def lapse_table_array():
+    """The annual *résiliation* rates by policy year, from *lapse_table.csv*: float64
+    [policy year], element ``y - 1`` the policy year ``y``, which run from 1 without a gap,
+    so that the array holds a row of the file an element, and no padding.
+    ``Projection.lapse_rate_base`` alone reads it."""
+    return pd.to_numeric(lapse_table()["lapse_rate"]).to_numpy(      # noqa: F821
+        dtype="float64")
+
+
+def itt_dur_max():
+    """The longest claim duration :func:`pols_itt_dur_init_array` holds: the months of
+    ``itt_max_days_max``, the longest ITT cap the contract admits, 36 as shipped.
+
+    The Reference is ``Projection``'s ``itt_max_days_max``, 1 095, held here too, since the
+    claims are tabled here and this Space cannot see that one; it is refused unless it is a
+    whole number of days, from 0 to 36 525, a hundred years, and rounded as each point's cap
+    is (:func:`itt_max_months`).
+    """
+    days = itt_max_days_max                                          # noqa: F821
+    if not (days >= 0 and days <= 36525 and days % 1 == 0):
+        raise ValueError(f"itt_max_days_max must be a whole number of days, from 0 to "
+                         f"36525, not {float(days)}")
+    return int(round(days * 12.0 / 365.25))
+
+
+def itt_dur_init_max():
+    """The longest claim duration at which each model point brings a claim in ITT payment,
+    0 where it brings none: int64 [point].
+
+    The largest ``z`` of the point's lines in *inforce_cohorts_sec.csv*.
+    ``Projection.itt_dur_live`` reads it on a point in force, for the oldest claim a month
+    can hold.
+    """
+    labels = model_point_table().index.tolist()
+    longest = {}
+    for p, z in inforce_cohorts().index.tolist():
+        longest[p] = max(longest.get(p, 0), z)
+    out = np.zeros(len(labels), dtype="int64")                       # noqa: F821
+    for i in range(len(labels)):
+        out[i] = longest.get(labels[i], 0)
+    return out
+
+
+def pols_itt_dur_init_array():
+    """The claims in ITT payment by model point and claim duration, from
+    *inforce_cohorts_sec.csv*: float64 [point, z].
+
+    Element ``[i, z]`` is the share of point ``i``'s count at claim duration ``z``, the
+    points in the table's order, and 0.0 where the file, which :func:`inforce_cohorts`
+    checks, has no line, as on every point not yet in force.  Its columns run to
+    :func:`itt_dur_max`, whatever the file holds; a line past it is on a point whose own cap
+    is past it, which ``Projection.proj_len`` refuses, and is held nowhere.  Column 0, no
+    claim duration, holds NaN, which no formula reads: ``Projection.pols_itt_dur_init``
+    reads a duration from 1 to the point's cap.
+    """
+    last = itt_dur_max()
+    shares = inforce_cohorts()
+    labels = model_point_table().index.tolist()
+    position = {}
+    for i in range(len(labels)):
+        position[labels[i]] = i
+    out = np.zeros((len(labels), last + 1))                          # noqa: F821
+    out[:, 0] = np.nan                                               # noqa: F821
+    for (p, z), share in zip(shares.index.tolist(), shares.tolist()):
+        if z <= last:
+            out[position[p], z] = share
+    return out
+
+
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes it.
+    :func:`model_point_table` has read each label by its value, so that one written ``3.0``
+    is 3, and has refused one that is not a whole number below ``2**53``.
+    """
+    return model_point_table().index.to_numpy(dtype="int64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, 0 or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size, so
+    a duration written ``60.0`` is the int 60.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def pols_healthy_init():
+    """The share of each model point's count in health at the start of month 0: float64
+    [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["pols_healthy_init"]).to_numpy(dtype="float64")
+
+
+def pols_ipt_init():
+    """The share of each model point's count in IPT payment at the start of month 0: float64
+    [point]."""
+    return pd.to_numeric(model_point_table()["pols_ipt_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def entry_age():
+    """The age at adhesion of every model point: int64 [point].
+
+    :func:`model_point_table` has held it, as ``loan_term_months``, ``franchise_days``,
+    ``itt_max_days`` and the three cover-end ages, to a whole number, 0 or more and below
+    ``2**53``, so an age written ``52.0`` is the int 52.
+    """
+    ages = pd.to_numeric(model_point_table()["entry_age"])           # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def sex_code():
+    """The row of the mortality and the inception arrays each model point's ``sex`` selects:
+    int64 [point], 0 for M and 1 for F.
+
+    The key :mod:`~.ADE_FR_S` reads the two tables by, numbered as :func:`mort_table_array`
+    and :func:`itt_inception_table_array` number the two, whatever the order of the files.
+    :func:`model_point_table` has refused any other, and one a table does not rate.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def capital_initial():
+    """The capital borrowed of every model point, at adhesion: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["capital_initial"]).to_numpy(dtype="float64")
+
+
+def loan_rate_annual():
+    """The nominal annual rate of every model point's loan: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["loan_rate_annual"]).to_numpy(dtype="float64")
+
+
+def loan_term_months():
+    """The term of every model point's loan, in months from adhesion: int64 [point]."""
+    months = pd.to_numeric(model_point_table()["loan_term_months"])  # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def quotite():
+    """The insured share of every model point's loan: float64 [point]."""
+    return pd.to_numeric(model_point_table()["quotite"]).to_numpy(   # noqa: F821
+        dtype="float64")
+
+
+def is_prem_on_crd():
+    """1 where a model point's ``premium_basis`` is ``capital_restant_du``, a rate on the
+    balance owed, 0 where ``capital_initial``: int64 [point].
+
+    :mod:`~.ADE_FR_S`'s comparison, ``premium_basis() == "capital_initial"``, made element
+    by element; :func:`model_point_table` has refused any other basis.
+    """
+    bases = model_point_table()["premium_basis"].tolist()
+    out = np.zeros(len(bases), dtype="int64")                        # noqa: F821
+    for i in range(len(bases)):
+        out[i] = 0 if bases[i] == "capital_initial" else 1
+    return out
+
+
+def premium_rate_annual():
+    """The annual premium rate on the capital borrowed of every model point: float64
+    [point].
+
+    NaN where the column is blank or holds text, which :func:`model_point_table` accepts of
+    a point whose premium is a rate on the balance alone, on which no formula reads it.
+    """
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["premium_rate_annual"], errors="coerce").to_numpy(
+            dtype="float64")
+
+
+def indemnity_ratio():
+    """The share of the *échéance* each model point's indemnity pays: float64 [point].
+
+    1.0 where ``indemnity_basis`` is ``forfaitaire``, and ``income_loss_ratio`` where
+    ``indemnitaire``, as :mod:`~.ADE_FR_S`'s cells reads the two columns, whatever the ratio
+    says on the first basis; :func:`model_point_table` has refused any other basis.
+    """
+    table = model_point_table()
+    bases = table["indemnity_basis"].tolist()
+    ratios = pd.to_numeric(table["income_loss_ratio"], errors="coerce")  # noqa: F821
+    ratios = ratios.tolist()
+    out = np.zeros(len(bases))                                       # noqa: F821
+    for i in range(len(bases)):
+        out[i] = 1.0 if bases[i] == "forfaitaire" else ratios[i]
+    return out
+
+
+def income_loss_ratio():
+    """The ``income_loss_ratio`` of every model point: float64 [point].
+
+    NaN where the column is blank or holds text, which :func:`model_point_table` accepts of
+    a *forfaitaire* point alone.  No formula reads it: :func:`indemnity_ratio` has it on the
+    points it decides.
+    """
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["income_loss_ratio"], errors="coerce").to_numpy(
+            dtype="float64")
+
+
+def franchise_days():
+    """The *franchise* of every model point, in days: int64 [point]."""
+    days = pd.to_numeric(model_point_table()["franchise_days"])      # noqa: F821
+    return days.to_numpy(dtype="int64")
+
+
+def franchise_factor():
+    """The multiplier on the inception rate of every model point's *franchise*, from
+    *franchise_table.csv*: float64 [point].
+
+    The row of the point's ``franchise_days``, which :func:`model_point_table` has held to
+    one the file has, whatever the order of its lines.
+    """
+    days = pd.to_numeric(model_point_table()["franchise_days"])      # noqa: F821
+    factors = pd.to_numeric(franchise_table()["franchise_factor"])   # noqa: F821
+    return factors.loc[days.astype("int64")].to_numpy(dtype="float64")
+
+
+def itt_max_days():
+    """The ITT cap of every model point, in days: int64 [point]."""
+    days = pd.to_numeric(model_point_table()["itt_max_days"])        # noqa: F821
+    return days.to_numpy(dtype="int64")
+
+
+def itt_max_months():
+    """The ITT cap of every model point, in whole months: int64 [point].
+
+    :mod:`~.ADE_FR_S`'s ``int(round(itt_max_days x 12 / 365.25))``, made once here, by
+    Python's ``round``, which rounds a half to the even month: 36 at 1 095 days, and 1 at
+    16, the fewest days :func:`model_point_table` accepts.
+    """
+    days = pd.to_numeric(model_point_table()["itt_max_days"])        # noqa: F821
+    days = days.tolist()
+    out = np.zeros(len(days), dtype="int64")                         # noqa: F821
+    for i in range(len(days)):
+        out[i] = int(round(days[i] * 12.0 / 365.25))
+    return out
+
+
+def is_ipt_capital():
+    """1 where a model point's ``ipt_benefit_basis`` is ``crd``, IPT paid as one capital, 0
+    where ``echeance``, a state paid monthly: int64 [point].
+
+    :mod:`~.ADE_FR_S`'s comparison, ``ipt_benefit_basis() == "crd"``, made element by
+    element; :func:`model_point_table` has refused any other basis.
+    """
+    bases = model_point_table()["ipt_benefit_basis"].tolist()
+    out = np.zeros(len(bases), dtype="int64")                        # noqa: F821
+    for i in range(len(bases)):
+        out[i] = 1 if bases[i] == "crd" else 0
+    return out
+
+
+def deces_end_age():
+    """The age at which every model point's Décès guarantee ceases: int64 [point]."""
+    ages = pd.to_numeric(model_point_table()["deces_end_age"])       # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def ptia_end_age():
+    """The age at which every model point's PTIA guarantee ceases: int64 [point]."""
+    ages = pd.to_numeric(model_point_table()["ptia_end_age"])        # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def itt_ipt_end_age():
+    """The age at which every model point's ITT and IPT guarantees cease: int64 [point]."""
+    ages = pd.to_numeric(model_point_table()["itt_ipt_end_age"])     # noqa: F821
+    return ages.to_numpy(dtype="int64")
 
 
 # ---------------------------------------------------------------------------
@@ -614,4 +1227,12 @@ crd_rate_file = "crd_rate_table.csv"
 
 future_horizon_mth = 120
 
+rate_age_min = 18.0
+
+rate_age_max = 98.0
+
+itt_max_days_max = 1095.0
+
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

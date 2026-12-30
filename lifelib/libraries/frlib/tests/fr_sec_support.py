@@ -1553,6 +1553,58 @@ def _ade_cohorts(s_model, table):
     return pd.DataFrame(rows, columns=["point_id", "z", "pols_itt_dur_init"])
 
 
+def _ade_totals(name, args):
+    """``ADE_FR_S``'s keys as ``ADE_FR_SEC`` takes them at stage ``"EC"`` (R9, R12).
+
+    S's ``claims(t, kind=None)`` and ``pv_claims(kind=None)`` are cached under ``(t, None)``
+    and ``None`` where S asks for a total, which its ``liability_cf`` and its ``pv_outgo``
+    do: SEC's code ``ALL``, as ``TD_FR_SEC``'s is (:func:`_td_claims_total`).  Every other
+    cell's arguments pass as they are, S's timings and kinds among them, which
+    :func:`codes` maps, and so does every other key of the two, SEC's own codes among them.
+    """
+    if name in ("claims", "pv_claims") and args[-1:] == (None,):
+        return (*args[:-1], "ALL")
+    return args
+
+
+# ADE_FR_SEC's cells of a code: the count's three timings, and the claims' six kinds and
+# their total.  No formula reads the count at BEF_DECR nor at AFT_DECR; liability_cf reaches
+# every kind, through the total, ALL, which S spells claims(t), its kind None.
+_ADE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_DECR"),
+              "claims": ("DEATH", "PTIA", "ITT", "IPT", "LAPSE", "MATURITY", "ALL")}
+
+
+def _ade_c4_also(proj):
+    """What C4 compares of an ``ADE_FR_SEC`` point beyond its full sweep: every cell of
+    :data:`_ADE_CODED` at every code it takes, and the claims in ITT payment, before the
+    transfer and after it, at every claim duration of their caches, 0 and those past a
+    shorter cap among them, in every month ``t = 0 .. proj_len()``; every cell of a claim
+    duration at each a claim can reach, with the survival of a claim not begun and the
+    opening share at none; the loan's balance at every instalment, and its annuity, which a
+    loan at a rate near 0 alone reads, over every number of them; and the present value of
+    each kind and of the total.
+    """
+    longest = proj.data.itt_dur_max()
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _ADE_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+        for z in range(longest + 1):
+            proj.pols_itt_dur(t, z)
+            proj.pols_itt_dur_raw(t, z)
+    for name, cells in proj.cells.items():
+        if tuple(cells.parameters) == ("z",):
+            for z in range(1, longest + 1):
+                cells(z)
+    proj.itt_surv(0)
+    proj.pols_itt_dur_init(0)
+    for k in range(proj.loan_term_months() + 1):
+        proj.crd(k)
+        proj.loan_annuity(k)
+    for name in _ADE_CODED["claims"]:
+        proj.pv_claims(_code_of(proj, name))
+
+
 def _euro_ages_and_total(name, args):
     """``Euro_FR_S``'s keys as ``Euro_FR_SEC`` takes them at stage ``"EC"`` (R9, R12, R15).
 
@@ -1770,16 +1822,30 @@ SEC_SPECS: dict[str, SecSpec] = {
     # states, which every S month reaches at the shipped References.
     #
     # T1 holds on ADE at any count: neither model charges acquisition, and every flow is a
-    # count times an amount per policy.  It skips two S cells besides the default three,
+    # count times an amount per policy.  It skips five S cells besides the default three:
     # status and claim_duration_months, which the opening state replaces and which are
-    # healthy and 0 on every twin T1 compares.
+    # healthy and 0 on every twin T1 compares; and the three that return a month's claims in
+    # a list, itt_cohorts and itt_cohorts_raw, and the four rates a claim is aged by in
+    # lists, itt_rate_vectors, which no compiled cell can return.  SEC holds each element in
+    # a cell, pols_itt_dur(t, z), pols_itt_dur_raw(t, z) and the rates' own cells at z, and
+    # test_assurance_emprunteur_fr_sec.py holds every element S's lists hold to its cell.
     #
-    # Phase 2 sizes its caches from the contract:
-    #   t 0..540: a loan of loan_term_max, 420 months, future_horizon_mth, 120, after the
-    #     valuation date, a frame of 540, and its month after, which the roll-forward reads;
-    #   z 1..36, itt_max_days_max, 1,095 days, in months; and the loan's time point 0..420;
-    #   ages 18..98, a loan of 420 months from issue_age_max, 64, the oldest; and policy
-    #     years 1..35.
+    # At stage EC (M4), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # DEATH to MATURITY, which codes maps, and its claims(t, None) and pv_claims(None) keys
+    # are SEC's code ALL, the spec's twin_arg_map, _ade_totals.  S's label accessors stay
+    # S's, called by reporting and T1 alone, each returning the column of its own name:
+    # policy_id(), sex(), premium_basis(), indemnity_basis() and ipt_benefit_basis(), whose
+    # decodes, sex_code(), is_prem_on_crd(), indemnity_ratio() and is_ipt_capital(), the
+    # formulas read instead.  Every other S cell is SEC's, at S's arguments.  C4's also,
+    # _ade_c4_also, asks what no cell of a month does.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..541: a loan of loan_term_max, 420 months, future_horizon_mth, 120, after the
+    #     valuation date, a frame of 540, the month after it, and one more, which that
+    #     month's roll-forward reads, and the claims by month and duration run to them;
+    #   z 0..36, itt_max_days_max, 1,095 days, in months; and the loan's time point 0..420;
+    #   ages 18..98, a loan of 420 months from issue_age_max, 64, the oldest, and policy
+    #     years 1..35, which index Data's arrays and size no cache.
     # proj_len() refuses an age at adhesion outside issue_age_min to issue_age_max, a loan
     # outside loan_term_min to loan_term_max, an ITT cap above itt_max_days_max, a loan that
     # outlives its death cover and a point at or past its loan's expiry, each naming the
@@ -1793,8 +1859,11 @@ SEC_SPECS: dict[str, SecSpec] = {
         future=((12, 13),),
         state=_ADE_STATE,
         twin_state=_ADE_TWIN_STATE,
-        exempt=frozenset({"status", "claim_duration_months"}),
+        exempt=frozenset({"status", "claim_duration_months", "itt_cohorts",
+                          "itt_cohorts_raw", "itt_rate_vectors"}),
         companions={"inforce_cohorts_sec.csv": _ade_cohorts},
+        twin_arg_map=_ade_totals,
+        c4_also=_ade_c4_also,
     ),
 }
 

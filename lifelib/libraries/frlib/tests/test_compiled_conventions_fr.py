@@ -1563,7 +1563,10 @@ GUARD_TEST = "test_the_sums_bits_skip_only_where_sum_adds_left_to_right"
 # non-zero in a month, left to right is sum()'s float on any Python, and its test takes no
 # guard.  Euro's follow, from its C step (M12): its claims' total, of two kinds, is sum()'s
 # float of them on any Python too, which its test holds before the guard, and the kinds are
-# S's to the last bit only where the mean account's sum is, which it holds after.
+# S's to the last bit only where the mean account's sum is, which it holds after.  ADE's are
+# the third, from its C step (M4): the healthy lives are what the exits from ITT, each a sum
+# over the claims, leave, so little of a projection is S's to the last bit where they are
+# not, and its twins are held to 1e-9 there.
 HELD_BEFORE_THE_GUARD = {
     "temporaire_deces": {
         GUARD_TEST: 1,
@@ -1576,6 +1579,12 @@ HELD_BEFORE_THE_GUARD = {
         "test_a_point_valued_inside_its_policy_year": 6,
         GUARD_TEST: 1,
         "test_the_all_total_is_s_total_bit_for_bit": 2,
+        "test_the_sums_are_s_sums_bit_for_bit": 2,
+    },
+    "assurance_emprunteur": {
+        "test_every_twin_issued_now_is_s_bit_for_bit": 5,
+        "test_expense_inflation_runs_on_the_valuation_clock": 5,
+        GUARD_TEST: 1,
         "test_the_sums_are_s_sums_bit_for_bit": 2,
     },
 }

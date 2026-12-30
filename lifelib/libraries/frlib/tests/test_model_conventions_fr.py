@@ -1179,6 +1179,19 @@ if not SUM_COMPENSATES:
                                   "check_pb_allocation_resid": 1e-9}
 # test_euro_s_floors_hold_exactly_where_sum_adds_left_to_right holds the floors' scope.
 
+# And there ADE_FR_S's sums round apart from ADE_FR_SEC's loops (M4).  On its ten twins
+# issued at the valuation date the exits from ITT do, by a bit in most months, and with them
+# the healthy lives, the claims and the flows, none by as much as 2e-12 relative.  Three
+# residuals T1 compares are roundings about zero: the population's and the roll-forward's,
+# which part by at most 2.3e-16 of a policy, and the benefits', by 1.1e-14 of a euro.  The
+# first two are held to 1e-11, a tenth of what their checks allow, and the third to 1e-9,
+# less than a fiftieth of the least its check allows there.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["ADE_FR_SEC"] = {"check_states_resid": 1e-11,
+                                 "check_pols_roll_fwd_resid": 1e-11,
+                                 "check_benefit_split_resid": 1e-9}
+# test_ade_s_floors_hold_exactly_where_sum_adds_left_to_right holds the floors' scope.
+
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
 # that hold where a frame ends, the cell of the fund that runs out, and the Reference of
@@ -1275,6 +1288,28 @@ def test_euro_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "Euro_FR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("Euro_FR_SEC") == EURO_FLOORS_3_11, TWIN_FLOORS
+
+
+# The floors ADE_FR_SEC takes where sum() adds left to right, and nowhere else.
+ADE_FLOORS_3_11 = {"check_states_resid": 1e-11, "check_pols_roll_fwd_resid": 1e-11,
+                   "check_benefit_split_resid": 1e-9}
+
+
+def test_ade_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``ADE_FR_SEC``'s three residuals that are roundings about
+    zero, the population's, the roll-forward's and the benefits', exactly where ``sum()``
+    adds floats left to right, as on Python 3.11, and nowhere else.
+
+    As :func:`test_td_s_floor_holds_exactly_where_sum_adds_left_to_right` holds
+    ``TD_FR_SEC``'s: from Python 3.12 the twins are ``ADE_FR_S``'s bit for bit and T1 holds
+    every cell with no floor, and where ``sum()`` does not compensate the three residuals
+    take :data:`ADE_FLOORS_3_11`, no other cell and no wider floor.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    if SUM_COMPENSATES:
+        assert "ADE_FR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("ADE_FR_SEC") == ADE_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family
