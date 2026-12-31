@@ -201,10 +201,11 @@ bucket.
 ## The rebalancing, and which support pays for it
 
 ```
-m(t)   = a(t)·A⁻(t) − E_eu⁻(t)
-arb(t) = arb_rate·|m(t)|
-E_eu   = E_eu⁻(t) + m(t)          + a(t)·V_net                     (m ≥ 0)
-E_uc   = E_uc⁻(t) − m(t) − arb(t) + (1 − a(t))·V_net
+m(t)    = a(t)·A⁻(t) − E_eu⁻(t)
+arb(t)  = arb_rate·|m(t)|
+rest(t) = max( arb(t) − [ E_uc⁻(t) − m(t) + (1 − a(t))·V_net ], 0 )   (m ≥ 0)
+E_eu    = E_eu⁻(t) + m(t) + a(t)·V_net − rest(t)
+E_uc    = E_uc⁻(t) − m(t) + (1 − a(t))·V_net − [ arb(t) − rest(t) ]
 ```
 
 in the month that **opens** a plan year, and with the roles of the two supports exchanged
@@ -220,6 +221,17 @@ above the regulatory minimum rather than just below it. On the anchor cell's ban
 — the rebalancing month `t = 84` — the BOM euro share is 50.0427 % against a 50 % target;
 taking the charge from the destination instead would put it under, at every crossing, by
 `(1 − a)·arb`. `check_euro_share_min()` asserts it.
+
+**It never carries that support below 0.** Where the grid asks for none of the support the
+switch leaves, or for next to none, the switch has emptied it before the charge is taken.
+What it cannot bear, `arbitrage_charge_rest_pp(t)`, falls on the support the switch arrives
+at **[std]**, which receives the whole switch and can bear it while `arb_rate`, a Reference
+this model does not check, is 1 or less.
+[S1] has the whole charge there on a switch into units, whose amount it invests net of the
+charge. No shipped point comes to it. A plan does that arrives with €8 000 in euros where
+the *dynamique* grid asks for none: its units bear the €24.00, which would have left the
+euro support at −€24.07 at the month's end. So does every *prudent* point in its last year
+on [S1]'s own ladder, which ends at 100 % euro.
 
 **The *versement* is not a switch.** New money is allocated directly at the target mix and
 bears no arbitrage charge, which is what "allocation of both contributions and existing
@@ -574,7 +586,7 @@ because the notes and the library index it at opposite ends of the year.
 | `lapse_rate` | **does not exist** | There is no surrender right [R3 L. 224-4](#frlib-per_assurance-r3) [S2] [S3] [S4] [S7]. `early_release_rate` and `transfer_out_rate` are named for the events they are, and `claims_early_release` and `claims_transfer` for the amounts they pay |
 | `l⁻(t)` | `pols_if(t)` | The count the year **opens** with, `pols_if(0) = 1`, and the weight on that same `result_cf()` row. This is the library's settled convention, shared with `MYGA_US_S` and `WP_UK_S`: divide a flow by its own row's `pols_if` and you get a per-policy amount for the same period |
 | `l(t)` | `pols_if_at(t, "AFT_DECR")` | The count the year **ends** with — the notes' own indexing, and the column their worked-example table prints. It is published as the `pols_if_eoy` column of `result_state()` and it is one period ahead of `pols_if`: `pols_if_at(t, "AFT_DECR") == pols_if(t + 1)`. It carried the bare name `pols_if` in an earlier draft, which put the next period's exposure on every cash flow row — silently, since nothing raised — and the rename is what fixed it. `pols_if_at` also exposes the two intermediate steps, `"BEF_RELEASE"` and `"BEF_TRANSFER"` |
-| `m(t)` | `switch_pp(t)` | **Signed**, because the sign decides which support bears the arbitrage charge. Positive on the ordinary de-risking switch; negative where a cell arrives above the grid's minimum |
+| `m(t)` | `switch_pp(t)` | **Signed**, because the sign decides which support bears the arbitrage charge first. Positive on the ordinary de-risking switch; negative where a cell arrives above the grid's minimum |
 | `a_x` | `annuity_factor()` | An **undiscounted expected-instalment count**, not a discounted annuity factor [R9 A. 142-1](#frlib-per_assurance-r9). Named for what it is so nothing discounts it twice. It counts **annual** instalments, and it — not the projection step — is what fixes the annuity's frequency |
 | `f(t)` | `mgmt_charge_exit_pp(t)` | The charge a plan that **closes** in month `t` bears, beside `mgmt_charge_pp(t)`, the charge a plan that **stays** bears at the anniversary. One of the two is nil in every month, and only the second enters a balance; neither enters the floor's base |
 | `A(t)` | `av_pp(t)` | **Per policy**, and published as a `result_cf()` column beside aggregate flows so that the difference is visible. `av_at(t, timing)` is the in-force weighted quantity, and no cash flow reads it: every claim is already a decrement times a per-policy amount |
@@ -597,7 +609,8 @@ the monthly accrual of maintenance expense and its monthly-compounded inflation;
 decrement and benefit ordering; the form of the charge a plan bears as it closes, a twelfth
 of the year's for each month gone by on the month's own balances, the same on a death or a
 transfer as on a release; the glide-path band edges and realising "low risk" wholly as the
-euro support; taking the arbitrage charge from the source support and allocating the
+euro support; taking the arbitrage charge from the source support, and what that cannot bear
+from the destination, and allocating the
 *versement* at the target mix; the entry loading of 2.50 %, the euro and UC management
 charges of 0.70 %, the arbitrage rate of 0.30 % and the *frais d'arrérages* of 1.50 %; the
 UC gross return of 5.00 % and the euro-fund gross asset return of 3.38 %, which has a
@@ -625,6 +638,7 @@ first plan year, the constant-force rate conversions in the only direction that 
 anniversary month alone, the settlement table and the commutation identity, and
 then one test per listed modelling pitfall — the glide-path band edge, the *versement*
 that is not a switch, the source-charging convention and the reverse-switch bound, the
+charge that carries no support below 0, on grids of 0 % and 100 % too, the
 minimum binding at the rebalancing date, the floor identity and the two cells where the
 floor bites and where it ceases, the absence of lapse machinery, the transfer indemnity
 window measured from the first *versement*, the three decrements not double-counting, the

@@ -214,10 +214,12 @@ records the same exclusion.
    measurable rather than merely arguable — on the anchor cell, quarterly rebalancing
    changes the final balance by **−0,0142 %** and the twelve-year arbitrage charge from
    95,75 to 96,21; on the 32-year model point 12, by −0,0343 %.
-9. Horizon arbitrage is free at [S2] [S3] [S4] [S5] [S7]; the anchor contract charges
-   0,30 % of amounts switched [S1] and Cardif 1 % with no free arbitrages [S8]. The
-   non-nil rate makes the cost of the glide path a visible line; zero reproduces the
-   majority contract.
+9. Horizon arbitrage is free at [S2] [S3] [S4] [S5] [S7]; the anchor contract charges 0,30 %
+   of amounts switched [S1] and Cardif 1 % with no free arbitrages [S8]. The non-nil rate
+   makes the cost of the glide path a visible line; zero reproduces the majority contract.
+   Which support bears it is the reference model's convention: the one the switch leaves, as
+   far as it has the money, and the one it arrives at the rest. [S1] says only that a switch
+   into units invests its amount net of the charge.
 
 ### Charges
 

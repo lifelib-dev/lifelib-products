@@ -76,6 +76,8 @@ Cells Descriptions
 
 .. autofunction:: arbitrage_charge_pp
 
+.. autofunction:: arbitrage_charge_rest_pp
+
 .. autofunction:: return_euro_mth
 
 .. autofunction:: return_uc_mth

@@ -49,7 +49,8 @@ being tested between rebalancing dates, where it is negative by construction; th
 glide-path boundary belonging to the **tighter** band; a *versement* allocated at the
 target mix and therefore not a switch; the arbitrage charge coming off the **source**
 support, which on a de-risking switch is what keeps the euro share at or above the
-regulatory minimum; that minimum binding at the **rebalancing date** rather than
+regulatory minimum, and carrying it below 0 where the switch has emptied it; that minimum
+binding at the **rebalancing date** rather than
 continuously; the *garantie plancher* being a floor at *versements* net of their loading,
 never at gross premiums and never net of the charges; neither exit being a lapse, and an
 early release paying the **whole** account value, less the management charge every closing
@@ -60,6 +61,8 @@ conversion basis against a **monthly** EUR 110 threshold;
 per-policy and aggregate quantities not being multiplied together twice; and the
 projection stopping at the declared horizon with tax outside it entirely.
 """
+import itertools
+
 import modelx as mx
 import pandas as pd
 import pytest
@@ -467,6 +470,134 @@ def test_a_reverse_switch_is_the_one_case_the_convention_cannot_cover(per_assura
     # And there is no switch at all outside the rebalancing months.
     assert all(p.switch_pp(t) == 0.0
                for t in range(p.proj_len()) if t % 12 != 0)
+
+
+def _on_a_grid(tmp_path, rows, euro_share, **refs):
+    """A copy of the model on ``rows`` of model points and a grid whose euro share is
+    ``euro_share(profile, years to the horizon, the shipped share)``."""
+    copy = _copied_into(tmp_path)
+    grid = pd.read_csv(PRODUCT_DIR / "allocation_grid.csv")
+    grid["euro_share"] = [euro_share(*line) for line in zip(
+        grid["allocation_profile"], grid["years_to_horizon"], grid["euro_share"])]
+    grid["uc_share"] = (1.0 - grid["euro_share"]).round(10)
+    grid.to_csv(copy.parent / "allocation_grid.csv", index=False)
+    pd.DataFrame(rows).to_csv(copy.parent / "model_point_table.csv", index=False)
+    model = mx.read_model(copy, name=f"PER_FR_S_{tmp_path.name}")
+    for name, value in refs.items():
+        setattr(model.Projection, name, value)
+    return model
+
+
+def _least_and_failing(p):
+    """The least balance either support has at any timing of any month, and the checks that
+    fail."""
+    least = min(f(t, timing) for f in (p.av_euro_pp_at, p.av_uc_pp_at)
+                for t in range(p.proj_len())
+                for timing in ("BEF_REBAL", "BOM", "BEF_CHARGE", "EOM"))
+    return least, [name for name in p.cells if name.startswith("check_")
+                   and not name.endswith("_resid") and p.cells[name]() is not True]
+
+
+# The anchor contract's own prudent ladder, by the years remaining to the horizon: a share
+# in its euro fund that ends at the whole [S1].
+S1_PRUDENT = {1: 1.0, 2: 0.95, **dict.fromkeys((3, 4, 5), 0.8),
+              **dict.fromkeys(range(6, 11), 0.6), **dict.fromkeys(range(11, 16), 0.45)}
+
+
+def test_the_charge_carries_no_support_below_0(per_assurance, tmp_path):
+    """Pitfall 16: what the source has not the money for, the destination bears.
+
+    No shipped point comes to it.  A plan that holds EUR 8,000 in euros where the dynamique
+    grid asks for none sells them all, and the units bear the EUR 24.00: charged to the
+    euro support it would stand at -24.07 at the month's end, and below 0 for the year.  On
+    a grid that leaves it a thousandth of the account, EUR 20.00, it bears those and the
+    units the other 3.94; it is then short of its minimum, by less than the bound.  Its
+    share of the versement is money it has, EUR 2.92 more to bear with, and so is the units'
+    where the grid leaves them the thousandth.  And on the anchor contract's prudent ladder,
+    whose last year is wholly in the euro support, the units end at 0 on each prudent point,
+    and the euro support bears the whole.
+    """
+    for point_id in per_assurance.Data.model_point_table().index:
+        p = per_assurance.Projection[point_id]
+        assert all(p.arbitrage_charge_rest_pp(t) == 0.0 for t in range(p.proj_len()))
+    arrives = dict(av_euro_init=8000.0, av_uc_init=12000.0, age=50)
+    models = [
+        _on_a_grid(tmp_path / "shipped",
+                   [anchor_row(allocation_profile="dynamique", **arrives)],
+                   lambda profile, k, share: share),
+        _on_a_grid(tmp_path / "sliver", [
+            anchor_row(premium=0.0, **arrives), anchor_row(point_id=2, **arrives),
+            anchor_row(point_id=3, allocation_profile="dynamique", **arrives)],
+            lambda profile, k, share: 0.999 if profile == "dynamique" else 0.001),
+        _on_a_grid(tmp_path / "ladder", pd.read_csv(PRODUCT_DIR / "model_point_table.csv"),
+                   lambda profile, k, share: (
+                       S1_PRUDENT.get(k, 0.3) if profile == "prudent" else share))]
+    try:
+        p = models[0].Projection[1]
+        assert (p.switch_pp(0), p.arbitrage_charge_pp(0)) == (-8000.0, 24.0)
+        assert p.arbitrage_charge_rest_pp(0) == 24.0
+        assert [p.av_euro_pp(t) for t in range(12)] == [0.0] * 12
+        assert p.av_uc_pp_at(0, "BOM") == 12000.0 + 8000.0 + 2925.0 - 24.0
+        assert -24.0 * (1 + p.return_euro_mth()) == pytest.approx(-24.07, abs=CENT)
+        assert _least_and_failing(p) == (0.0, [])
+        p = models[1].Projection[1]
+        assert (p.arbitrage_charge_pp(0), p.arbitrage_charge_rest_pp(0)) == (
+            pytest.approx((23.94, 3.94), rel=1e-12))
+        assert p.av_euro_pp_at(0, "BOM") == 0.0
+        assert p.av_uc_pp_at(0, "BOM") == pytest.approx(20000.0 - 23.94, rel=1e-15)
+        assert 0.0 > p.check_euro_share_min_resid(0) > p.euro_share_min_bound(0)
+        assert _least_and_failing(p) == (0.0, [])
+        for point_id, charge in ((2, 23.94), (3, 35.94)):
+            p = models[1].Projection[point_id]
+            assert (p.arbitrage_charge_pp(0), p.arbitrage_charge_rest_pp(0)) == (
+                pytest.approx((charge, charge - 20.0 - 2.925), abs=1e-9)), point_id
+            assert _least_and_failing(p) == (0.0, []), point_id
+        for point_id, charge in ((3, 10.09), (9, 7.13), (12, 41.82)):
+            p = models[2].Projection[point_id]
+            last = p.proj_len() - 12
+            assert p.arbitrage_charge_rest_pp(last) == pytest.approx(charge, abs=CENT)
+            assert p.arbitrage_charge_rest_pp(last) == pytest.approx(
+                p.arbitrage_charge_pp(last), rel=1e-9)
+            assert all(p.av_uc_pp(t) == 0.0 for t in range(last, p.proj_len()))
+            assert _least_and_failing(p) == (0.0, []), point_id
+    finally:
+        for model in models:
+            model.close()
+
+
+@pytest.mark.parametrize("arb_rate", [0.0, 0.003, 1.0])
+def test_no_grid_of_0s_and_1s_carries_a_support_below_0(tmp_path, arb_rate):
+    """A grid that empties one support or the other every year or two, whichever holds the
+    money, at any charge up to the whole of a switch.
+
+    The two supports bear the charge whole between them in every rebalancing, one of them
+    none of it unless the source is empty; and where arbitrage is free the rounding of the
+    switch leaves no support a hair below 0 either.
+    """
+    money = itertools.cycle([(0.0, 30000.0), (30000.0, 0.0), (12345.67, 8901.23)])
+    rows = [dict(line, av_euro_init=euro, av_uc_init=units, premium=premium)
+            for (_, line), (euro, units), premium in zip(
+                pd.read_csv(PRODUCT_DIR / "model_point_table.csv").iterrows(), money,
+                itertools.cycle([3000.0, 0.0, 0.01, 777.77]))]
+    model = _on_a_grid(tmp_path, rows, lambda profile, k, share: float(
+        (k * k + len(profile)) % 3 > 0), arb_rate=arb_rate)
+    try:
+        shared = 0
+        for point_id in model.Data.model_point_table().index:
+            p = model.Projection[point_id]
+            assert _least_and_failing(p) == (0.0, []), point_id
+            for t in range(0, p.proj_len(), 12):
+                rest, charge = p.arbitrage_charge_rest_pp(t), p.arbitrage_charge_pp(t)
+                source = (p.av_euro_pp_at if p.switch_pp(t) < 0.0 else p.av_uc_pp_at)(
+                    t, "BOM")
+                assert rest == 0.0 or source == 0.0, (point_id, t)
+                shared += rest > 0.0
+                assert p.av_pp_at(t, "BOM") == pytest.approx(
+                    p.av_pp_at(t, "BEF_REBAL") + p.prem_to_av_pp(t) - charge,
+                    rel=1e-14, abs=1e-9), (point_id, t)
+        assert shared > 40 or arb_rate == 0.0, shared
+    finally:
+        model.close()
 
 
 def test_the_minimum_binds_at_the_rebalancing_date_not_continuously(fr_per_anchor):

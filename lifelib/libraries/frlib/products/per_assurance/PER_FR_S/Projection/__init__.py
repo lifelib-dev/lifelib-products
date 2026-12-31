@@ -112,6 +112,7 @@ V_net                      prem_to_av_pp(t)                    Versement net of 
 load                       load_rate                           Entry loading, 2.50%
 m(t)                       switch_pp(t)                        Amount switched, at the plan BOM
 arb(t)                     arbitrage_charge_pp(t)              Charge on the switch
+rest(t)                    arbitrage_charge_rest_pp(t)         Of it, what the source lacks
 arb_rate                   arb_rate                            0.30% of the amount switched
 E_eu-(t)                   av_euro_pp_at(t, "BEF_REBAL")       Euro balance carried into t
 E_uc-(t)                   av_uc_pp_at(t, "BEF_REBAL")         UC balance carried into t
@@ -273,10 +274,11 @@ conservative reading of both and keeps the model to two supports.
 
 ::
 
-    m(t)   = a(t) A-(t) - E_eu-(t)                                  (is_plan_boy(t) only)
-    arb(t) = arb_rate |m(t)|
-    E_eu   = E_eu-(t) + m(t)          + a(t) V_net                  (m >= 0)
-    E_uc   = E_uc-(t) - m(t) - arb(t) + (1 - a(t)) V_net
+    m(t)    = a(t) A-(t) - E_eu-(t)                                 (is_plan_boy(t) only)
+    arb(t)  = arb_rate |m(t)|
+    rest(t) = max(arb(t) - [E_uc-(t) - m(t) + (1 - a(t)) V_net], 0)  (m >= 0)
+    E_eu    = E_eu-(t) + m(t) + a(t) V_net - rest(t)
+    E_uc    = E_uc-(t) - m(t) + (1 - a(t)) V_net - [arb(t) - rest(t)]
 
 with the roles of the two supports exchanged when ``m(t) < 0``, and with ``m(t)``,
 ``arb(t)`` and ``V_net`` all nil in the eleven months of the plan year that are not its
@@ -304,6 +306,15 @@ share above the line; :func:`check_euro_share_min` therefore asserts the propert
 actually true, direction by direction, instead of one that holds only one way. A firm
 resolving the gap the other way would change one branch of :func:`av_euro_pp_at` and
 nothing else.
+
+The source bears it **as far as it has the money**. Where the grid asks for none of that
+support, or for next to none, the switch empties it before the charge is taken, and what it
+lacks of the charge, ``rest(t)``, falls on the support the switch arrives at **[std]**, so
+that no support is carried below 0. The anchor contract takes the charge there from the
+first on a switch into units, whose amount it invests net of it [S1]. No shipped point comes
+to this. A plan does that arrives holding euro where its grid asks for none, and any plan in
+the last year of a grid that ends wholly in the euro support, as the anchor contract's own
+prudent ladder ends [S1].
 
 The *versement* is allocated **directly at the target mix** and bears no arbitrage
 charge: new money is not a switch. :func:`arbitrage_charge_pp` is therefore nil in a plan
@@ -944,7 +955,7 @@ def switch_pp(t):
     point's opening state at ``t = 0``, last month's closing balance afterwards — onto the
     plan year's target mix.  **Signed** — positive on the ordinary de-risking switch from
     UC to euro, negative if the euro support has run above target — and the sign decides
-    which support bears :func:`arbitrage_charge_pp`.
+    which support bears :func:`arbitrage_charge_pp` first.
 
     Note what it is measured on: the **carried-in balance alone**.  The year's
     *versement* is allocated at the target mix directly and is not part of the switch,
@@ -965,9 +976,40 @@ def arbitrage_charge_pp(t):
     eight sampled contracts and charged at 0.30% and 1% at the other two; a non-nil rate
     makes the cost of the glide path a visible line rather than an invisible one.
 
-    Taken from the **source** support — see :func:`av_euro_pp_at`.
+    Taken from the **source** support as far as it has the money, and what it lacks,
+    :func:`arbitrage_charge_rest_pp`, from the destination — see :func:`av_euro_pp_at`.
     """
     return arb_rate * abs(switch_pp(t))                              # noqa: F821
+
+
+def arbitrage_charge_rest_pp(t):
+    """rest(t): the part of ``arb(t)`` the switch's source cannot bear, and its destination
+    does.
+
+    The charge falls on the support the switch leaves (:func:`av_euro_pp_at`).  Where the
+    glide path asks for none of that support, or for next to none, the switch empties it
+    before the charge is taken, and what it still holds, its share of the month's
+    *versement* among it, may be less than the charge.  The rest falls on the support the
+    switch arrives at **[std]**, so that no support is carried below 0.
+
+    The destination can bear it: it receives ``|m(t)|`` and bears at most ``arb_rate``
+    times that, so it stays at 0 or above while ``arb_rate`` is 1 or less.  Nothing in this
+    model refuses a larger one, which would charge a switch more than the amount switched.
+
+    Nil wherever the source can bear the whole charge, which is every month of every
+    shipped point.  The account bears ``arb(t)`` whole either way, so :func:`av_pp` and
+    :func:`check_av_roll_fwd` read :func:`arbitrage_charge_pp` and no part of it.
+    """
+    if not is_plan_boy(t):
+        return 0.0
+    m = switch_pp(t)
+    if m < 0.0:
+        left = (av_euro_pp_at(t, "BEF_REBAL") + m
+                + alloc_euro(t) * prem_to_av_pp(t))
+    else:
+        left = (av_uc_pp_at(t, "BEF_REBAL") - m
+                + alloc_uc(t) * prem_to_av_pp(t))
+    return max(arbitrage_charge_pp(t) - left, 0.0)
 
 
 def return_euro_mth():
@@ -1010,10 +1052,12 @@ def av_euro_pp_at(t, timing):
     ``"BOM"``
         after the rebalancing and the allocation of the *versement*, both of
         which happen only in the month that opens a plan year.  The switch
-        arrives in full and the arbitrage charge is deducted here **only
-        when the euro support is the source**, that is when ``m(t) < 0``.
-        In the other eleven months ``m``, ``arb`` and ``V_net`` are all nil
-        and this equals ``"BEF_REBAL"``.
+        arrives in full and the arbitrage charge is deducted here **when the
+        euro support is the source**, that is when ``m(t) < 0``, down to a
+        balance of 0 and no further; when it is the destination, no more of
+        it is than the units could not bear,
+        :func:`arbitrage_charge_rest_pp`.  In the other eleven months ``m``,
+        ``arb`` and ``V_net`` are all nil and this equals ``"BEF_REBAL"``.
 
     ``"BEF_CHARGE"``
         after the month's investment return at :func:`return_euro_mth`,
@@ -1049,8 +1093,8 @@ def av_euro_pp_at(t, timing):
         bom = (av_euro_pp_at(t, "BEF_REBAL") + m
                + alloc_euro(t) * prem_to_av_pp(t))
         if m < 0.0:
-            bom -= arbitrage_charge_pp(t)
-        return bom
+            return max(bom - arbitrage_charge_pp(t), 0.0)
+        return bom - arbitrage_charge_rest_pp(t)
     if timing == "BEF_CHARGE":
         return av_euro_pp_at(t, "BOM") * (1.0 + return_euro_mth())
     if timing == "EOM":
@@ -1065,7 +1109,8 @@ def av_uc_pp_at(t, timing):
     """The per-policy *unités de compte* balance at a point inside month t.
 
     Same four timings as :func:`av_euro_pp_at`, and the mirror image of it: the UC bucket
-    bears the arbitrage charge on the ordinary de-risking switch, where it is the source.
+    bears the arbitrage charge on the ordinary de-risking switch, where it is the source, as
+    far as it has the money, and on a reverse one what the euro support could not bear.
     ``"BEF_REBAL"`` is :func:`av_uc_init` in the first projected month and
     ``av_uc_pp(t - 1)`` afterwards; ``"BEF_CHARGE"`` credits :func:`return_uc_mth` every
     month; ``"EOM"`` charges only in the anniversary month.
@@ -1083,8 +1128,8 @@ def av_uc_pp_at(t, timing):
         bom = (av_uc_pp_at(t, "BEF_REBAL") - m
                + alloc_uc(t) * prem_to_av_pp(t))
         if m >= 0.0:
-            bom -= arbitrage_charge_pp(t)
-        return bom
+            return max(bom - arbitrage_charge_pp(t), 0.0)
+        return bom - arbitrage_charge_rest_pp(t)
     if timing == "BEF_CHARGE":
         return av_uc_pp_at(t, "BOM") * (1.0 + return_uc_mth())
     if timing == "EOM":
@@ -1889,9 +1934,9 @@ def check_av_roll_fwd_resid(t):
     or out of the plan, and the only things that cross the boundary are the *versement*
     net of loading, the arbitrage charge, the return credited and the charge levied.  A
     switch that credits the destination without debiting the source, an arbitrage charge
-    taken from one support and not deducted anywhere, or a management charge computed on
-    a different balance from the one it is taken off, all break it — and all of them
-    leave every printed number looking plausible.
+    the two supports do not bear whole between them, or bear twice, or a management charge
+    computed on a different balance from the one it is taken off, all break it — and all of
+    them leave every printed number looking plausible.
 
     It is **unchanged in form** on the monthly grid and closes month by month: the
     *versement*, the arbitrage charge and the management charge are simply zero in the
@@ -1964,11 +2009,14 @@ def euro_share_min_bound(t):
     """The lowest residual the source-charging convention permits in month t.
 
     Zero on a de-risking switch, where the UC bucket is the source and the euro
-    destination receives the switch in full.  On a **reverse** switch the euro support is
-    itself the source, so the charge comes out of the balance being measured and the
-    share lands ``(1 - a) arb`` below the minimum — a gap the technical notes leave open,
-    because they ask both for a symmetric formula and for a share at or above the line
-    and the two cannot both hold in that direction.
+    destination receives the switch in full.  Where the units cannot bear the whole charge
+    the euro support bears the rest, and is then the whole account.  On a **reverse** switch
+    the euro support is itself the source, so the charge comes out of the balance being
+    measured and the share lands ``(1 - a) arb`` below the minimum — a gap the technical
+    notes leave open, because they ask both for a symmetric formula and for a share at or
+    above the line and the two cannot both hold in that direction.  Where the euro support
+    cannot bear the whole charge it is left at 0, and is short of the minimum by less than
+    that, by ``a`` times what the account then holds.
 
     Zero in every non-rebalancing month too, where ``switch_pp(t)`` is nil; those months
     are not measured at all.

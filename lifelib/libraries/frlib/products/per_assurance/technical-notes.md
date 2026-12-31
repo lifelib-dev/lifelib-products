@@ -147,6 +147,7 @@ point must therefore force `exit_form = annuity` and use a reduced early-release
 | `alloc_euro(t)` | Target euro (low-risk) share in month `t`, from the grid [R6] | steps at the anniversary, from `years_to_horizon` |
 | `switch_pp(t)` | Gross amount switched between supports at the rebalancing; nil in every other month | plan-year start month |
 | `arbitrage_charge_pp(t)` | `arb_rate × |switch_pp(t)|` [S1]; nil in every other month | plan-year start month |
+| `arbitrage_charge_rest_pp(t)` | The part of it the support the switch leaves cannot bear, which the support it arrives at does **[std]**; nil wherever the source has the money | plan-year start month |
 | `mgmt_charge_pp(t)` | Management charge on the post-crediting balance; nil in every other month | anniversary month |
 | `f(t)` = `mgmt_charge_exit_pp(t)` | Management charge a plan that closes at the end of month `t` bears, the year's to date; nil in the anniversary month, whose balance has borne the whole | eleven months of twelve |
 | `is_plan_boy(t)` | `t ≡ 0 (mod 12)`: the month that opens a plan year | — |
@@ -325,8 +326,9 @@ At the month that **opens** a plan year, `t ≡ 0 (mod 12)`:
 ```
 m(t)      = a(t) · A⁻(t) − E_eu⁻(t)
 arb(t)    = arb_rate · |m(t)|
-E_eu(t)   = E_eu⁻(t) + m(t)              + a(t) · V_net
-E_uc(t)   = E_uc⁻(t) − m(t) − arb(t) + (1 − a(t)) · V_net      (m ≥ 0)
+rest(t)   = max( arb(t) − [ E_uc⁻(t) − m(t) + (1 − a(t)) · V_net ], 0 )      (m ≥ 0)
+E_eu(t)   = E_eu⁻(t) + m(t) + a(t) · V_net − rest(t)
+E_uc(t)   = E_uc⁻(t) − m(t) + (1 − a(t)) · V_net − [ arb(t) − rest(t) ]
 ```
 
 with the roles of the two supports exchanged when `m(t) < 0`. In the other eleven months
@@ -342,6 +344,18 @@ which is what "allocation of both contributions and existing balance" means in t
 contract publishing its ladder [S1]. Under a de-risking profile `a(t)` is non-decreasing,
 so `m(t)` is normally positive (UC → euro); it can turn negative after a UC fall, and the
 formula is symmetric.
+
+**The source bears the charge as far as it has the money, and the destination the rest**
+**[std]**. Where the grid asks for none of the support the switch leaves, or for next to
+none, the switch has emptied it before the charge is taken: what it still holds may be less
+than `arb(t)`, and `rest(t)` falls on the support the switch arrives at, so that neither is
+ever carried below 0. The destination receives `|m(t)|` and bears at most `arb_rate` times
+that, so it can, while `arb_rate` is 1 or less. [S1] has the charge there from the first on
+a switch into units, whose amount it invests net of the charge (5.3); these notes keep the
+source first, because it is what holds the euro share at its minimum on the switches a
+de-risking grid makes. `rest(t)` is nil in every month of every shipped point. It acts on a
+plan that arrives holding euros where its grid asks for none, and in the last year of a grid
+that ends wholly in the euro support, as [S1]'s own prudent ladder does.
 
 ### Crediting and charges
 
@@ -646,8 +660,9 @@ it lands.
 2. **Plan-year start month only (`t ≡ 0 mod 12`)** — receive `V`; deduct the entry
    loading; `V_net` is available to allocate. Nil in the other eleven months.
 3. **Plan-year start month only** — rebalance the carried-in balance to `a(t)`: compute
-   `m(t)`, take `arb(t)` from the source support, move `m(t)` to the destination.
-   `m(t) = arb(t) = 0` in every other month.
+   `m(t)`, move it from the source support to the destination, take `arb(t)` from the source
+   as far as it has the money, its share of step 4's `V_net` among it, and `rest(t)` from
+   the destination. `m(t) = arb(t) = 0` in every other month.
 4. **Plan-year start month only** — allocate `V_net` at the target mix, `a(t)` to euro and
    `1 − a(t)` to UC.
 5. **Every month** — credit each support at `r_eu,m` / `r_uc,m` on its start-of-month
@@ -734,7 +749,10 @@ a test.
    point breaks it: point 2 opens 40 % euro against a 20 % minimum, sells euro down to the
    grid, and lands at `3 988 / 19 988 = 19,95 %`. That is the gap these notes leave open,
    not a defect in the model; a firm that resolves it by charging the UC side in both
-   directions changes one branch of the rebalancing and nothing else.
+   directions changes one branch of the rebalancing and nothing else. The pair holds where
+   the source cannot bear the whole charge too (pitfall 16): a UC bucket emptied leaves the
+   euro support the whole account, and a euro support emptied is short of its minimum by
+   `a(t) · av_pp_at(t, "BOM")`, less than the bound.
 4. **Testing the minimum at the wrong moment — the sharpest pitfall on the monthly grid.**
    The minimum binds at the rebalancing **date**, not continuously; between dates the mix
    drifts with relative performance, and on a monthly grid there are **eleven months** of
@@ -828,6 +846,15 @@ a test.
     fund falls by the charge alone, an exit between two year-ends is then paid on the
     straight line from one published value to the next [S3] [S7]. The accounts, `g(t)` and
     the counts must not see it.
+16. **Letting the arbitrage charge carry a support below 0.** Taken whole from a source the
+    switch has emptied, it leaves a negative balance until the next rebalancing, which earns
+    the support's return and pays its management charge with the sign turned, while every
+    check passes, and the account and every claim are out by cents. No shipped point shows
+    it. A plan that arrives with €8 000 in euros where the *dynamique* grid asks for none
+    would stand at −€24.07 on them at the end of month 0, its account €0.39 too high at the
+    end of the year. Assert that neither support is below 0 at any timing of any month, on a
+    grid of 0 % and 100 % too, and that the two bear `arb(t)` whole between them, whichever
+    way the switch runs.
 
 ---
 
