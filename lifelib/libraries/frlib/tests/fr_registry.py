@@ -123,6 +123,8 @@ MODELS = {
     "EC_FR_S": ("products/eurocroissance/EC_FR_S", MONTHLY),
     # Retraite (retirement)
     "PER_FR_S": ("products/per_assurance/PER_FR_S", MONTHLY),
+    "PER_FR_SEC": ("products/per_assurance/PER_FR_SEC",
+                   {**MONTHLY, "twin": "PER_FR_S", "stage": "E"}),
     "Rente_FR_S": ("products/rente_viagere/Rente_FR_S", MONTHLY),
     # Prévoyance (protection)
     "TD_FR_S": ("products/temporaire_deces/TD_FR_S", MONTHLY),
@@ -176,6 +178,9 @@ INPUT_FILES = {
     "PER_FR_S": {
         "allocation_grid.csv", "annuity_factor.csv", "exit_table.csv",
         "model_point_table.csv", "mort_table.csv"},
+    "PER_FR_SEC": {
+        "allocation_grid.csv", "annuity_factor.csv", "exit_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv"},
     "Rente_FR_S": {
         "model_point_table.csv", "mort_table.csv", "reversion_coeff_table.csv"},
     "TD_FR_S": {

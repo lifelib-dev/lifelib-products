@@ -3,35 +3,50 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""The by-policy projection of the :mod:`~.PER_FR_S` model.
+"""The by-policy projection of the :mod:`~.PER_FR_SEC` model.
 
 The Space is parameterized by ``point_id``, so ``Projection[1]`` is an ItemSpace
-projecting model point 1::
+projecting model point 1, the twin of :mod:`~.PER_FR_S`'s anchor cell::
 
-    >>> Projection[1].result_cf()          # the monthly frame
+    >>> Projection[1].result_cf()             # one row a month from the valuation date
     >>> Projection[1].result_state_annual()   # the notes' worked-example table
-    >>> Projection.point_id = 6            # the cell whose annuity is not commuted
+    >>> Projection[1].result_pols()           # the counts behind the flows
+    >>> Projection.point_id = 15              # a plan in its 123rd month, on two supports
 
-.. rubric:: The time index
+This is :mod:`~.PER_FR_S` taught to run in force at a valuation date in any month of the
+plan year, as lifelib's ``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S``. A
+formula of :mod:`~.PER_FR_S` is rewritten where it depends on where the projection starts,
+where it must answer for a month the plan is not on the books, where it took the months
+since the valuation date for the plan's own, where a month of a balance or of the count ran
+through more than one cell, and where it asked for an annuity factor on a plan that
+converts nothing; and a check of it is rewritten where it allowed for no more rounding than
+a small plan's, or asked for a survivor. Every other formula is :mod:`~.PER_FR_S`'s own.
+``products/per_assurance/model-sec.md`` lists the rewritten cells with the reason for each.
 
-``t`` counts **plan months** from the valuation date, **0-based**, the same clock
-``ADE_FR_S``, ``Dep_FR_S`` and ``Obseques_FR_S`` run on: ``t = 0`` is the first projected
-month, month ``t`` runs from time ``t`` to time ``t + 1``, ``pols_if(t)`` is the count at
-time ``t`` (so ``pols_if(0) == pols_if_init()``), and the frame is
-``t = 0 … proj_len() - 1`` with ``proj_len() = 12 x proj_years()`` the **number** of
-projected months. The projection stops there: the plan is liquidated in the last projected
-month and nothing this model projects happens after it. An in-force cell opens the frame
-at ``t = 0`` like any other — its history is carried in :func:`duration_ifo`, not in a
-frame offset, so there is no ``proj_start`` cells here.
+.. rubric:: Two clocks, and which cells reads which
 
-Everything contractual about this product is nevertheless on an **annual** cycle — the
-*versement*, the glide-path rebalancing, the management charge, the liquidation at the
-horizon — so the plan year is derived and used as a lookup key throughout:
-``duration_mth(t) = t`` is the months elapsed, ``duration(t) = duration_ifo() +
-duration_mth(t) // 12`` the completed *ancienneté* years, ``plan_year(t) = duration(t) + 1``
-the contractual 1-based label, ``years_to_horizon(t) = proj_years() - duration_mth(t) // 12``
-the key into the glide path, and the attained age ``age(t) = age_init() + duration_mth(t)
-// 12``. The frame is indexed by ``t``; the plan year is never indexed by.
+``t`` counts **months from the valuation date**, 0-based: ``t = 0`` is the first projected
+month for every model point, however old the plan, month ``t`` runs from time ``t`` to time
+``t + 1``, and the frame is ``t = 0 … proj_len() - 1``, where :func:`proj_len` counts the
+months from the valuation date to the plan anniversary at which the holder reaches the
+declared age. Row ``t`` is the same month for every point, so the frames of a block line up
+and sum row by row. The plan is liquidated in the last projected month and nothing this
+model projects happens after it.
+
+``duration_mth(t) = duration_mth_init() + t`` counts **plan months**, the months since the
+first *versement*, from the ``duration_mth`` of the model point. It is the plan's own clock,
+and :mod:`~.PER_FR_S`'s ``t`` only on a plan valued on its anniversary. A plan may be valued
+in any month of its plan year.
+
+Everything contractual about this product is on an **annual** cycle — the *versement*, the
+glide-path rebalancing, the management charge, the liquidation at the horizon — and that
+cycle is the plan's, so it is read on ``duration_mth(t)``: ``duration(t) =
+duration_mth(t) // 12`` are the completed *ancienneté* years, ``plan_year(t) =
+duration(t) + 1`` the contractual 1-based label, which keys the exit table and the transfer
+indemnity, ``age(t) = age_at_entry() + duration(t)`` the attained age, which keys mortality
+and ends the *garantie plancher*, and ``years_to_horizon(t) = retirement_age() - age(t)``
+the key into the glide path. The frame is indexed by ``t``; the plan year is never indexed
+by.
 
 **The two annual events of this product land on different months of the plan year**, and
 that is why there are two anniversary predicates rather than one.
@@ -42,6 +57,12 @@ where the management charge is levied on the post-crediting balance and, at
 ``t = proj_len() - 1``, where the plan is liquidated. The *garantie plancher* base moves in
 the first of the two and in no other month, by the *versement* net of its loading.
 
+Four things are on ``t``, for every point alike: the two credited returns, flat annual rates
+earned a month at a time from the valuation date; the maintenance expense's inflation,
+:func:`inflation_factor`, so that its load is in the euros of that date; and
+:func:`result_cf_annual`, which sums the frame by the **projection year**, ``t // 12``,
+whatever plan years it holds parts of.
+
 The two-speed structure that follows is the library's convention. ``mort_rate(t)``,
 ``early_release_rate(t)`` and ``transfer_out_rate(t)`` are the **annual** rates of the plan
 year containing month ``t`` — the vectors the technical notes tabulate and the CSVs hold —
@@ -49,6 +70,47 @@ and ``mort_rate_mth(t)``, ``early_release_rate_mth(t)`` and ``transfer_out_rate_
 are the monthly rates actually applied, ``1 - (1 - q)^(1/12)``. The two credited returns
 take the same constant-force treatment in interest form, ``(1 + r)^(1/12) - 1``, in
 :func:`return_euro_mth` and :func:`return_uc_mth`.
+
+.. rubric:: In force, opened at the valuation date, or opened later
+
+``duration_mth`` is positive for a plan in force at the valuation date, 0 for one opened at
+it, and ``-k`` for one opened ``k`` months later, at most ten years on. The first month on
+the books is :func:`t_entry`, where every recursion opens, and :func:`is_active` says which
+months are: before the first and from ``t = proj_len()`` on, every rate, amount, count and
+flow is 0, and no table is read at a plan year, an age or a horizon the plan does not have.
+
+``pols_if(t)`` is the count that weights row ``t``: ``pols_if_at(t, "BEF_DECR")``, the count
+carried in from ``t - 1`` (``"BEF_NB"``) plus the month's new business,
+:func:`pols_new_biz`, before the month's decrements. A point in force opens with
+:func:`pols_if_init`, its ``policy_count``; any other opens with none, and takes its
+``policy_count`` as new business in the month it is opened in.
+
+The two supports, the *garantie plancher* base and the count are each one cell a month,
+which asks its own value of the month before first, so that the chain of calls a cold cells
+sets off is no longer than the frame and a few cells more: the two supports meet at the
+rebalancing, once a plan year. :mod:`~.PER_FR_S` spends five cells a month on a support.
+
+.. rubric:: The opening state
+
+A plan in force opens with the three amounts :mod:`~.PER_FR_S` carries into the month it is
+valued at: the balances of the two supports, :func:`av_euro_pp_init` and
+:func:`av_uc_pp_init`, and the *garantie plancher* base, :func:`death_floor_pp_init`. They
+are measured at the valuation instant, the start of month 0, **before any month-0 event**:
+before the rebalancing and the *versement* of a plan year that opens then, and after the
+charge of one that closed the month before. Between two anniversaries the balances are
+therefore gross of the management charge accrued since the last, which the model levies
+whole at the next, and which a plan that closes before it bears for every month gone by,
+those before the valuation date among them (:func:`mgmt_charge_exit_pp`).
+
+The base is history no Reference gives back: every *versement* since the first, net of the
+loading it bore, less every benefit paid since, and no charge among them. The balances are
+too, at the returns, the charges and the mixes of the past. Nothing else is carried, because
+nothing else is read: the euro support is credited at the asset return, with no
+*participation aux bénéfices* held back **[std]**, so its balance is all of its state.
+
+On a plan not yet in force the same three columns are the **money at adhesion**, a transfer
+from another plan, which is no *versement* and bears no loading here. It enters with the
+plan in the month it is opened, and no report shows it before.
 
 .. rubric:: Input data
 
@@ -61,16 +123,17 @@ swapped without rewriting the model. This follows ``annuallife.TradLife_A``; con
 IOSpec machinery.
 
 The consequence worth knowing: **the model is not portable on its own.** Copying the
-``PER_FR_S`` folder without its parent's CSVs produces a model that reads and then fails
+``PER_FR_SEC`` folder without its parent's CSVs produces a model that reads and then fails
 on first evaluation.
 
-Each table has a filename Reference and a reader Cells, both on :mod:`~.PER_FR_S.Data`,
-reached here through the ``data`` Reference:
+The four assumption tables are the files :mod:`~.PER_FR_S` reads, read in place; the model
+point table is this model's own. Each table has a filename Reference and a reader Cells,
+both on :mod:`~.PER_FR_SEC.Data`, reached here through the ``data`` Reference:
 
 ======================  ==================================  ==========================
 Reference               Cells                               File
 ======================  ==================================  ==========================
-model_point_file        data.model_point_table()            model_point_table.csv
+model_point_file        data.model_point_table()            model_point_table_sec.csv
 allocation_grid_file    data.allocation_grid()              allocation_grid.csv
 mort_table_file         data.mort_table()                   mort_table.csv
 exit_table_file         data.exit_table()                   exit_table.csv
@@ -86,51 +149,65 @@ account values, plural nouns for cash flows, ``*_rate`` for **annual** rates and
 ``*_at(t, timing)`` for a quantity read at a point inside the month,
 ``claims(t, kind)`` and ``claim_pp(t, kind)`` with an uppercase ``kind`` string, and the
 ``duration_mth`` / ``duration`` / ``plan_year`` triple the monthly models in this library
-share. The technical notes use compact symbols instead. The mapping is:
+share. What running in force adds is named as ``basiclife.BasicTerm_SE`` names it:
+``duration_mth`` read from the model point, ``policy_count``, ``pols_new_biz``,
+``pols_if_at``'s ``"BEF_NB"`` timing and ``is_active``; and each opening-state cells is the
+cells it opens with ``_init`` added. The technical notes use compact symbols instead, on a
+plan valued on its anniversary. The mapping is:
 
 =========================  ==================================  ==========================
 Notes symbol               Cells                               Meaning
 =========================  ==================================  ==========================
 (the row of the table)     model_point()                       The selected model point
-t                          (the cells argument)                Plan MONTH index, 0-based
+(none)                     policy_count()                      Plans the point stands for
+(none)                     duration_mth_init()                 Plan months at t = 0
+t                          (the cells argument)                Months from valuation date
+(none)                     duration_mth(t)                     Plan months at start of t
 T = 12n                    proj_len()                          Number of months projected
-n                          proj_years()                        Number of plan years projected
-(t)                        duration_mth(t)                     Months elapsed at BOM, = t
+n                          proj_years()                        Plan years that start on the
+                                                               frame
+(none)                     t_entry()                           The first month on the books
+(none)                     is_active(t)                        Month t on the books
 k(t)                       years_to_horizon(t)                 Whole years to the horizon
-(BOM of a plan year)       is_plan_boy(t)                      t % 12 == 0: versement, rebal
-(anniversary month)        is_anniv(t)                         t % 12 == 11: charge, horizon
+(BOM of a plan year)       is_plan_boy(t)                      The month versement and
+                                                               rebalancing fall in
+(anniversary month)        is_anniv(t)                         The month charge and horizon
+                                                               fall in
 a(t)                       alloc_euro(t)                       Target euro share in month t
-1 - a(t)                   alloc_uc(t)                         Target UC share, from the file
+1 - a(t)                   alloc_uc(t)                         Target UC share, off the file
 (profile)                  allocation_profile()                Which ladder of the grid
-x                          age_init()                          Attained age at t = 0
-x + t//12                  age(t)                              Attained age; steps at the anniv
-duration_ifo               duration_ifo()                      Completed years at t = 0
+(none)                     age_at_entry()                      Age when the plan years start
+x                          age(0)                              Attained age at t = 0
+x + t//12                  age(t)                              Attained age, by plan year
+duration_ifo               duration_mth_init() // 12           Completed years at t = 0
 duration(t)                duration(t)                         Completed years at month t
 y(t) = duration(t) + 1     plan_year(t)                        Plan year of month t, 1-based
-V                          premium_pp(t)                       Gross versement, at the plan BOM
+V                          premium_pp(t)                       Gross versement, at plan BOM
 V_net                      prem_to_av_pp(t)                    Versement net of the loading
 load                       load_rate                           Entry loading, 2.50%
-m(t)                       switch_pp(t)                        Amount switched, at the plan BOM
+m(t)                       switch_pp(t)                        Amount switched, at plan BOM
 arb(t)                     arbitrage_charge_pp(t)              Charge on the switch
 rest(t)                    arbitrage_charge_rest_pp(t)         Of it, what the source lacks
 arb_rate                   arb_rate                            0.30% of the amount switched
+E_eu-(0), E_uc-(0)         av_euro_pp_init(), av_uc_pp_init()  The two balances at t = 0
 E_eu-(t)                   av_euro_pp_at(t, "BEF_REBAL")       Euro balance carried into t
 E_uc-(t)                   av_uc_pp_at(t, "BEF_REBAL")         UC balance carried into t
-E_eu(t)                    av_euro_pp_at(t, "BOM")             Euro balance after the BOM steps
-E_uc(t)                    av_uc_pp_at(t, "BOM")               UC balance after the BOM steps
+E_eu(t)                    av_euro_pp_at(t, "BOM")             Euro balance after BOM steps
+E_uc(t)                    av_uc_pp_at(t, "BOM")               UC balance after BOM steps
 r_eu, r_uc                 return_euro, return_uc              ANNUAL gross asset returns
 r_eu,m(t)                  return_euro_mth()                   (1 + r_eu)^(1/12) - 1
 r_uc,m(t)                  return_uc_mth()                     (1 + r_uc)^(1/12) - 1
 c_eu, c_uc                 charge_euro, charge_uc              Management charges, per year
 (gross return credited)    inv_income_pp(t)                    Investment return in month t
-(charges levied)           mgmt_charge_pp(t)                   Charge; anniversary month only
+(charges levied)           mgmt_charge_pp(t)                   Charge, at the anniversary
 f(t)                       mgmt_charge_exit_pp(t)              Charge on an exit in month t
 A(t)                       av_pp(t)                            Account value at EOM t
 A-(t)                      av_pp_at(t, "BEF_REBAL")            Value carried into month t
-(post-crediting)           av_pp_at(t, "BEF_CHARGE")           Balance the charge is taken on
-(the steps)                av_pp_at(t, timing)                 BEF_REBAL / BOM / BEF_CHARGE /
-                                                               EOM, inside month t
+(post-crediting)           av_pp_at(t, "BEF_CHARGE")           Balance the charge falls on
+(the steps)                av_pp_at(t, timing)                 BEF_REBAL / BOM /
+                                                               BEF_CHARGE / EOM
 l(t) x A(t)                av_at(t, timing)                    In-force weighted account
+g-(0)                      death_floor_pp_init()               Garantie plancher base, t = 0
 g(t)                       death_floor_pp(t)                   Garantie plancher base
 g-(t)                      death_floor_pp_at(t, "BEF_REBAL")   Base carried into month t
 (cover in force)           floor_in_force(t)                   False from the 70th birthday
@@ -142,16 +219,19 @@ w_e,m(t)                   early_release_rate_mth(t)           The monthly rate 
 w_r(t)                     transfer_out_rate(t)                ANNUAL transfer-out decrement
 w_r,m(t)                   transfer_out_rate_mth(t)            The monthly rate applied
 iota(t)                    transfer_indemnity_rate(t)          1% while y(t) <= 5
-l-(t)                      pols_if(t)                          In force at the START of month t
-l(t)                       pols_if_at(t, "AFT_DECR")           In force at the END of month t
-(intra-month l)            pols_if_at(t, timing)               BEF_DECR / BEF_RELEASE /
-                                                               BEF_TRANSFER / AFT_DECR
+(none)                     pols_if_init()                      Plans in force at t = 0
+(none)                     pols_new_biz(t)                     Plans opened in month t
+l-(t)                      pols_if(t)                          In force at START of month t
+l(t)                       pols_if_at(t, "AFT_DECR")           In force at END of month t
+(intra-month l)            pols_if_at(t, timing)               BEF_NB / BEF_DECR /
+                                                               BEF_RELEASE / BEF_TRANSFER /
+                                                               AFT_DECR
 d_death(t)                 pols_death(t)                       Deaths in month t
 d_release(t)               pols_release(t)                     Early releases in month t
 d_transfer(t)              pols_transfer(t)                    Transfers out in month t
-l(T-1)                     pols_maturity(t)                    Survivors settling at t = T - 1
+l(T-1)                     pols_maturity(t)                    Survivors settling at T - 1
 theta                      annuity_share()                     Share converted to a rente
-a_x                        annuity_factor()                    Conversion factor, undiscounted
+a_x                        annuity_factor()                    Undiscounted factor
 capital_leg                capital_leg_pp()                    (1 - theta) A(n-1)
 annuity_cap                annuity_cap_pp()                    theta A(n-1)
 rente_gross                rente_gross_pp()                    annuity_cap / a_x
@@ -164,14 +244,18 @@ commuted                   commuted_pp()                       The commutation l
 (payouts)                  claim_pp(t, kind)                   Benefit per policy by kind
 (cash flows)               premiums, claims, expenses          Probability-weighted flows
 annuity_conversion         annuity_conversion(t)               Capital handed to Rente_FR_S
-E(t)                       expenses(t)                         Maintenance expense, per month
+E(t)                       expenses(t)                         Maintenance expense, month t
 CF(t)                      liability_cf(t)                     The notes' outgo-positive CF
 (none)                     net_cf(t)                           Its negative, income-positive
 (the notes' table)         result_state_annual()               result_state on the plan year
-(none)                     result_cf_annual()                  result_cf summed into plan years
+(none)                     result_cf_annual()                  result_cf summed into
+                                                               projection years
+(none)                     result_pols()                       Counts by movement, and what
+                                                               an exit is paid
+(none)                     rounding_pp(t)                      What a check in euros allows
 =========================  ==================================  ==========================
 
-Six names needed care.
+Five names needed care.
 
 **There is no** ``lapse_rate`` **and there is no** ``claims_lapse``, and that is a
 product statement rather than an omission. The house vocabulary reserves those names for
@@ -188,35 +272,15 @@ with the money, and it pays a transfer value that differs from the release amoun
 1% indemnity in the first five years. Using one decrement for both, or calling either a
 lapse, silently attaches the wrong payment formula to half the exits.
 
-``pols_if(t)`` is the in force at the **start** of month ``t``, with
-``pols_if(0) = pols_if_init()``, and it is the weight on that same ``result_cf()`` row's
-cash flows. This is the library's settled convention, shared with ``MYGA_US_S``,
-``WP_UK_S`` and every other model in the country libraries: divide a flow by its own
-row's ``pols_if`` and you get a per-policy amount for the same period.
-
-**The end-of-period count was renamed.** The technical notes index the in-force
-probability at the **end** of the period and call it ``l(t)``; every identity in the notes is written
-against that indexing, and the notes' worked-example table prints it. It used to be
-published here as ``pols_if(t)``, which put the *next* period's exposure on each
-``result_cf()`` row while the flows beside it were weighted, correctly, by the period's
-own. Nothing raised and nothing went NaN — the failure was silent, and a reader dividing
-a cash flow by that row's ``pols_if`` got a one-period-stale exposure. The quantity
-survives unchanged as ``pols_if_at(t, "AFT_DECR")``, in the house ``BEF_*`` / ``AFT_DECR``
-timing vocabulary of ``savings.CashValue_SE``, and :func:`result_state` publishes it as
-the ``pols_if_eoy`` column so that the notes' table can still be read off the model. The
-two series are one period apart: ``pols_if_at(t, "AFT_DECR") == pols_if(t + 1)``. No cash
-flow changed: the maturity settlement is taken at
-``pols_if_at(proj_len() - 1, "AFT_DECR")`` and the *versement* and the expense at
-``pols_if(t)``, exactly the counts they were taken at before.
-
-**The account-value timing strings are month strings.** ``"BOY"`` and ``"EOY"`` became
-``"BOM"`` and ``"EOM"`` on the move to the monthly grid, and ``"BEF_CHARGE"`` was added
-between them: crediting and charging no longer happen in the same month, so the
-post-crediting balance the charge is taken on needed a name of its own. An ``"EOY"``
-returned for month five of a plan year would be a label that lies, which is the kind of
-staleness this library's docstrings exist to prevent. ``"BEF_REBAL"`` keeps its name and
-its meaning — the balance carried in — and the decrement chain's
-``BEF_DECR`` / ``BEF_RELEASE`` / ``BEF_TRANSFER`` / ``AFT_DECR`` are untouched.
+``pols_if(t)`` is the in force at the **start** of month ``t``, the month's new business in
+it, and it is the weight on that same ``result_cf()`` row's cash flows. This is the
+library's settled convention: divide a flow by its own row's ``pols_if`` and you get a
+per-policy amount for the same period. The technical notes index the in-force probability at
+the **end** of the period and call it ``l(t)``; that is ``pols_if_at(t, "AFT_DECR")``, and
+:func:`result_state` publishes it as the ``pols_if_eoy`` column so that the notes' table can
+be read off the model. The two series are one period apart: ``pols_if_at(t, "AFT_DECR")`` is
+``pols_if(t + 1)`` in every month but the last, whose survivors settle and are carried
+nowhere, and the month before a plan is opened, whose own count is none.
 
 ``switch_pp`` is signed, and the sign decides which balance bears the arbitrage charge,
 because the charge is taken from the **source** support in both directions. Under a
@@ -245,14 +309,15 @@ are mutually exclusive by construction and only one of them is ever non-zero on 
 
 ::
 
-    k(t) = n - t // 12
+    k(t) = retirement_age - age(t)
     a(t) = allocation_grid[allocation_profile, k(t)].euro_share
 
 The grid's key is **whole years** to the horizon, so ``a(t)`` is constant through the
-twelve months of a plan year and steps only at the anniversary. That is also the argument
-for keeping the rebalancing annual on a grid that could now express any frequency: a
-sub-annual rebalancing re-imposes the *same* target inside the year, so it corrects drift
-rather than de-risking faster. See the rebalancing rubric below for what it would cost.
+twelve months of a plan year and steps only at the plan anniversary, whichever month of the
+frame that is. That is also the argument for keeping the rebalancing annual on a grid that
+could express any frequency: a sub-annual rebalancing re-imposes the *same* target inside
+the year, so it corrects drift rather than de-risking faster. See the rebalancing rubric
+below for what it would cost.
 
 The *équilibré* ladder is 0% for ``k > 10``, 20% for ``10 >= k > 5``, 50% for
 ``5 >= k > 2`` and 70% for ``k <= 2``, and **the boundary belongs to the tighter band**
@@ -285,10 +350,11 @@ with the roles of the two supports exchanged when ``m(t) < 0``, and with ``m(t)`
 first. Two conventions, both **[std]** and both load-bearing.
 
 A trailing ``-`` marks a balance **carried into** month ``t``: the model point's opening
-state at ``t = 0`` and the previous month's closing balance at every later ``t``. That is
-the ``"BEF_REBAL"`` timing of :func:`av_euro_pp_at`, :func:`av_uc_pp_at`,
-:func:`av_pp_at` and :func:`death_floor_pp_at`, and it is the one place the frame's
-opening state enters. Nothing in this model is indexed at ``t = -1``.
+state in the first month on the books and the previous month's closing balance at every
+later ``t``. That is the ``"BEF_REBAL"`` timing of :func:`av_euro_pp_at`,
+:func:`av_uc_pp_at`, :func:`av_pp_at` and :func:`death_floor_pp_at`, and nothing in this
+model is indexed at ``t = -1``. So on a plan valued on its anniversary the rebalancing onto
+the new year's target is month 0's first event, at the arbitrage charge of today.
 
 The arbitrage charge is taken from the **source** support, so the destination receives
 the full switch and, on a de-risking switch, the post-rebalancing euro share lands at or
@@ -304,8 +370,9 @@ share below the minimum by ``(1 - a) arb`` — 9.60 on 19 988 for model point 2,
 the two supports, rather than quietly charging the UC side in both directions to keep the
 share above the line; :func:`check_euro_share_min` therefore asserts the property that is
 actually true, direction by direction, instead of one that holds only one way. A firm
-resolving the gap the other way would change one branch of :func:`av_euro_pp_at` and
-nothing else.
+resolving the gap the other way would change one branch of :func:`av_euro_pp` and of
+:func:`av_euro_pp_at`, which :func:`check_av_roll_fwd` holds to one another, and nothing
+else.
 
 The source bears it **as far as it has the money**. Where the grid asks for none of that
 support, or for next to none, the switch empties it before the charge is taken, and what it
@@ -322,17 +389,16 @@ year where the account opens exactly on target even though a *versement* was pai
 first two plan years of the anchor cell, months ``t = 0`` and ``t = 12``, where the
 *équilibré* grid asks for no euro support at all.
 
-The minimum binds **at the rebalancing date**, not continuously, and the monthly grid is
-what makes that sentence bite. Between dates the mix drifts with relative performance, and
-there are now **eleven months** of drift rather than an instant: the anchor cell is at
+The minimum binds **at the rebalancing date**, not continuously. Between dates the mix
+drifts with relative performance, through eleven months: the anchor cell is at
 70.0006% euro after the rebalancing that opens its last plan year, month 132, and 69.67%
 at the anniversary, month 143. :func:`check_euro_share_min` therefore iterates over
 ``is_plan_boy`` months alone; looping it over the whole frame fails on every model point
 while nothing is wrong, and re-imposing the target every month would invent a rebalancing
-frequency the contract does not have. Measured, that alternative is small but no longer
-unmeasurable: moving the anchor cell to semi-annual, quarterly or monthly rebalancing
-changes its final balance by −0.0095%, −0.0142% and −0.0175% and its twelve-year arbitrage
-charge from 95.75 to 96.06, 96.21 and 96.40.
+frequency the contract does not have. Measured, that alternative is small: moving the
+anchor cell to semi-annual, quarterly or monthly rebalancing changes its final balance by
+−0.0095%, −0.0142% and −0.0175% and its twelve-year arbitrage charge from 95.75 to 96.06,
+96.21 and 96.40.
 
 .. rubric:: What the garantie plancher guarantees
 
@@ -353,13 +419,14 @@ notes carry the comparison. It follows that
     A(t) - g(t) = [A-(0) - g-(0)] + sum of (return credited - charges taken) to date
 
 so the floor bites only where the return net of the charges, the one a closing plan bears
-among them, is negative to date. :func:`check_floor_identity` asserts the identity month by
-month, and it is the check that catches the wrong drafting: a floor accumulated at gross
-``V`` rather than ``V_net``, one a charge comes off, or one the euro fund's interest is
-added to, each breaks it in the first year. On the anchor cell the floor never bites — the
-gap is 18 988.40 at the horizon against an opening gap of 600.00 — and model point 10 is the
-same cell with a higher opening floor, where it bites for thirty months, until the return
-net of the charges overtakes it.
+among them, is negative to date, that of the years before the valuation date being the
+opening gap. :func:`check_floor_identity` asserts the identity month by month, and it is the
+check that catches the wrong drafting: a floor accumulated at gross ``V`` rather than
+``V_net``, one a charge comes off, or one the euro fund's interest is added to, each breaks
+it in the first year. On the anchor cell the floor never bites — the gap is 18 988.40 at the
+horizon against an opening gap of 600.00 — and model point 10 is the same cell with a higher
+opening floor, where it bites for thirty months, until the return net of the charges
+overtakes it.
 
 A plan a death closes during its plan year is paid its account less the charge it bears as
 it leaves, ``f(t)``, or ``g(t)`` where that is more: the charge comes off the account and
@@ -370,16 +437,17 @@ contracts. Both are contractual, both are in :func:`death_benefit_pp`, and the a
 cliff is not incidental: it is also the age at which a PER death benefit stops being
 taxed as life insurance and enters the inheritance-duty base in its entirety.
 
-.. rubric:: What the monthly grid changes, and what it does not
+.. rubric:: What is monthly, and what is not
 
 **A monthly grid is not a monthly product.** Every contractual mechanic of this plan is
-annual and the model keeps all of them there: the *versement* and the glide-path
-rebalancing land whole in the month that opens the plan year, the management charge lands
-whole in the month that closes it, and the liquidation lands whole at the horizon. What
-the finer grid adds is everything that is *not* contractually annual — exits settled in
-the month they happen, on the balance held **then** less the year's management charge to
+annual and the model keeps all of them there, on the plan's own year: the *versement* and
+the glide-path rebalancing land whole in the month that opens the plan year, the management
+charge lands whole in the month that closes it, and the liquidation lands whole at the
+horizon. What the grid adds is everything that is *not* contractually annual — exits settled
+in the month they happen, on the balance held **then** less the year's management charge to
 date, the two supports accruing month by month so that a mid-year exit is not paid a
-year-end balance, and maintenance expense falling where it is incurred.
+year-end balance, maintenance expense falling where it is incurred, and a valuation date in
+any month of the plan year.
 
 Four timing decisions were not forced by the sources and are recorded here because they
 are the ones a reader would otherwise have to reverse-engineer.
@@ -392,27 +460,27 @@ credits weekly, or compounds daily. Spreading is the monthly realisation of that
 spreading *geometrically* is what makes twelve months compound back to the published
 annual rate exactly.
 
-**The management charge is NOT spread.** It falls whole in the anniversary month, the
+**The management charge is NOT spread.** It falls whole in the plan's anniversary month, the
 [S3] date the product spec already adopts, on the post-crediting balance **[std]**. Levied
 every month instead, at ``1 - (1 - c)^(1/12)``, it would leave the account value at every
 anniversary and the settlement as they are, since the monthly factors still compound, and
 the *garantie plancher* base too, which takes no charge. What a plan that closes during its
-year is paid would move, by six millionths of it at the most on the shipped points. A
-monthly levy remains a documented variant; it is a new assumption, not a finer grid, and it
-would take the place of the charge on the exit, which is the next decision, and not come on
-top of it.
+year is paid would move, by six millionths of it at the most on the points of
+:mod:`~.PER_FR_S`. A monthly levy remains a documented variant; it is a new assumption, not
+a finer grid, and it would take the place of the charge on the exit, which is the next
+decision, and not come on top of it.
 
 **A plan that closes before the charge falls bears it to date.** A death, a *déblocage
-anticipé* or a transfer out in one of the year's first eleven months closes the plan, and
-the notices do not let it go without the charge of the months gone by:
+anticipé* or a transfer out in one of the plan year's first eleven months closes the plan,
+and the notices do not let it go without the charge of the months gone by:
 :func:`mgmt_charge_exit_pp` says what each of them states. It is the year's charge struck
-on the month's own balances, times the months gone by over twelve **[std]**, so that what a
-closing plan is paid comes to the anniversary without a step: through the anchor cell's last
-plan year it rises by 0.2579% a month, the last month like the ten before it, where the
-balance itself stands 0.387% above the anniversary value at month 142. The accounts, the
-base and the counts are those of the plans that stay, and do not move.
+on the month's own balances, times the plan months gone by over twelve **[std]**, so that
+what a closing plan is paid comes to the anniversary without a step: through the anchor
+cell's last plan year it rises by 0.2579% a month, the last month like the ten before it,
+where the balance itself stands 0.387% above the anniversary value at month 142. The
+accounts, the base and the counts are those of the plans that stay, and do not move.
 
-**The rebalancing stays annual, and is now a choice rather than a constraint.** See the
+**The rebalancing stays annual, and is a choice rather than a constraint.** See the
 rebalancing rubric for the measured cost of the alternatives.
 
 **The cover cessation at 70 stays a plan-year rule.** :func:`floor_in_force` tests
@@ -420,48 +488,16 @@ rebalancing rubric for the measured cost of the alternatives.
 birthday — the notes' age basis is an integer attained age incremented once per plan year,
 and a month-exact rule would need a sub-annual age the product does not have.
 
-.. rubric:: Anniversary equivalence
-
-Because the three monthly decrement rates compound back to their annual values, the two
-monthly credit factors compound back to theirs, and the charge sits at the year boundary,
-the recursion collapses over the twelve months of a plan year to the annual-step
-recursion, term for term. **Every anniversary state and the entire settlement therefore
-reproduce the annual-step model this one replaced, to floating point** — measured across
-all twelve shipped model points against a pre-conversion snapshot, worst relative
-deviation 1.8e-14 on ``av_euro_pp``, ``av_uc_pp``, ``av_pp`` and ``mgmt_charge_pp`` at
-``t = 12y + 11``, 1.4e-14 absolute on the in force, and the same on every field of
-:func:`result_settlement` but the *garantie plancher* base, which is a sum of *versements*
-and one number on either grid. So do the plan-year totals of ``inv_income_pp`` and
-``premiums``, and every quantity that is one value per plan year — ``years_to_horizon``,
-``alloc_euro``, ``switch_pp``, ``arbitrage_charge_pp``, ``mort_rate``, ``plan_year``,
-``age``.
-
-The cash flows are not identical and are not meant to be. Claims now fall at the end of
-the month of exit and are valued on the balance held then, so on the anchor cell
-``claims_death`` falls 2.49%, ``claims_early_release`` 1.54% and ``claims_transfer`` 0.35%,
-the last on the four-year indemnity window both grids charged until it was brought to the
-five years of art. L. 224-6, which takes 2.59 more off it; the year's charge to date, which
-on the annual grid every exit had borne whole in its year-end balance, takes a further 0.32%
-off each; maintenance expense accrues monthly on a decrementing block, so the aggregate
-falls 0.61% while the per-policy total rises 0.82% on the monthly-compounded inflation
-factor; and the **split** between the three decrements moves — deaths −1.19%, releases
-−0.23%, transfers +0.98% over the anchor's first plan year — while their total does not,
-because the chain is walked twelve times with small steps instead of once with large ones.
-``liability_cf`` and ``net_cf`` follow. Those timing differences are the reason for the
-finer grid. :func:`result_cf_annual` and :func:`result_state_annual` sum and regroup the
-frame into plan years so that the two grids can be laid side by side.
-
 .. rubric:: Settlement: a capital leg, and a rente that usually is not one
 
 At ``t = proj_len() - 1``, the last projected month and the horizon anniversary, the
 survivors settle. The settlement is a contractual event on a contractual date and is
 **not spread** over the final plan year: the capital leg, the annuity conversion and the
-commutation test all fall whole in that month, on the survivors of that month, and every
-figure in :func:`result_settlement` is the annual-step model's to floating point. The
-capital leg bears **no exit charge**. The annuity leg is converted at :func:`annuity_factor`, charged the
-*frais d'arrérages*, and then tested against the €110 monthly *quittance* threshold —
-remembering that €110 is a **monthly** figure scaled by the months in the payment period,
-so an annual frequency tests against €1 320.
+commutation test all fall whole in that month, on the survivors of that month. The
+capital leg bears **no exit charge**. The annuity leg is converted at
+:func:`annuity_factor`, charged the *frais d'arrérages*, and then tested against the €110
+monthly *quittance* threshold — remembering that €110 is a **monthly** figure scaled by the
+months in the payment period, so an annual frequency tests against €1 320.
 
 Commuting at the conversion basis returns the converted capital less the *arrérage*
 charge exactly::
@@ -485,15 +521,27 @@ garanties* and revaluation through the profit-sharing account are specified in
 ``products/rente_viagere/technical-notes.md``, and duplicating the payout chassis here
 would give the library two of them to keep in step.
 
+**One table converts every plan.** The factor is read at the horizon, from the table the
+file holds **[std]**. One contract converts what was deducted from income at the table in
+force the day the plan was opened [S1]; plans written on such terms are run in a model whose
+``Data.annuity_factor_file`` names their table (``products/per_assurance/model-sec.md``).
+
+**A plan holds one compartment.** ``compartment`` selects the exit table's row and forces
+the annuity on compartment 3, and the balances are by support, not by compartment. A plan
+that holds two is two model points of one ``duration_mth``, one horizon and one profile,
+exact but for what does not add across them: the larger of the account and the floor on a
+death, the size of a switch, the *quittance* the commutation tests, and the maintenance
+load, which each row bears.
+
 **Staged capital is settled at the horizon.** The *capital fractionné* option changes
 *when* the capital leg is paid, not how much: there is no exit charge, and the technical
-notes fix the frame at the declared horizon. The finer grid does not make the *fractionné*
+notes fix the frame at the declared horizon. The monthly grid does not make the *fractionné*
 schedule expressible, because its instalments fall **after** the horizon and the frame ends
 there — the reason for the simplification is the frame's end, not the grid's coarseness.
-The model therefore records the whole capital leg at ``t = proj_len() - 1``, publishes the instalment size as
-:func:`capital_instalment_pp`, and credits nothing to the unpaid balance — a **[std]**
-simplification that is exact on an undiscounted gross-cash-flow basis and is not exact
-for anything that discounts. A discounting layer consuming these flows needs the
+The model therefore records the whole capital leg at ``t = proj_len() - 1``, publishes the
+instalment size as :func:`capital_instalment_pp`, and credits nothing to the unpaid balance
+— a **[std]** simplification that is exact on an undiscounted gross-cash-flow basis and is
+not exact for anything that discounts. A discounting layer consuming these flows needs the
 schedule, and this is where it would go.
 
 **No PPB stock.** The euro support is credited at the asset return and charged on the
@@ -539,7 +587,7 @@ _spaces = []
 # Cells
 
 def model_point():
-    """The selected model point as a Series."""
+    """The selected model point, its row of ``model_point_table_sec.csv``, as a Series."""
     return data.model_point_table().loc[point_id]                    # noqa: F821
 
 
@@ -556,15 +604,22 @@ def sex():
     return v
 
 
-def age_init():
-    """x: the attained age of the member at ``t = 0``, integer **[std]**.
+def age_at_entry():
+    """The member's age when the plan's years start, integer **[std]**.
 
-    Attained age at the valuation date, incremented once per plan year.  No retrieved
-    French document fixes a model age basis; the regulatory non-annuity tables are
-    applied with the annexed *décalage d'âge* age shifts, which the shipped proxy does
-    not reproduce.
+    The age at the first *versement*, from which the plan months are counted, so
+    ``age_at_entry() + duration(t)`` is the attained age in month t, incremented once per
+    plan year, and ``age(0)``, the attained age at the valuation date, is
+    :mod:`~.PER_FR_S`'s ``age``.  No retrieved French document fixes a model age basis; the
+    regulatory non-annuity tables are applied with the annexed *décalage d'âge* age shifts,
+    which the shipped proxy does not reproduce.
+
+    On a plan in force it is a fact, and none is refused for it: eighteen is the least age a
+    plan is **opened** at (art. L. 224-28), which :func:`proj_len` holds the plans opened
+    from the valuation date on to, but the law speaks of holders under 18 too, who may pay
+    in nothing of their own (art. L. 224-2) and may ask for their savings (art. L. 224-4).
     """
-    return int(model_point()["age"])
+    return int(model_point()["age_at_entry"])
 
 
 def retirement_age():
@@ -574,19 +629,30 @@ def retirement_age():
     the base model holds it fixed and a scenario overlay would shift it and re-read the
     grid.  It is the single most important number on the model point: it sets both the
     length of the projection and, through ``years_to_horizon``, every year's target mix.
+
+    The age declared **now**.  Where the holder has passed the age first declared and the
+    contract rolls it forward a year at a time [S1], that is the age at the end of the year
+    under way: :func:`proj_len` refuses one the plan has already reached.
     """
     return int(model_point()["retirement_age"])
 
 
-def duration_ifo():
-    """Completed years since the **first *versement*** at the valuation date.
+def duration_mth_init():
+    """Completed plan months at the valuation date, the ``duration_mth`` column.
 
-    Not the same thing as elapsed projection years, and the distinction is the whole
+    The months since the **first** *versement*: 24 on the anchor cell, valued on its second
+    anniversary, 0 on a plan opened at the valuation date, and ``-k`` on one to be opened
+    ``k`` months after it, which ``Data`` admits up to ``future_horizon_mth`` months ahead.
+    It is read as ``basiclife.BasicTerm_SE`` reads it, and with :func:`age_at_entry` it is
+    the one fact the plan's clock takes from the model point: a plan may be valued in any
+    month of its plan year.
+
+    Not the same thing as elapsed projection months, and the distinction is the whole
     content of the transfer indemnity window: the 1% indemnity runs to the fifth
-    anniversary of the first *versement*, not of the projection start.  The anchor cell
-    carries 2, so its window closes after three projected years rather than five.
+    anniversary of the first *versement*, not of the projection start.  The anchor cell's
+    window closes after three projected years rather than five.
     """
-    return int(model_point()["duration_ifo"])
+    return int(model_point()["duration_mth"])
 
 
 def compartment():
@@ -627,26 +693,57 @@ def premium_init():
     return float(model_point()["premium"])
 
 
-def av_euro_init():
-    """The per-policy euro-support balance carried into the projection."""
-    return float(model_point()["av_euro_init"])
+def av_euro_pp_init():
+    """E_eu-(0): the per-policy euro-support balance the plan opens with.
 
+    On a plan in force the balance at the start of month 0, before any month-0 event: before
+    the rebalancing and the *versement* of a plan year that opens then, and after the charge
+    of one that closed the month before.  Between two anniversaries it is therefore gross of
+    the management charge accrued since the last, which the model levies whole at the next.
+    An extract adds back what its contract has taken since then, and takes off what had run
+    up before then and is not yet taken (``products/per_assurance/model-sec.md``).
 
-def av_uc_init():
-    """The per-policy *unités de compte* balance carried into the projection."""
-    return float(model_point()["av_uc_init"])
-
-
-def death_floor_init():
-    """g-(0): the *garantie plancher* base carried into the projection.
-
-    Every *versement* since the first, net of its loading, less the benefits already paid;
-    no charge taken since is in it.  On the anchor cell it is €16 000 against a €16 600
-    balance, and the €600 gap is the investment return accumulated before the valuation
-    date, net of the charges.  A cell on which that is *negative* carries a base **above**
-    its balance, the state in which the floor bites; model point 10 is that cell.
+    History, read from the model point and never rebuilt from a Reference.  On a plan not
+    yet in force it is the money the plan is opened with, a transfer from another plan,
+    which is no *versement*: it enters in the month the plan is opened.
     """
-    return float(model_point()["death_floor_init"])
+    return float(model_point()["av_euro_pp_init"])
+
+
+def av_uc_pp_init():
+    """E_uc-(0): the per-policy *unités de compte* balance the plan opens with.
+
+    Measured as :func:`av_euro_pp_init` is, at the start of month 0 and gross of the charge
+    accrued since the last anniversary, or the money a plan not yet in force is opened with.
+    """
+    return float(model_point()["av_uc_pp_init"])
+
+
+def death_floor_pp_init():
+    """g-(0): the *garantie plancher* base the plan opens with.
+
+    Every *versement* since the first, net of the loading each bore, and every transfer
+    received, less every benefit already paid, as a partial release is, at the instant
+    :func:`av_euro_pp_init` is measured at: a sum of what was paid in, each at the loading
+    of its day, which no Reference gives back.  No charge taken since is in it.  On the
+    anchor cell it is €16 000 against a €16 600 balance, and the €600 gap is the investment
+    return accumulated before the valuation date, net of the charges.  A cell on which that
+    is *negative* carries a base **above** its balance, the state in which the floor bites;
+    model point 10 is that cell.
+
+    It is a base and not an amount paid, so nothing bounds it below: a release from a
+    balance that has grown can pass the *versements* it came from, and take it to 0 and
+    under.  On a plan not yet in force it is what the guarantee counts of the money the plan
+    is opened with: the whole, a part of it, or more than it, where the guarantee does not
+    take off a charge the money bore on its way in.
+
+    0 where the column is blank, which :func:`proj_len` accepts only where no claim reads
+    the base, on a plan without the cover or whose holder is past the age it ceases at.  The
+    base :func:`result_state` shows there is what the plan has added since the valuation
+    date.
+    """
+    v = float(model_point()["death_floor_pp_init"])
+    return v if v == v else 0.0
 
 
 def death_floor_flag():
@@ -730,9 +827,9 @@ def mort_basis():
     across the twelve years so that the printed ``pols_if`` column can be re-derived by
     hand.  ``table`` reads the shipped **[std]** proxy at the attained age.
 
-    The two are anchored to agree in the anchor cell's **first** year: the table's level
-    is set so that ``mort_be_factor x q(M, 52)`` is exactly 0.00500.  They diverge after
-    that, because a table has a slope and a placeholder does not.
+    The two are anchored to agree at the anchor cell's age at the valuation date: the
+    table's level is set so that ``mort_be_factor x q(M, 52)`` is exactly 0.00500.  They
+    diverge after that, because a table has a slope and a placeholder does not.
     """
     v = str(model_point()["mort_basis"])
     if v not in ("flat", "table"):
@@ -745,93 +842,335 @@ def mort_rate_flat():
 
     0.00500 on the worked-example cells.  No sampled contract publishes a mortality basis,
     and the rate cards two of them print for an optional death cover are *gross premium*
-    scales, which must not be read as one [S2] [S7].
+    scales, which must not be read as one [S2] [S7].  Read on that basis alone, and it may
+    be blank on the other.
     """
     return float(model_point()["mort_rate_flat"])
 
 
+def policy_count():
+    """The number of plans the model point stands for, its ``policy_count`` column.
+
+    A point in force at the valuation date counts the plans in force then, before any
+    month-0 event; any other counts the plans it opens.  Either way the count enters the
+    projection once: as :func:`pols_if_init` for the first, as :func:`pols_new_biz` in the
+    month they are opened for the second.  It is the one weight on every flow.
+    """
+    return float(model_point()["policy_count"])
+
+
 def pols_if_init():
-    """l-(0): the in-force probability carried in; 1.0 on a single-policy model point."""
-    return float(model_point()["pols_if_init"])
+    """l-(0): the plans in force at the valuation date, before any month-0 event.
+
+    ``policy_count()`` on a point already in force at ``t = 0``, one whose
+    ``duration_mth_init()`` is above 0, and 0 on one opened at or after it, whose plans
+    enter through :func:`pols_new_biz` in the month they are opened instead, as in
+    ``basiclife.BasicTerm_SE``.  So on a plan opened at ``t = 0`` this is 0, and
+    ``pols_if(0)`` is the count opened, which is what :mod:`~.PER_FR_S`'s ``pols_if_init``
+    is.
+    """
+    return policy_count() if duration_mth_init() > 0 else 0.0
 
 
 def proj_years():
-    """n: the number of projected **plan years** — the declared horizon.
+    """n: the number of **plan years that start on the frame**.
 
-    ``retirement_age - age_init()``.  The contract states the horizon in whole years and
-    this cells keeps it in years: it is what :func:`years_to_horizon` counts down, and
-    ``allocation_grid.csv`` is keyed by it.  :func:`proj_len` multiplies it by twelve to
-    get the frame.  The validation lives here because this is where the horizon is read.
+    The plan years to the declared horizon, ``retirement_age - age_at_entry``, less those
+    that had started before the first month on the books.  On a plan valued on its
+    anniversary, or opened from the valuation date on, that is every year it has left, the
+    declared horizon :mod:`~.PER_FR_S` counts from the valuation date.  On one valued
+    between two anniversaries the year under way started before ``t = 0`` and is not
+    counted, so this is 0 in a plan's last eleven months.  :func:`result_state_annual` has a
+    row for each.  :func:`proj_len` is asked first, which refuses by name a plan with no
+    month left.
     """
-    n = retirement_age() - age_init()
-    if n < 1:
-        raise ValueError("the declared horizon is not in the future")
-    return n
+    proj_len()
+    return (retirement_age() - age_at_entry()
+            - (max(0, duration_mth_init()) + 11) // 12)
 
 
 def proj_len():
-    """T: the **number** of projected plan **months**, ``12 x proj_years()``.
+    """T: the **number** of months from the valuation date to the declared horizon.
 
-    The frame is ``t = 0 … proj_len() - 1``, so ``T`` is a row count and not a row label
-    and ``len(result_cf()) == proj_len()``: the last projected month is ``t = T - 1``, the
-    horizon anniversary.  The plan is liquidated there and nothing this model projects
-    happens afterwards: no *versement* arrives, ``years_to_horizon`` does not go negative,
-    and a staged capital settlement is still recorded at ``t = T - 1``.
-    :func:`check_horizon` asserts it.  On the anchor cell ``proj_years() = 12`` and
-    ``proj_len() = 144``.
+    ``12 x (retirement_age - age_at_entry) - duration_mth_init()``, the months to the plan
+    anniversary at which the holder reaches the declared age: 144 on the anchor cell, 61 on
+    the same cell 83 months on, and the plan's own months plus ``k`` on one opened ``k``
+    months after the valuation date.  The frame is ``t = 0 … proj_len() - 1``, so ``T`` is a
+    row count and not a row label and ``len(result_cf()) == proj_len()``: the last projected
+    month is ``t = T - 1``, the horizon anniversary.  The plan is liquidated there and
+    nothing this model projects happens afterwards: no *versement* arrives,
+    ``years_to_horizon`` does not go negative, and a staged capital settlement is still
+    recorded at ``t = T - 1``.  :func:`check_horizon` asserts it.
+
+    These raise here, naming the point, rather than project nothing, a frame the plan does
+    not have or numbers no plan can have, each checked in this order:
+
+    * any point while a bound, ``issue_age_min``, ``retirement_age_max`` or
+      ``proj_len_max``, is not a whole number below ``2**53``, 0 or more for the two ages
+      and 1 or more for the months: a NaN bound fails every comparison, and so refuses
+      nothing;
+    * a declared age at or below the age at adhesion, which leaves the plan no month;
+    * a plan **opened from the valuation date on** at an age below ``issue_age_min``, 18,
+      the least the law opens one at (art. L. 224-28), or for a declared age above
+      ``retirement_age_max``, 80, the latest the anchor contract admits [S1].  A plan in
+      force is held to neither: the first is a fact of its past, and [S1] itself rolls a
+      plan past 80 a year at a time;
+    * a plan with no month left, ``duration_mth`` at or past its horizon, which an in-force
+      extract should not carry: a plan rolled forward past its declared age is entered with
+      the age it now runs to (:func:`retirement_age`);
+    * one whose months on the books are more than ``proj_len_max``, 744, those from 18 to
+      80, which a compiled model's caches will be sized from;
+    * any point while a Reference is off its domain, which the message names.  NaN and the
+      infinities are outside every one:
+
+      - ``load_rate``, ``charge_euro``, ``charge_uc``, ``arb_rate``, ``arrear_charge_rate``
+        and ``transfer_indemnity``, from 0 to 1, each a share of an amount;
+      - ``return_euro``, ``return_uc`` and ``inflation_rate``, -1 or more, the least that
+        one plus the rate has a twelfth root for;
+      - ``mort_be_factor``, 0 or more, a factor on a probability;
+      - ``death_floor_cap``, ``commute_threshold_mth`` and ``expense_maint``, 0 or more,
+        amounts;
+      - ``omega_age``, ``transfer_indemnity_years`` and ``floor_cease_age``, whole numbers,
+        0 or more, compared with an age or a plan year that is one: half a year more would
+        change nothing, without a word;
+      - ``payment_mths``, a whole number, 1 or more, the months a *quittance* pays for;
+      - ``roll_fwd_tol``, 0 or more: at an infinity every check passes anything;
+
+    * a point on the mortality table that reads it at an age it does not rate for the
+      point's sex, from the attained age on the day the plan comes onto the books, or
+      ``omega_age``, to the last before the horizon.  The age a plan was opened at is not
+      asked for;
+    * a blank ``death_floor_pp_init`` on a plan whose *garantie plancher* is in force in the
+      projection, whose base a death reads.
+
+    The rules read this Space's References, which ``Data`` cannot see, so they are checked
+    here.  Every report and every check reads this cells first, and so, through
+    :func:`is_active`, does every balance, rate and count from the month the plan is opened
+    in, so no point outside them is projected.  Each check is a comparison no NaN passes, a
+    finite bound written as the largest float, 1.7976931348623157e308, and met by the
+    Reference as a double, ``float()`` of it: beside a number in single precision numpy
+    casts the bound itself to an infinity, which an infinite one is not past.  Each
+    Reference is printed as the compiled model will type it: one its own domain refuses
+    through ``float()``, and a bound a point is past through ``int()``.
     """
-    return 12 * proj_years()
+    x = age_at_entry()
+    r = retirement_age()
+    d = duration_mth_init()
+    if not (issue_age_min >= 0 and issue_age_min < 9007199254740992.0  # noqa: F821
+            and issue_age_min == issue_age_min // 1):                # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: issue_age_min must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(issue_age_min)}")   # noqa: F821
+    if not (retirement_age_max >= 0                                  # noqa: F821
+            and retirement_age_max < 9007199254740992.0              # noqa: F821
+            and retirement_age_max == retirement_age_max // 1):      # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: retirement_age_max must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(retirement_age_max)}")  # noqa: F821
+    if not (proj_len_max >= 1 and proj_len_max < 9007199254740992.0  # noqa: F821
+            and proj_len_max == proj_len_max // 1):                  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: proj_len_max must be a whole number "  # noqa: F821
+            f"below 2**53, 1 or more, not {float(proj_len_max)}")    # noqa: F821
+    if r <= x:
+        raise ValueError(
+            f"point_id {point_id}: the declared age, {r}, is at or below the "  # noqa: F821
+            f"age at adhesion, {x}: the plan has no month")
+    if d <= 0 and x < issue_age_min:                                 # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the age at adhesion, {x}, is below "  # noqa: F821
+            f"issue_age_min, {int(issue_age_min)}, on a plan opened from "  # noqa: F821
+            f"the valuation date on")
+    if d <= 0 and r > retirement_age_max:                            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the declared age, {r}, is above "  # noqa: F821
+            f"retirement_age_max, {int(retirement_age_max)}, on a plan "  # noqa: F821
+            f"opened from the valuation date on")
+    if d >= 12 * (r - x):
+        raise ValueError(
+            f"point_id {point_id}: duration_mth {d} is at or past the "  # noqa: F821
+            f"declared horizon, plan month {12 * (r - x)}, at which the holder is {r}")
+    if 12 * (r - x) - max(0, d) > proj_len_max:                      # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the plan has {12 * (r - x) - max(0, d)} "  # noqa: F821
+            f"months to its horizon, more than proj_len_max, "
+            f"{int(proj_len_max)}")                                  # noqa: F821
+    if not (load_rate >= 0.0 and load_rate <= 1.0):                  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: load_rate must be a number from 0 to 1, "  # noqa: F821
+            f"not {float(load_rate)}")                               # noqa: F821
+    if not (charge_euro >= 0.0 and charge_euro <= 1.0):              # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: charge_euro must be a number from 0 to 1, "  # noqa: F821
+            f"not {float(charge_euro)}")                             # noqa: F821
+    if not (charge_uc >= 0.0 and charge_uc <= 1.0):                  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: charge_uc must be a number from 0 to 1, "  # noqa: F821
+            f"not {float(charge_uc)}")                               # noqa: F821
+    if not (arb_rate >= 0.0 and arb_rate <= 1.0):                    # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: arb_rate must be a number from 0 to 1, "  # noqa: F821
+            f"not {float(arb_rate)}")                                # noqa: F821
+    if not (arrear_charge_rate >= 0.0 and arrear_charge_rate <= 1.0):  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: arrear_charge_rate must be a number from "  # noqa: F821
+            f"0 to 1, not {float(arrear_charge_rate)}")              # noqa: F821
+    if not (transfer_indemnity >= 0.0 and transfer_indemnity <= 1.0):  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: transfer_indemnity must be a number from "  # noqa: F821
+            f"0 to 1, not {float(transfer_indemnity)}")              # noqa: F821
+    if not (return_euro >= -1.0                                      # noqa: F821
+            and float(return_euro) <= 1.7976931348623157e308):       # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: return_euro must be a finite number, -1 "  # noqa: F821
+            f"or more, not {float(return_euro)}")                    # noqa: F821
+    if not (return_uc >= -1.0                                        # noqa: F821
+            and float(return_uc) <= 1.7976931348623157e308):         # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: return_uc must be a finite number, -1 or "  # noqa: F821
+            f"more, not {float(return_uc)}")                         # noqa: F821
+    if not (inflation_rate >= -1.0                                   # noqa: F821
+            and float(inflation_rate) <= 1.7976931348623157e308):    # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: inflation_rate must be a finite number, "  # noqa: F821
+            f"-1 or more, not {float(inflation_rate)}")              # noqa: F821
+    if not (mort_be_factor >= 0.0                                    # noqa: F821
+            and float(mort_be_factor) <= 1.7976931348623157e308):    # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: mort_be_factor must be a finite number, 0 "  # noqa: F821
+            f"or more, not {float(mort_be_factor)}")                 # noqa: F821
+    if not (death_floor_cap >= 0.0                                   # noqa: F821
+            and float(death_floor_cap) <= 1.7976931348623157e308):   # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: death_floor_cap must be a finite number, "  # noqa: F821
+            f"0 or more, not {float(death_floor_cap)}")              # noqa: F821
+    if not (commute_threshold_mth >= 0.0                             # noqa: F821
+            and float(commute_threshold_mth) <= 1.7976931348623157e308):  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: commute_threshold_mth must be a finite "  # noqa: F821
+            f"number, 0 or more, not {float(commute_threshold_mth)}")  # noqa: F821
+    if not (expense_maint >= 0.0                                     # noqa: F821
+            and float(expense_maint) <= 1.7976931348623157e308):     # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: expense_maint must be a finite number, 0 "  # noqa: F821
+            f"or more, not {float(expense_maint)}")                  # noqa: F821
+    if not (omega_age >= 0 and omega_age < 9007199254740992.0        # noqa: F821
+            and omega_age == omega_age // 1):                        # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: omega_age must be a whole number below "  # noqa: F821
+            f"2**53, 0 or more, not {float(omega_age)}")             # noqa: F821
+    if not (transfer_indemnity_years >= 0                            # noqa: F821
+            and transfer_indemnity_years < 9007199254740992.0        # noqa: F821
+            and transfer_indemnity_years == transfer_indemnity_years // 1):  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: transfer_indemnity_years must be a whole "  # noqa: F821
+            f"number below 2**53, 0 or more, not "
+            f"{float(transfer_indemnity_years)}")                    # noqa: F821
+    if not (floor_cease_age >= 0 and floor_cease_age < 9007199254740992.0  # noqa: F821
+            and floor_cease_age == floor_cease_age // 1):            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: floor_cease_age must be a whole number "  # noqa: F821
+            f"below 2**53, 0 or more, not {float(floor_cease_age)}")  # noqa: F821
+    if not (payment_mths >= 1 and payment_mths < 9007199254740992.0  # noqa: F821
+            and payment_mths == payment_mths // 1):                  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: payment_mths must be a whole number below "  # noqa: F821
+            f"2**53, 1 or more, not {float(payment_mths)}")          # noqa: F821
+    if not (roll_fwd_tol >= 0.0                                      # noqa: F821
+            and float(roll_fwd_tol) <= 1.7976931348623157e308):      # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: roll_fwd_tol must be a finite number, 0 "  # noqa: F821
+            f"or more, not {float(roll_fwd_tol)}")                   # noqa: F821
+    a = x + max(0, d) // 12
+    if mort_basis() == "table":
+        rated = data.mort_table().loc[sex()].index                   # noqa: F821
+        young = int(min(a, omega_age))                               # noqa: F821
+        old = int(min(r - 1, omega_age))                             # noqa: F821
+        if young < rated[0] or old > rated[-1]:
+            raise ValueError(
+                f"point_id {point_id}: the projection reads the mortality "  # noqa: F821
+                f"table from age {young} to {old}, and it rates sex {sex()} "
+                f"from {rated[0]} to {rated[-1]}")
+    if death_floor_flag() and a + 1 < floor_cease_age:               # noqa: F821
+        v = float(model_point()["death_floor_pp_init"])
+        if v != v:
+            raise ValueError(
+                f"point_id {point_id}: death_floor_pp_init is blank, and the "  # noqa: F821
+                f"plan's garantie plancher is in force at age {a}")
+    return 12 * (r - x) - d
+
+
+def t_entry():
+    """The first month the plan is on the books: ``max(0, -duration_mth_init())``.
+
+    0 for a plan in force at the valuation date or opened at it, ``k`` for one opened ``k``
+    months later.  It is the base of every recursion over months: the two supports, the
+    *garantie plancher* base and the count open there, from the opening state, and none
+    reads a month before it.
+    """
+    return max(0, -duration_mth_init())
+
+
+def is_active(t):
+    """Whether the plan is on the books in month t: opened, and not yet liquidated.
+
+    ``t_entry() <= t < proj_len()``, on the plan's clock
+    ``0 <= duration_mth(t) < 12 x (retirement_age - age_at_entry)``.  Outside those months
+    every rate, amount, count and flow is 0 and both anniversary predicates are False, and
+    no table is read at a plan year, an age or a horizon the plan does not have.  Python's
+    remainder makes plan month -12 a plan-year start: without this a plan opened at
+    ``t = 15`` would take a *versement* at ``t = 3``.
+    """
+    return t_entry() <= t < proj_len()
 
 
 def duration_mth(t):
-    """Months elapsed from the valuation date at the start of month t; equal to ``t``.
+    """Completed plan months at the start of month t, the plan's own clock.
 
-    ``t`` is 0-based and counts from the valuation date, so the identity is trivial — the
-    cells exists so the monthly models in this library share one vocabulary, and so that
-    :func:`duration` and :func:`age` read as ``duration_mth(t) // 12`` rather than as a
-    bare ``t // 12``.  An in-force cell opens the frame at ``t = 0`` like any other: its
-    history is carried in :func:`duration_ifo`, not in a frame offset.
+    ``duration_mth_init() + t``: ``t`` counts months from the valuation date and this the
+    months since the first *versement*, and the two move together.  A closed form, where
+    ``basiclife.BasicTerm_SE`` adds one a month by recursion: the same numbers, without a
+    chain of calls as long as the frame.  Negative before the plan is opened.  It is the
+    ``t`` of the technical notes only on a plan valued on its anniversary, and there but for
+    whole years.
     """
-    return t
+    return duration_mth_init() + t
 
 
 def age(t):
-    """The attained age in month t: ``x + duration_mth(t) // 12``.
+    """The attained age in month t: ``age_at_entry() + duration(t)``.
 
-    The age **steps at the plan anniversary** — not on the birthday and not monthly.  It
-    is the attained age at the valuation date incremented once per plan year **[std]**,
-    which is the notes' age basis and the only basis the shipped tables are keyed on.
-
-    Built from ``duration_mth(t) // 12`` and **not** from :func:`duration`, which carries
-    the cell's :func:`duration_ifo` *ancienneté* and is a different clock: an in-force cell
-    is three plan years old and still 52.
+    The age **steps at the plan anniversary** — not on the birthday and not monthly, and not
+    at the anniversary of the valuation date.  It is the attained age at the valuation date
+    incremented once per plan year **[std]**, which is the notes' age basis and the only
+    basis the shipped tables are keyed on.
 
     Every month of a plan year reads :func:`mort_rate` at ``age(t)``, the age the year
     opens with, and the *garantie plancher* ceases when the member turns 70 — tested at
     the end-of-year age ``age(t) + 1``, so the cover is off for the whole plan year that
-    ends on the 70th birthday.
+    ends on the 70th birthday.  Nothing reads it before the plan is opened.
     """
-    return age_init() + duration_mth(t) // 12
+    return age_at_entry() + duration(t)
 
 
 def duration(t):
     """Completed years since the first *versement* at the start of month t.
 
-    ``duration_ifo + duration_mth(t) // 12``, 0-based in lifelib's sense: nil through the
-    plan's first year.  It steps once a plan year, at the anniversary, and is constant
-    through the twelve months in between.  Through :func:`plan_year` it keys the exit
-    decrements and the five-year transfer indemnity window.
+    ``duration_mth(t) // 12``, 0-based in lifelib's sense: nil through the plan's first
+    year.  It steps once a plan year, at the plan anniversary, whichever ``t`` that falls
+    on, and is constant through the twelve months in between.  Through :func:`plan_year` it
+    keys the exit decrements and the five-year transfer indemnity window, and it is what
+    :func:`age` adds.  Negative before the plan is opened, where nothing reads it.
     """
-    return duration_ifo() + duration_mth(t) // 12
+    return duration_mth(t) // 12
 
 
 def plan_year(t):
     """y(t): the plan's own year containing month t, 1-based — ``duration(t) + 1``.
 
     The contractual label the *ancienneté* schedules are written in: the plan is in its
-    first year while ``duration(t) = 0``.  It is **not** the projection index ``t``, it is
-    derived from it and never indexed by, and on an in-force cell it is ahead of the
-    projected plan year by ``duration_ifo``.
+    first year while ``duration(t) = 0``.  It is **not** the projection year ``t // 12``, it
+    is derived from the plan's months and never indexed by.
 
     It is what ``exit_table.csv`` is keyed by — that file's ``duration`` column runs
     ``1, 2, …`` and its first row is the plan's first year — and what the transfer
@@ -843,16 +1182,17 @@ def plan_year(t):
 def years_to_horizon(t):
     """k(t): the whole years remaining to the declared horizon in month t.
 
-    ``n - duration_mth(t) // 12``, so ``k = n`` through the twelve months of the first
-    plan year and ``k = 1`` through the twelve months of the last.  It is **constant
-    inside a plan year**, because ``allocation_grid.csv`` is keyed by whole years to the
-    horizon: the glide path steps at the anniversary and nowhere else.
+    ``retirement_age() - age(t)``, so ``k = 1`` through the twelve months of the last plan
+    year.  It is **constant inside a plan year**, because ``allocation_grid.csv`` is keyed
+    by whole years to the horizon: the glide path steps at the plan anniversary and nowhere
+    else, not at the anniversary of the valuation date.
 
-    Floored at zero rather than allowed to go negative, because a plan does not run past
-    its own horizon and a negative key into the glide path is a symptom rather than a
-    value.
+    0 in a month the plan is not on the books: from the horizon on, where
+    :mod:`~.PER_FR_S` floors it at 0, and before the plan is opened.
     """
-    return max(0, proj_years() - duration_mth(t) // 12)
+    if not is_active(t):
+        return 0
+    return retirement_age() - age(t)
 
 
 def is_plan_boy(t):
@@ -861,20 +1201,23 @@ def is_plan_boy(t):
     The month the plan-year cycle opens, and where the two events that open it land whole:
     the *versement* arrives and the glide path is re-read and the balance rebalanced onto
     it.  It is **not** the same month as :func:`is_anniv`, and that is why both exist —
-    the annual events of this product sit at opposite ends of the plan year.
+    the annual events of this product sit at opposite ends of the plan year.  On the plan's
+    clock: a plan valued 5 months into its year opens the next at ``t = 7``.  False in a
+    month the plan is not on the books.
     """
-    return duration_mth(t) % 12 == 0
+    return bool(is_active(t) and duration_mth(t) % 12 == 0)
 
 
 def is_anniv(t):
-    """True in the **last month of a policy year**: ``duration_mth(t) % 12 == 11``.
+    """True in the **last month of a plan year**: ``duration_mth(t) % 12 == 11``.
 
     The month the plan-year cycle closes, and where the management charge is levied whole
     on the post-crediting balance; at ``t = proj_len() - 1`` it is also where the plan is
     liquidated.  The anniversary date itself sits between ``is_anniv(t)`` and
-    ``is_plan_boy(t + 1)``.
+    ``is_plan_boy(t + 1)``.  On the plan's clock, and False in a month the plan is not on
+    the books.
     """
-    return duration_mth(t) % 12 == 11
+    return bool(is_active(t) and duration_mth(t) % 12 == 11)
 
 
 def alloc_euro(t):
@@ -882,15 +1225,17 @@ def alloc_euro(t):
 
     A lookup, not a formula, and one that steps **once a plan year**: its key
     :func:`years_to_horizon` is whole years, so every month of a plan year reads the same
-    row and the glide path never moves between anniversaries.  The *équilibré* ladder is 0 / 20 / 50 / 70% as the horizon
-    closes, and **the boundary belongs to the tighter band** — ``k = 10`` reads 20%,
-    ``k = 5`` reads 50%, ``k = 2`` reads 70% — a **[std]** convention, because the
-    arrêté's band headings as extracted overlap at each boundary year and do not settle
-    which band it falls in.
+    row and the glide path never moves between anniversaries.  The *équilibré* ladder is
+    0 / 20 / 50 / 70% as the horizon closes, and **the boundary belongs to the tighter
+    band** — ``k = 10`` reads 20%, ``k = 5`` reads 50%, ``k = 2`` reads 70% — a **[std]**
+    convention, because the arrêté's band headings as extracted overlap at each boundary
+    year and do not settle which band it falls in.
 
     Years beyond the last row of the grid take that row, which is the ``k > 10`` band in
-    the shipped file.
+    the shipped file.  0 in a month the plan is not on the books, where no row is read.
     """
+    if not is_active(t):
+        return 0.0
     grid = data.allocation_grid().loc[allocation_profile()]          # noqa: F821
     k = max(1, min(years_to_horizon(t), int(grid.index.max())))
     return float(grid.loc[k, "euro_share"])
@@ -899,10 +1244,13 @@ def alloc_euro(t):
 def alloc_uc(t):
     """1 - a(t): the target *unités de compte* share in month t, from the grid's column.
 
-    Constant through a plan year, like :func:`alloc_euro`.  Read rather than computed, so that the file's two columns are both live and a grid
-    whose rows do not close is caught by :func:`check_glide_path_closes` instead of being
-    silently half-ignored.
+    Constant through a plan year, like :func:`alloc_euro`, and 0 in a month the plan is not
+    on the books.  Read rather than computed, so that the file's two columns are both live
+    and a grid whose rows do not close is caught by :func:`check_glide_path_closes` instead
+    of being silently half-ignored.
     """
+    if not is_active(t):
+        return 0.0
     grid = data.allocation_grid().loc[allocation_profile()]          # noqa: F821
     k = max(1, min(years_to_horizon(t), int(grid.index.max())))
     return float(grid.loc[k, "uc_share"])
@@ -920,11 +1268,13 @@ def premium_pp(t):
     documented extension: a ``premium_freq`` model point column and a modal factor, not a
     change here.
 
-    Nil after the horizon.  A plan that has been liquidated takes no further
-    contributions, and from 1 January 2026 contributions after the holder's 70th birthday
-    stop being deductible in any case.
+    On a plan valued on its anniversary the year's *versement* is month 0's, and on one
+    valued inside its plan year it has been paid, and the next falls at the next
+    anniversary.  Nil before the plan is opened and after the horizon.  A plan that has been
+    liquidated takes no further contributions, and from 1 January 2026 contributions after
+    the holder's 70th birthday stop being deductible in any case.
     """
-    if t < 0 or t >= proj_len() or not is_plan_boy(t):
+    if not is_plan_boy(t):
         return 0.0
     return premium_init()
 
@@ -932,11 +1282,13 @@ def premium_pp(t):
 def prem_to_av_pp(t):
     """V_net: the *versement* net of the entry loading, available to allocate.
 
-    ``V (1 - load)``, at 2.50% **[std]**, and therefore nil in eleven months of twelve.  The sampled entry loadings span 0% to 4.80%
-    and the *encadré* discloses maxima rather than capping levels, so this is a
-    standardization and not a contractual constant.  It is also the amount that accrues
-    to the *garantie plancher* base — the guarantee is a floor at *versements net of
-    loading*, never at gross premiums.
+    ``V (1 - load)``, at 2.50% **[std]**, and therefore nil in eleven months of twelve.  The
+    sampled entry loadings span 0% to 4.80% and the *encadré* discloses maxima rather than
+    capping levels, so this is a standardization and not a contractual constant.  It is also
+    the amount that accrues to the *garantie plancher* base — the guarantee is a floor at
+    *versements net of loading*, never at gross premiums.  A loading changed at the
+    valuation date is borne by the *versements* to come alone: those made are in the opening
+    balances and base, net of what each bore.
     """
     return premium_pp(t) * (1.0 - load_rate)                         # noqa: F821
 
@@ -952,10 +1304,10 @@ def switch_pp(t):
     than de-risking faster, and it is an assumption change and not a grid change.
 
     What it is: what it takes to bring the balance carried into the month — the model
-    point's opening state at ``t = 0``, last month's closing balance afterwards — onto the
-    plan year's target mix.  **Signed** — positive on the ordinary de-risking switch from
-    UC to euro, negative if the euro support has run above target — and the sign decides
-    which support bears :func:`arbitrage_charge_pp` first.
+    point's opening state in the first month on the books, last month's closing balance
+    afterwards — onto the plan year's target mix.  **Signed** — positive on the ordinary
+    de-risking switch from UC to euro, negative if the euro support has run above target —
+    and the sign decides which support bears :func:`arbitrage_charge_pp` first.
 
     Note what it is measured on: the **carried-in balance alone**.  The year's
     *versement* is allocated at the target mix directly and is not part of the switch,
@@ -993,8 +1345,8 @@ def arbitrage_charge_rest_pp(t):
     switch arrives at **[std]**, so that no support is carried below 0.
 
     The destination can bear it: it receives ``|m(t)|`` and bears at most ``arb_rate``
-    times that, so it stays at 0 or above while ``arb_rate`` is 1 or less.  Nothing in this
-    model refuses a larger one, which would charge a switch more than the amount switched.
+    times that, so it stays at 0 or above while ``arb_rate`` is 1 or less, which
+    :func:`proj_len` holds it to.
 
     Nil wherever the source can bear the whole charge, which is every month of every
     shipped point.  The account bears ``arb(t)`` whole either way, so :func:`av_pp` and
@@ -1045,8 +1397,8 @@ def av_euro_pp_at(t, timing):
 
     ``"BEF_REBAL"``
         the balance **carried into** the month, before any rebalancing and
-        before any *versement*: :func:`av_euro_init` in the first projected
-        month, ``av_euro_pp(t - 1)`` afterwards.  This is where the frame's
+        before any *versement*: :func:`av_euro_pp_init` in the first month on
+        the books, ``av_euro_pp(t - 1)`` afterwards.  This is where the
         opening state enters, so that nothing is indexed at ``t = -1``.
 
     ``"BOM"``
@@ -1071,9 +1423,10 @@ def av_euro_pp_at(t, timing):
         as :func:`av_euro_pp`.  In the other eleven months it equals
         ``"BEF_CHARGE"``.
 
-    The three timings renamed on the move to the monthly grid — ``"BOY"`` and ``"EOY"``
-    marked points in a *year* and would now be labels that lie.  ``"BEF_CHARGE"`` is new
-    and exists because crediting and charging no longer happen in the same month.
+    The last is :func:`av_euro_pp`, which takes the other three again in one step a month,
+    so the ladder reads the balance and the balance never reads it;
+    :func:`check_av_roll_fwd` holds the two to one another.  0 at every timing in a month
+    the plan is not on the books.
 
     The euro support is **not** monotone under this convention, and it is worth being
     exact about why.  The 0% of A. 142-1 is the *maximum* technical rate a PER tariff may
@@ -1085,9 +1438,9 @@ def av_euro_pp_at(t, timing):
     rate of 0% it would fall by the 0.70% charge.
     """
     if timing == "BEF_REBAL":
-        if t <= 0:
-            return av_euro_init()
-        return av_euro_pp(t - 1)
+        if not is_active(t):
+            return 0.0
+        return av_euro_pp(t - 1) if t > t_entry() else av_euro_pp_init()
     if timing == "BOM":
         m = switch_pp(t)
         bom = (av_euro_pp_at(t, "BEF_REBAL") + m
@@ -1098,10 +1451,7 @@ def av_euro_pp_at(t, timing):
     if timing == "BEF_CHARGE":
         return av_euro_pp_at(t, "BOM") * (1.0 + return_euro_mth())
     if timing == "EOM":
-        if not is_anniv(t):
-            return av_euro_pp_at(t, "BEF_CHARGE")
-        return (av_euro_pp_at(t, "BEF_CHARGE")
-                * (1.0 - charge_euro))                               # noqa: F821
+        return av_euro_pp(t)
     raise ValueError("invalid timing")
 
 
@@ -1111,18 +1461,19 @@ def av_uc_pp_at(t, timing):
     Same four timings as :func:`av_euro_pp_at`, and the mirror image of it: the UC bucket
     bears the arbitrage charge on the ordinary de-risking switch, where it is the source, as
     far as it has the money, and on a reverse one what the euro support could not bear.
-    ``"BEF_REBAL"`` is :func:`av_uc_init` in the first projected month and
+    ``"BEF_REBAL"`` is :func:`av_uc_pp_init` in the first month on the books and
     ``av_uc_pp(t - 1)`` afterwards; ``"BEF_CHARGE"`` credits :func:`return_uc_mth` every
-    month; ``"EOM"`` charges only in the anniversary month.
+    month; ``"EOM"``, which charges only in the anniversary month, is :func:`av_uc_pp`.  0
+    at every timing in a month the plan is not on the books.
 
     There is no guarantee on this bucket at all.  The insurer commits to the **number**
     of units, not to their value, and ``return_uc`` is stated net of the fund-level
     charges inside the units, which are large relative to the wrapper charge.
     """
     if timing == "BEF_REBAL":
-        if t <= 0:
-            return av_uc_init()
-        return av_uc_pp(t - 1)
+        if not is_active(t):
+            return 0.0
+        return av_uc_pp(t - 1) if t > t_entry() else av_uc_pp_init()
     if timing == "BOM":
         m = switch_pp(t)
         bom = (av_uc_pp_at(t, "BEF_REBAL") - m
@@ -1133,10 +1484,7 @@ def av_uc_pp_at(t, timing):
     if timing == "BEF_CHARGE":
         return av_uc_pp_at(t, "BOM") * (1.0 + return_uc_mth())
     if timing == "EOM":
-        if not is_anniv(t):
-            return av_uc_pp_at(t, "BEF_CHARGE")
-        return (av_uc_pp_at(t, "BEF_CHARGE")
-                * (1.0 - charge_uc))                                 # noqa: F821
+        return av_uc_pp(t)
     raise ValueError("invalid timing")
 
 
@@ -1149,7 +1497,8 @@ def av_pp_at(t, timing):
     **rebalancing month** is what :func:`check_euro_share_min` measures the regulatory
     minimum against, because the minimum binds at the rebalancing date and not
     continuously — and on a monthly grid there are eleven months between those dates in
-    which the residual is negative by construction.
+    which the residual is negative by construction.  0 in a month the plan is not on the
+    books, the money a plan yet to be opened will bring among them.
     """
     return av_euro_pp_at(t, timing) + av_uc_pp_at(t, timing)
 
@@ -1157,19 +1506,59 @@ def av_pp_at(t, timing):
 def av_euro_pp(t):
     """The per-policy euro-support balance at the end of month t.
 
-    The balance the month *opens* with is ``av_euro_pp_at(t, "BEF_REBAL")``, which is
-    :func:`av_euro_init` at ``t = 0``.
+    The month in one step: the balance carried in, :func:`av_euro_pp_init` in the first
+    month on the books and last month's own after, the switch and the *versement* of a month
+    that opens a plan year, the arbitrage charge where this support is the switch's source,
+    down to a balance of 0, and where it is the destination what the source could not bear,
+    the month's return, and the management charge of a month that closes one.  The
+    operations are :func:`av_euro_pp_at`'s, in its order, written here inline and starting
+    from this cells' own month before, so that the chain of calls from month t back to
+    :func:`t_entry` is one cell a month, where :mod:`~.PER_FR_S` runs through
+    :func:`av_euro_pp_at` at four timings, five cells a month (USLIB-SEC-PLAN.md D5): the
+    same number to the last bit.  The two supports meet at :func:`switch_pp`, in the month
+    that opens a plan year.  0 in a month the plan is not on the books.
+
+    The balance the month *opens* with is ``av_euro_pp_at(t, "BEF_REBAL")``.
     """
-    return av_euro_pp_at(t, "EOM")
+    if not is_active(t):
+        return 0.0
+    carried = av_euro_pp(t - 1) if t > t_entry() else av_euro_pp_init()
+    m = switch_pp(t)
+    bom = carried + m + alloc_euro(t) * prem_to_av_pp(t)
+    if m < 0.0:
+        bom = max(bom - arbitrage_charge_pp(t), 0.0)
+    else:
+        bom -= arbitrage_charge_rest_pp(t)
+    credited = bom * (1.0 + return_euro_mth())
+    if not is_anniv(t):
+        return credited
+    return credited * (1.0 - charge_euro)                            # noqa: F821
 
 
 def av_uc_pp(t):
     """The per-policy *unités de compte* balance at the end of month t.
 
-    The balance the month *opens* with is ``av_uc_pp_at(t, "BEF_REBAL")``, which is
-    :func:`av_uc_init` at ``t = 0``.
+    The month in one step, as :func:`av_euro_pp` takes it, in :func:`av_uc_pp_at`'s order
+    and from this cells' own month before: the arbitrage charge falls here where this
+    support is the switch's source, on the ordinary de-risking switch and where there is
+    none, and on a reverse one what the euro support could not bear of it.  0 in a month the
+    plan is not on the books.
+
+    The balance the month *opens* with is ``av_uc_pp_at(t, "BEF_REBAL")``.
     """
-    return av_uc_pp_at(t, "EOM")
+    if not is_active(t):
+        return 0.0
+    carried = av_uc_pp(t - 1) if t > t_entry() else av_uc_pp_init()
+    m = switch_pp(t)
+    bom = carried - m + alloc_uc(t) * prem_to_av_pp(t)
+    if m >= 0.0:
+        bom = max(bom - arbitrage_charge_pp(t), 0.0)
+    else:
+        bom -= arbitrage_charge_rest_pp(t)
+    credited = bom * (1.0 + return_uc_mth())
+    if not is_anniv(t):
+        return credited
+    return credited * (1.0 - charge_uc)                              # noqa: F821
 
 
 def av_pp(t):
@@ -1188,8 +1577,9 @@ def av_pp(t):
     anniversary.  At the anniversary month itself it reproduces the annual-step model's
     year-end value exactly.
 
-    The balance the month *opens* with is ``av_pp_at(t, "BEF_REBAL")``, which at ``t = 0``
-    is the model point's opening state ``av_euro_init() + av_uc_init()``.
+    The balance the month *opens* with is ``av_pp_at(t, "BEF_REBAL")``, which in the first
+    month on the books is the model point's opening state ``av_euro_pp_init() +
+    av_uc_pp_init()``.
     """
     return av_pp_at(t, "EOM")
 
@@ -1273,14 +1663,16 @@ def mgmt_charge_exit_pp(t):
     closing plan is paid comes to the anniversary without a step; and there it is nil, the
     balance being net of the whole year's charge already.  A base run up month by month
     would not come to it, because the year's charge falls on the balance that closes the
-    year and not on the year's average.
+    year and not on the year's average.  The months are the plan's own, so a plan valued
+    inside its plan year bears those before the valuation date too, which its opening
+    balances are gross of.  0 in a month the plan is not on the books.
 
     It is no cash flow of its own: the account the three exits are paid on is net of it,
     :func:`claim_pp`, and the insurer keeps it.  It does not come off what the *garantie
     plancher* guarantees, so a death the floor pays bears none of it.  The accounts, the
     base and the settlement are those of a plan that stays, and do not see it.
     """
-    if is_anniv(t):
+    if not is_active(t) or is_anniv(t):
         return 0.0
     months = duration_mth(t) % 12 + 1
     return months / 12.0 * (
@@ -1293,24 +1685,24 @@ def death_floor_pp_at(t, timing):
 
     ``"BEF_REBAL"``
         the base ``g-(t)`` **carried into** the month:
-        :func:`death_floor_init` in the first projected month,
-        ``death_floor_pp(t - 1)`` afterwards.  This is where the frame's
-        opening base enters, so that nothing is indexed at ``t = -1``.
+        :func:`death_floor_pp_init` in the first month on the books,
+        ``death_floor_pp(t - 1)`` afterwards.  This is where the opening
+        base enters, so that nothing is indexed at ``t = -1``.
 
     ``"EOM"``
-        the base after the month's *versement* net of loading; the same
-        number as :func:`death_floor_pp`.
+        the base after the month's *versement* net of loading,
+        :func:`death_floor_pp`.
 
-    The formula is **unchanged in form** by the move to the monthly grid.  Its one moving
-    term, the *versement* net of loading, is non-zero in one month of the twelve, so the
-    base is a step function that moves at the plan-year start and is flat in between.
+    Its one moving term, the *versement* net of loading, is non-zero in one month of the
+    twelve, so the base is a step function that moves at the plan-year start and is flat in
+    between.  0 in a month the plan is not on the books.
     """
     if timing == "BEF_REBAL":
-        if t <= 0:
-            return death_floor_init()
-        return death_floor_pp(t - 1)
+        if not is_active(t):
+            return 0.0
+        return death_floor_pp(t - 1) if t > t_entry() else death_floor_pp_init()
     if timing == "EOM":
-        return death_floor_pp_at(t, "BEF_REBAL") + prem_to_av_pp(t)
+        return death_floor_pp(t)
     raise ValueError("invalid timing")
 
 
@@ -1331,18 +1723,19 @@ def death_floor_pp(t):
     can be reinstated by a model point that carries the flag while the base cannot be
     reconstructed once it has stopped being accumulated.
 
-    On the monthly grid the base moves in exactly **one month of the twelve**, up by
-    ``V_net`` in the month that opens the plan year, and is flat in between.  A mid-year
-    death is therefore floored on the base as this year's *versement* left it, while the
-    account value beside it has grown every month; that is why the month the floor stops
-    biting can now be located exactly, the thirty-first on model point 10, where the annual
-    grid could say no more than that it bites in the first two plan years and not in the
-    third.
+    The base moves in exactly **one month of the twelve**, up by ``V_net`` in the month that
+    opens the plan year, and is flat in between.  A mid-year death is therefore floored on
+    the base as this year's *versement* left it, while the account value beside it has grown
+    every month; that is why the month the floor stops biting can be located exactly.
 
-    The base the month *opens* with is ``death_floor_pp_at(t, "BEF_REBAL")``, which at
-    ``t = 0`` is :func:`death_floor_init`.
+    The base the month *opens* with is ``death_floor_pp_at(t, "BEF_REBAL")``, which in the
+    first month on the books is :func:`death_floor_pp_init`.  One cell a month, from its own
+    month before; 0 in a month the plan is not on the books.
     """
-    return death_floor_pp_at(t, "EOM")
+    if not is_active(t):
+        return 0.0
+    carried = death_floor_pp(t - 1) if t > t_entry() else death_floor_pp_init()
+    return carried + prem_to_av_pp(t)
 
 
 def floor_in_force(t):
@@ -1357,15 +1750,17 @@ def floor_in_force(t):
     grid.  The notes' age basis is an integer attained age incremented once per plan year,
     so there is no sub-annual age to test a month-exact rule against; the alternative
     reading — cover in force until the birthday month — was considered and declined
-    because it would need one.  On model point 9, the only shipped cell that retires at
-    70, the two rules give identical cash flows to the cent.
+    because it would need one.  On model point 9, the only cell of the notes that retires at
+    70, the two rules give identical cash flows to the cent.  The plan year is the plan's
+    own, so on a plan valued inside its year the cover ceases at the anniversary and not a
+    whole number of years from the valuation date.  False in a month the plan is not on the
+    books.
 
-    That is the same birthday
-    at which a PER death benefit stops being taxed as life insurance and enters the
-    inheritance-duty base in its entirety, and from 2026 the same one at which
-    contributions stop being deductible — one cliff edge, three consequences.
+    That is the same birthday at which a PER death benefit stops being taxed as life
+    insurance and enters the inheritance-duty base in its entirety, and from 2026 the same
+    one at which contributions stop being deductible — one cliff edge, three consequences.
     """
-    return bool(death_floor_flag()
+    return bool(is_active(t) and death_floor_flag()
                 and age(t) + 1 < floor_cease_age)                    # noqa: F821
 
 
@@ -1405,11 +1800,14 @@ def mort_rate(t):
 
     Both are placeholders.  TH 00-02 and TF 00-02 govern the death benefit during
     accumulation and are cited rather than shipped, their *décalage d'âge* age shifts are
-    not reproduced, and no sampled contract publishes a mortality basis at all.
+    not reproduced, and no sampled contract publishes a mortality basis at all.  0 in a
+    month the plan is not on the books, where no age is read.
     """
+    if not is_active(t):
+        return 0.0
     if mort_basis() == "flat":
         return min(mort_rate_flat(), 1.0)
-    x = min(age(t), omega_age)                                       # noqa: F821
+    x = int(min(age(t), omega_age))                                  # noqa: F821
     return min(float(data.mort_table().loc[                          # noqa: F821
         (sex(), x), "mort_rate"]) * mort_be_factor, 1.0)             # noqa: F821
 
@@ -1449,8 +1847,12 @@ def early_release_rate(t):
     on this decrement.  It is read from ``exit_table.csv`` at (``compartment``,
     ``duration``) — a 1-based *ancienneté* label, so the key is :func:`plan_year` and not
     the 0-based :func:`duration` — and compartment 3 carries a lower rate because the
-    main-residence limb is closed to it.
+    main-residence limb is closed to it.  The year is the plan's own, so a plan in force
+    leaves at the rate of the year it has reached.  0 in a month the plan is not on the
+    books.
     """
+    if not is_active(t):
+        return 0.0
     tbl = data.exit_table().loc[compartment()]                       # noqa: F821
     d = max(1, min(plan_year(t), int(tbl.index.max())))
     return float(tbl.loc[d, "early_release_rate"])
@@ -1487,8 +1889,11 @@ def transfer_out_rate(t):
     quietly raised by turning the shape on.  It is switched off here so that the worked
     example stays transparent.  Note that the pair is mean-preserving over those two years
     only: applied over a longer pre-anniversary run it is below 1 on average, and a
-    calibration that spans one would have to rescale.
+    calibration that spans one would have to rescale.  0 in a month the plan is not on the
+    books.
     """
+    if not is_active(t):
+        return 0.0
     tbl = data.exit_table().loc[compartment()]                       # noqa: F821
     d = max(1, min(plan_year(t), int(tbl.index.max())))
     return float(tbl.loc[d, "transfer_out_rate"])
@@ -1511,54 +1916,53 @@ def transfer_indemnity_rate(t):
     first *versement* in the plan** — not five years after the projection starts.  So it
     is charged through plan year ``transfer_indemnity_years``, ``plan_year(t) <= 5``:
     plan years 1 to 5, the plan's first 60 months.  That is what :func:`plan_year` is
-    for, and the anchor cell shows why it is measured from the first *versement*: it
-    carries ``duration_ifo = 2``, so it is already in its third plan year at ``t = 0`` and
-    the window covers only its first three projected plan years, months ``t = 0 … 35``.
+    for, and the anchor cell shows why it is measured from the first *versement*: it is
+    24 months in force, so it is already in its third plan year at ``t = 0`` and the window
+    covers only its first three projected plan years, months ``t = 0 … 35``.
 
-    The plan-year test is **exactly** a month test on the monthly grid, not an
-    approximation of one: because ``duration_ifo`` is a whole number of years,
-    ``plan_year(t) <= transfer_indemnity_years`` if and only if
-    ``12 duration_ifo + t < 12 transfer_indemnity_years`` — 60 months from the first
-    *versement* at the shipped setting, which on the anchor cell is months ``t = 0 … 35``.
-    The window is therefore the same on either grid, to the month, and there is nothing
-    for the conversion to decide here.  It would stop being equivalent only for a model
-    point carrying a part-year *ancienneté*, which the column's integer type forbids.
+    The plan-year test is **exactly** a month test, not an approximation of one, whichever
+    month the plan is valued in: ``plan_year(t) <= transfer_indemnity_years`` if and only if
+    ``duration_mth(t) < 12 transfer_indemnity_years``, 60 months from the first *versement*
+    at the shipped setting.  A plan valued in its 59th month bears it once more, in month 0.
 
     The separate 15% reduction of euro-denominated transfer values, available where the
     transfer value exceeds the asset share backing it, is **off** in the base run: it is
     a management action conditional on a market state the base scenario does not produce,
-    and in a rising-rate scenario it dominates this 1% by an order of magnitude.
+    and in a rising-rate scenario it dominates this 1% by an order of magnitude.  0 in a
+    month the plan is not on the books.
     """
-    if plan_year(t) <= transfer_indemnity_years:                     # noqa: F821
+    if is_active(t) and plan_year(t) <= transfer_indemnity_years:    # noqa: F821
         return transfer_indemnity                                    # noqa: F821
     return 0.0
 
 
 def pols_if(t):
-    """The in-force probability at the **start** of month t, before any decrement.
+    """The plans in force at the **start** of month t, before any decrement.
 
-    ``pols_if(0) = pols_if_init()``, and this is the weight on month ``t``'s own cash
-    flows — the *versement*, the expense, and the exposure every decrement of the month is
-    taken against.  It is the library's settled convention: ``pols_if(t)`` is the count
-    the row opens with, so a ``result_cf()`` flow divided by that row's ``pols_if``
-    returns a per-policy amount for the same period.
-
-    At the months that open a plan year it is exactly what the annual-step model carried
-    on the corresponding row: ``pols_if(12y)`` here is that model's ``pols_if(y)``,
-    because the monthly rates compound back to the annual ones.
-    :func:`result_cf_annual` publishes that column.
+    ``pols_if_at(t, "BEF_DECR")``: the count carried in from ``t - 1`` and the month's new
+    business.  It is the weight on month ``t``'s own cash flows — the *versement*, the
+    expense, and the exposure every decrement of the month is taken against.  It is the
+    library's settled convention: ``pols_if(t)`` is the count the row opens with, so a
+    ``result_cf()`` flow divided by that row's ``pols_if`` returns a per-policy amount for
+    the same period.
 
     The technical notes' ``l(t)`` is the count the month **ends** with, which is one step
-    further on.  It is :func:`pols_if_at` at ``"AFT_DECR"``; see the Space docstring on
-    why it no longer carries this name.
+    further on.  It is :func:`pols_if_at` at ``"AFT_DECR"``; see the Space docstring.
     """
-    if t <= 0:
-        return pols_if_init()
-    return pols_if_at(t - 1, "AFT_DECR")
+    return pols_if_at(t, "BEF_DECR")
 
 
 def pols_if_at(t, timing):
-    """The in-force probability at a point inside month t.
+    """The plans in force at a point inside month t.
+
+    ``"BEF_NB"``
+        the count carried in from month ``t - 1``, before the plans opened in
+        month t.  It opens in :func:`t_entry` on :func:`pols_if_init` and is
+        one cell a month, where :mod:`~.PER_FR_S` spends four: the survivors
+        of month ``t - 1`` take its three decrements in one step, to the same
+        last bit (USLIB-SEC-PLAN.md D5).  0 from the horizon on: the last
+        month's survivors have settled, :func:`pols_maturity`, and are carried
+        nowhere.
 
     ``"BEF_DECR"``
         the start of the month, before any decrement; :func:`pols_if`.
@@ -1576,25 +1980,29 @@ def pols_if_at(t, timing):
 
     The order — death, then early release, then transfer out — is an ordered
     dependent-decrement convention **[std]**, matching the library's house treatment, and
-    the whole chain is re-applied **every month** at the converted monthly rates.  That is
-    the only ordering under which the in force at every anniversary reproduces the
-    annual-step model, because ``[(1-q_m)(1-w_e,m)(1-w_r,m)]^12`` is exactly
-    ``(1-q)(1-w_e)(1-w_r)``.
-
-    Its one visible consequence, which looks like an error and is not: the **split**
-    between the three decrements moves while their total does not.  Walking the chain
-    twelve times with small steps dilutes the later decrements less, so over the anchor
-    cell's first plan year deaths fall 1.19%, releases 0.23%, and transfers rise 0.98%
-    against the annual grid — and the anniversary in force is identical to floating point.
+    the whole chain is re-applied **every month** at the converted monthly rates, so that
+    twelve months at one plan year's rates leave ``(1-q)(1-w_e)(1-w_r)`` of the count
+    exactly.  On a plan valued between two anniversaries the first months take the rates of
+    the plan year under way and the rest those of the next, which no annual step can.
 
     Exposing the steps is what makes the ordering inspectable rather than implied by the
     shape of three multiplications.  The timing strings are the house ``BEF_*`` /
-    ``AFT_DECR`` vocabulary of ``savings.CashValue_SE`` and of the other frlib models; the
-    account-value cells use ``"BEF_REBAL"`` / ``"BOM"`` / ``"BEF_CHARGE"`` / ``"EOM"``,
-    which mark points in the month's *investment* sequence and not in this chain.
+    ``AFT_DECR`` vocabulary of ``savings.CashValue_SE`` and of the other frlib models,
+    ``"BEF_NB"`` the one running in force adds; the account-value cells use
+    ``"BEF_REBAL"`` / ``"BOM"`` / ``"BEF_CHARGE"`` / ``"EOM"``, which mark points in the
+    month's *investment* sequence and not in this chain.  0 at every timing in a month the
+    plan is not on the books.
     """
+    if timing == "BEF_NB":
+        if not is_active(t):
+            return 0.0
+        if t == t_entry():
+            return pols_if_init()
+        return ((pols_if_at(t - 1, "BEF_NB") + pols_new_biz(t - 1))
+                * (1.0 - mort_rate_mth(t - 1)) * (1.0 - early_release_rate_mth(t - 1))
+                * (1.0 - transfer_out_rate_mth(t - 1)))
     if timing == "BEF_DECR":
-        return pols_if(t)
+        return pols_if_at(t, "BEF_NB") + pols_new_biz(t)
     if timing == "BEF_RELEASE":
         return pols_if(t) * (1.0 - mort_rate_mth(t))
     if timing == "BEF_TRANSFER":
@@ -1602,6 +2010,17 @@ def pols_if_at(t, timing):
     if timing == "AFT_DECR":
         return pols_if_at(t, "BEF_TRANSFER") * (1.0 - transfer_out_rate_mth(t))
     raise ValueError("invalid timing")
+
+
+def pols_new_biz(t):
+    """The plans opened in month t: ``policy_count()`` in the month they are, else 0.
+
+    The month with ``duration_mth(t) == 0``: ``t = 0`` for a plan opened at the valuation
+    date, ``t = k`` for one opened ``k`` months later.  They are on the books from the start
+    of the month, with the money they bring, pay the year's *versement* then and bear the
+    month's decrements.  A plan already in force has none.
+    """
+    return policy_count() if duration_mth(t) == 0 else 0.0
 
 
 def pols_death(t):
@@ -1655,9 +2074,13 @@ def annuity_factor():
 
     No sampled insurer publishes an annuity rate card and TGH05 / TGF05 are not shipped,
     so the ladder is a placeholder to be replaced before any quantitative use.
+
+    0 where the table does not rate the plan's declared age, which ``Data`` accepts only of
+    a plan paid wholly in capital: it converts nothing, and :func:`rente_gross_pp` asks for
+    no factor.  :mod:`~.PER_FR_S` raises the table's ``KeyError`` there.
     """
-    return float(data.annuity_factor_table().loc[                    # noqa: F821
-        (sex(), retirement_age()), "annuity_factor"])
+    return float(data.annuity_factor_table()["annuity_factor"].get(  # noqa: F821
+        (sex(), retirement_age()), 0.0))
 
 
 def capital_leg_pp():
@@ -1698,8 +2121,10 @@ def rente_gross_pp():
     instalments** — not by the projection grid, which is monthly: paying quarterly or
     monthly means replacing that table, not changing a step.  The sample does pay
     quarterly or monthly, and the commutation test below is applied on the monthly
-    equivalent for exactly that reason.
+    equivalent for exactly that reason.  0 where no share of the plan is converted.
     """
+    if annuity_share() == 0.0:
+        return 0.0
     return annuity_cap_pp() / annuity_factor()
 
 
@@ -1787,8 +2212,9 @@ def claim_pp(t, kind):
 
     ``"MATURITY"``
         the capital leg plus any commutation lump sum, at
-        ``t = proj_len() - 1`` only.  Where the annuity is *not* commuted its capital leaves as
-        :func:`annuity_conversion` instead, so the two never overlap.
+        ``t = proj_len() - 1`` only.  Where the annuity is *not* commuted its
+        capital leaves as :func:`annuity_conversion` instead, so the two never
+        overlap.
     """
     if kind == "DEATH":
         return death_benefit_pp(t)
@@ -1831,9 +2257,10 @@ def claims(t, kind=None):
 def annuity_conversion(t):
     """The capital converted to a *rente* and handed to ``Rente_FR_S`` in month t.
 
-    Non-zero at ``t = proj_len() - 1`` only, and only on a cell whose annuity is not commuted.  It
-    is an **outgo** of this model: the money leaves the accumulation projection, and a
-    reader who nets it out would be double-counting the annuity against itself.
+    Non-zero at ``t = proj_len() - 1`` only, and only on a cell whose annuity is not
+    commuted.  It is an **outgo** of this model: the money leaves the accumulation
+    projection, and a reader who nets it out would be double-counting the annuity against
+    itself.
     """
     return annuity_conversion_pp() * pols_maturity(t)
 
@@ -1841,12 +2268,14 @@ def annuity_conversion(t):
 def inflation_factor(t):
     """The expense inflation factor in month t: ``(1 + pi)^(t/12)`` at 1.80% **[std]**.
 
-    Compounded on the monthly grid rather than stepped at anniversaries, which is the
-    ``WholeLife_US_S`` convention and the one the notes' expense scale now states.  Twelve
-    months of it compound to exactly one year of inflation, so the factor at the month
-    opening plan year ``y`` is the annual grid's ``1.018^y`` exactly; a full plan year of
-    expense accrues about 0.83% above the anniversary-stepped figure, because the average
-    of twelve monthly factors sits above the one at the year's start.
+    On the **valuation** clock, for every point alike, so that the maintenance load is in
+    the euros of the valuation date (USLIB-SEC-PLAN.md D7): a plan's age has nothing to do
+    with what its administration costs.  :mod:`~.PER_FR_S`'s formula, which its frame opens
+    at the valuation date too.  Compounded on the monthly grid rather than stepped at
+    anniversaries, which is the ``WholeLife_US_S`` convention and the one the notes' expense
+    scale now states.  Twelve months of it compound to exactly one year of inflation, and a
+    full year of expense accrues about 0.83% above a figure stepped once a year, because the
+    average of twelve monthly factors sits above the one at the year's start.
     """
     return (1.0 + inflation_rate) ** (t / 12)                        # noqa: F821
 
@@ -1854,10 +2283,9 @@ def inflation_factor(t):
 def premiums(t):
     """*Versement* income at the beginning of month t, an inflow.
 
-    Non-zero only in the twelve months that open a plan year, and weighted by the in force
-    at the **start** of the month, ``pols_if(t)``: a contribution is paid by a plan that is
-    still there to pay it.  Because the weight at a plan-year start is exactly the annual
-    model's start-of-year count, the *versement* column reproduces the annual grid's.
+    Non-zero only in the months that open a plan year, and weighted by the in force at the
+    **start** of the month, ``pols_if(t)``: a contribution is paid by a plan that is still
+    there to pay it.  The money a new plan is opened with is no *versement* and is not here.
     """
     return premium_pp(t) * pols_if(t)
 
@@ -1873,8 +2301,11 @@ def expenses(t):
     per-policy total rises 0.82% on the monthly-compounded inflation factor.  Those two
     signs are not in conflict; they are the two halves of the same change.
 
+    The load is in the euros of the valuation date (:func:`inflation_factor`).
+
     No insurer's unit cost is public; only the charge cap is, and the €20 association fee
-    the sample publishes is a one-off at adhesion and nil for an in-force cell.
+    the sample publishes is a one-off at adhesion, nil for an in-force cell and left out of
+    a new one, as in :mod:`~.PER_FR_S`.
     """
     return (expense_maint / 12.0                                     # noqa: F821
             * inflation_factor(t) * pols_if(t))
@@ -1893,9 +2324,9 @@ def liability_cf(t):
 def net_cf(t):
     """The net cash flow of month t, **income positive**, per the house convention.
 
-    On the monthly frame only the twelve *versement* months are cash-positive; the claim
-    that a contributing plan is cash-positive in every plan year but the settlement one is
-    read off :func:`result_cf_annual`, which is what that frame is for.
+    On the monthly frame only the *versement* months are cash-positive; that a contributing
+    plan is cash-positive in every year but the settlement one is read off
+    :func:`result_cf_annual`, which is what that frame is for.
 
     Exactly ``-liability_cf(t)``, so that ``result_cf()["net_cf"]`` can be compared and
     summed across the library without checking which product it came from.
@@ -1906,22 +2337,58 @@ def net_cf(t):
 def check_pols_roll_fwd_resid(t):
     """The in-force roll-forward residual in month t; zero everywhere.
 
-    ``l-(t) - d_death(t) - d_release(t) - d_transfer(t) - l(t)``, which in cells names is
-    ``pols_if(t)`` less the three decrement flows less ``pols_if_at(t, "AFT_DECR")``.
-    Rebuilt from the three decrement flows rather than from the chain of survival factors
-    that defines the timings, so an exit counted twice — the classic error when two
-    decrements are both applied to the start-of-month in force instead of in sequence —
-    shows up here.  It closes **month by month**, not merely at anniversaries.
+    ``l-(t) - d_death(t) - d_release(t) - d_transfer(t) - l(t)``, as :mod:`~.PER_FR_S` has
+    it, ``l(t)`` the count the month closes on, ``pols_if_at(t, "AFT_DECR")``; less what
+    parts ``l(t)`` from the survivors the horizon settles and the count month ``t + 1``
+    opens on, ``pols_if_at(t + 1, "BEF_NB")``, which is taken before that month's new
+    business.  The second is taken off the first: added to it, a closing count wrong alone
+    would cancel.  Rebuilt from the three decrement flows rather than from the chain of
+    survival factors that carries the count, so an exit counted twice — the classic error
+    when two decrements are both applied to the start-of-month in force instead of in
+    sequence — shows up here, and so does a survivor lost or found between two months.  In
+    the last month the survivors settle and nobody is carried on.  It closes **month by
+    month**, not merely at anniversaries.
     """
-    return (pols_if(t) - pols_death(t) - pols_release(t)
-            - pols_transfer(t) - pols_if_at(t, "AFT_DECR"))
+    left = pols_if_at(t, "AFT_DECR")
+    return ((pols_if(t) - pols_death(t) - pols_release(t) - pols_transfer(t) - left)
+            - (left - pols_maturity(t) - pols_if_at(t + 1, "BEF_NB")))
 
 
 def check_pols_roll_fwd():
-    """True when the in-force roll-forward closes in every projected month."""
-    return bool(all(
-        abs(check_pols_roll_fwd_resid(t)) <= roll_fwd_tol * max(pols_if_init(), 1.0)  # noqa: F821
-        for t in range(proj_len())))
+    """True when the in-force roll-forward closes in every projected month, from the whole
+    of ``policy_count()`` in the plan's first month on the books.
+
+    A plan opened with nobody has every flow 0 and closes in every month, so the first is
+    asked for the count.  :mod:`~.PER_FR_S` meets such a plan in :func:`check_horizon`,
+    which asks for a survivor to settle there; this model's does not.
+
+    The tolerance is ``roll_fwd_tol`` of ``policy_count()``, the most plans the point ever
+    holds, in force at the valuation date or opened after it, and at the least of one: on
+    new business :mod:`~.PER_FR_S`'s ``pols_if_init`` is that count, and this model's is 0.
+    It is struck in double, by ``float()`` of ``roll_fwd_tol``: one in single precision,
+    times a count past single precision's largest number, would be an infinity.  No residual
+    is within an infinite tolerance.  The frame is asked for first, which refuses a
+    ``roll_fwd_tol`` that is no tolerance.
+    """
+    n = proj_len()
+    tol = float(roll_fwd_tol) * max(policy_count(), 1.0)             # noqa: F821
+    return bool(pols_if(t_entry()) == policy_count()
+                and tol <= 1.7976931348623157e308
+                and all(abs(check_pols_roll_fwd_resid(t)) <= tol for t in range(n)))
+
+
+def rounding_pp(t):
+    """The rounding a check in euros a plan allows month t.
+
+    1e-12 of the largest amount the month's identities add up, the account before and after
+    it, the *garantie plancher* base and the *versement*, and at the least the 1e-8 of
+    :mod:`~.PER_FR_S`, which rounding alone exceeds on a plan large enough.  Each
+    comparison takes the account first, so that a NaN stays one and fails the check that
+    asks.
+    """
+    largest = max(abs(av_pp(t)), abs(av_pp_at(t, "BEF_REBAL")),
+                  abs(death_floor_pp(t)), prem_to_av_pp(t))
+    return max(1e-12 * largest, 1e-8)
 
 
 def check_av_roll_fwd_resid(t):
@@ -1938,9 +2405,10 @@ def check_av_roll_fwd_resid(t):
     computed on a different balance from the one it is taken off, all break it — and all of
     them leave every printed number looking plausible.
 
-    It is **unchanged in form** on the monthly grid and closes month by month: the
-    *versement*, the arbitrage charge and the management charge are simply zero in the
-    months they do not fall.
+    It closes month by month: the *versement*, the arbitrage charge and the management
+    charge are simply zero in the months they do not fall.  And it holds the balance
+    :func:`av_euro_pp` and :func:`av_uc_pp` take in one step to the ladder of
+    :func:`av_pp_at`, which every term on the other side is read off.
     """
     built = (av_pp_at(t, "BEF_REBAL") + prem_to_av_pp(t)
              - arbitrage_charge_pp(t)
@@ -1949,9 +2417,16 @@ def check_av_roll_fwd_resid(t):
 
 
 def check_av_roll_fwd():
-    """True when the account value roll-forward closes in every projected month."""
-    return bool(all(abs(check_av_roll_fwd_resid(t)) <= 1e-8
-                    for t in range(proj_len())))
+    """True when the account value roll-forward closes in every projected month, to
+    :func:`rounding_pp`.
+
+    No residual is within an infinite tolerance.  The bound that says so is met by the
+    tolerance as a double, ``float()`` of it: beside a number in single precision numpy
+    casts the bound itself to an infinity, which an infinite one is not past.
+    """
+    return bool(all(
+        abs(check_av_roll_fwd_resid(t)) <= float(rounding_pp(t)) <= 1.7976931348623157e308
+        for t in range(proj_len())))
 
 
 def check_floor_identity_resid(t):
@@ -1978,9 +2453,17 @@ def check_floor_identity_resid(t):
 
 
 def check_floor_identity():
-    """True when the *garantie plancher* identity closes in every projected month."""
-    return bool(all(abs(check_floor_identity_resid(t)) <= 1e-8
-                    for t in range(proj_len())))
+    """True when the *garantie plancher* identity closes in every projected month, to
+    :func:`rounding_pp`.
+
+    From the valuation date on, whatever the opening gap: the return credited before it and
+    the charges taken are in the balances and not in the base, which is what the two opening
+    amounts say apart.  No residual is within an infinite tolerance, met as a double
+    (:func:`check_av_roll_fwd`).
+    """
+    return bool(all(
+        abs(check_floor_identity_resid(t)) <= float(rounding_pp(t)) <= (
+            1.7976931348623157e308) for t in range(proj_len())))
 
 
 def check_euro_share_min_resid(t):
@@ -2042,10 +2525,14 @@ def check_euro_share_min():
     the check states what the source-charging convention actually guarantees in each
     direction.  It still catches the pitfall it exists for: charging the **destination**
     on a de-risking switch puts the residual at ``-(1 - a) arb`` where the bound is zero,
-    and fails here at the first band crossing.
+    and fails here at the first band crossing.  Within :func:`rounding_pp`, and within no
+    infinite one, met as a double (:func:`check_av_roll_fwd`).  A plan in its last plan year
+    with no rebalancing left to come has none to hold: the last was made before the
+    valuation date.
     """
     return bool(all(
-        check_euro_share_min_resid(t) >= euro_share_min_bound(t) - 1e-8
+        check_euro_share_min_resid(t) >= euro_share_min_bound(t) - rounding_pp(t)
+        and float(rounding_pp(t)) <= 1.7976931348623157e308
         for t in range(proj_len()) if is_plan_boy(t)))
 
 
@@ -2071,33 +2558,51 @@ def check_commutation_identity():
     the commutation and the conversion use the same ``a_x`` — which is exactly what it
     is asserting.  Commuting on a *different* basis from the conversion, or at a book
     value, manufactures a gain or a loss out of nothing, and this is the line that would
-    catch it.  On a cell that pays the annuity, both sides are nil.
+    catch it.  On a cell that pays the annuity nothing is commuted and the whole of the
+    converted capital is handed over; on one that commutes none of it is, which
+    :mod:`~.PER_FR_S`'s check does not ask; and on one that converts nothing both are nil.
+
+    To 1e-12 of the amount, and at the least the 1e-8 of :mod:`~.PER_FR_S`.  An infinite
+    tolerance, met as a double (:func:`check_av_roll_fwd`), passes nothing, and a NaN
+    neither branch.
     """
     if not is_commuted():
-        return bool(commuted_pp() == 0.0)
+        return bool(commuted_pp() == 0.0
+                    and annuity_conversion_pp() == annuity_cap_pp())
     target = annuity_cap_pp() * (1.0 - arrear_charge_rate)           # noqa: F821
-    return bool(abs(commuted_pp() - target) <= 1e-8)
+    tol = max(1e-12 * target, 1e-8)
+    return bool(annuity_conversion_pp() == 0.0
+                and abs(commuted_pp() - target) <= float(tol) <= 1.7976931348623157e308)
 
 
 def check_horizon():
     """True when the projection stops at the declared horizon.
 
-    No *versement* arrives after settlement, ``years_to_horizon`` does not go negative,
-    and the maturity claim falls in exactly one **month** — the last one,
-    ``t = proj_len() - 1``, the horizon anniversary.  Both probes are taken at
-    ``t = proj_len()``, one month past the frame.  A plan run past its own horizon keeps
-    compounding a balance that has already been paid out, and every number after the
-    horizon then looks like a projection rather than like the error it is.
+    No *versement* arrives after settlement, ``years_to_horizon`` does not go negative and
+    nobody is left in force, all probed at ``t = proj_len()``, one month past the frame; and
+    the maturity count is nil in every **month** but the last, ``t = proj_len() - 1``, the
+    horizon anniversary, where it is every survivor of that month.  A plan run past its own
+    horizon keeps compounding a balance that has already been paid out, and every number
+    after the horizon then looks like a projection rather than like the error it is.
+
+    Of the survivors, however many: :mod:`~.PER_FR_S` asks for more than none, which a
+    mortality of 1 does not leave, and fails there on a projection that stops where it
+    should.  A NaN count is no count of survivors, and fails.
     """
     n = proj_len()
-    if premium_pp(n) != 0.0 or years_to_horizon(n) != 0:
+    if premium_pp(n) != 0.0 or years_to_horizon(n) != 0 or pols_if(n) != 0.0:
         return False
-    maturity_mths = [t for t in range(n) if pols_maturity(t) > 0.0]
-    return bool(maturity_mths == [n - 1])
+    if not all(pols_maturity(t) == 0.0 for t in range(n - 1)):
+        return False
+    return bool(pols_maturity(n - 1) == pols_if_at(n - 1, "AFT_DECR"))
 
 
 def result_cf():
     """Result table of cash flows, one row per **month** ``t = 0 … proj_len() - 1``.
+
+    Row 0 is the valuation month for every model point, so the frames of a block line up and
+    sum row by row, and a plan opened after the valuation date has zeros in every column
+    until the month it is opened in, the money it will bring among them.
 
     ``pols_if`` is the in force at the **start** of the month, which is the weight the
     flows on that same row carry: dividing a flow by the row's ``pols_if`` returns a
@@ -2110,8 +2615,8 @@ def result_cf():
     part of ``net_cf``.  Multiplying it by ``pols_if`` and comparing that to a claims
     column is the mistake this layout is arranged to make visible.
 
-    :func:`result_cf_annual` sums this frame into plan years so that it can be laid beside
-    the annual-step model it replaced.
+    :func:`result_cf_annual` sums this frame into projection years.  The columns are
+    :mod:`~.PER_FR_S`'s.
     """
     ts = list(range(proj_len()))                                     # t = 0 .. T - 1
     return pd.DataFrame(                                             # noqa: F821
@@ -2133,40 +2638,37 @@ def result_cf():
 
 
 def result_cf_annual():
-    """:func:`result_cf` summed into plan years, indexed by ``t_year``.
+    """:func:`result_cf` summed into **projection years**, indexed by ``t_year``.
 
-    The frame **regrouped, never a second projection**, and the table a reader lays beside
-    the annual-step model this one replaced.  ``t_year`` is the 0-based *projected* plan
-    year, ``duration_mth(t) // 12``, and deliberately not :func:`plan_year`: on an
-    in-force cell the plan's own *ancienneté* label is ahead by ``duration_ifo`` — the
-    anchor cell's first projected year is its third plan year — and the notes'
-    worked-example table is keyed 0 … n-1.
+    The frame **regrouped, never a second projection**.  ``t_year`` is the 0-based
+    projection year, ``t // 12``, counted from the valuation date for every point alike, so
+    the rows of a block are the same twelve months each and sum row by row.  On a plan
+    valued on its anniversary a projection year is a plan year, and this is
+    :mod:`~.PER_FR_S`'s table, to lay beside an annual-step model.  On one valued between
+    two anniversaries it holds the end of one plan year and the start of the next, and the
+    last row is short, the horizon falling inside it.  It is not the plan's own year either
+    way: that label is :func:`plan_year`, ahead by the years the plan has been in force.
 
     Each column is aggregated the way its own meaning requires:
 
-    * every **cash flow** column is the total of its twelve months;
-    * ``pols_if`` is ``.first()``, the count at the **start** of the plan year,
-      ``pols_if(12 t_year)`` — which is the number the annual-step model carried on the
-      same row, exactly, because the monthly decrement rates compound back to the annual
-      ones;
-    * ``av_pp`` is ``.last()``, the balance at the plan-year **end**, ``av_pp(12 t_year +
-      11)`` — which is what ``av_pp(t)`` meant on the annual grid and what the annual
-      model carried on the same row, to floating point.  Summing a state variable over
-      twelve months would be meaningless.
+    * every **cash flow** column is the total of its months;
+    * ``pols_if`` is ``.first()``, the count at the **start** of the projection year,
+      ``pols_if(12 t_year)``, which is nil in the year a plan is opened in where that is not
+      its first month;
+    * ``av_pp`` is ``.last()``, the balance at its **end**, ``av_pp(12 t_year + 11)`` or, in
+      the last, the balance settled.  Summing a state variable over twelve months would be
+      meaningless.
 
-    Of the eleven columns, four reproduce the annual grid exactly — ``pols_if``, ``av_pp``,
-    ``premiums`` and ``annuity_conversion`` — because the *versement* is collected at the
-    plan-year start and weighted by the same count under either grid, the balance is the
-    anniversary balance, and the conversion is a horizon event.  ``claims_maturity`` does
-    too.  The other claims columns and ``expenses`` do **not**, and are not meant to:
-    claims now fall at the end of the month of exit, on the balance held then less the
+    On a plan valued on its anniversary, of the eleven columns ``pols_if``, ``av_pp``,
+    ``premiums``, ``claims_maturity`` and ``annuity_conversion`` are what an annual step
+    carries exactly.  The other claims columns and ``expenses`` are not, and are not meant
+    to be: claims fall at the end of the month of exit, on the balance held then less the
     year's management charge to date, and the maintenance expense is borne by the in force
     of each month rather than of the plan-year start.  ``liability_cf`` and ``net_cf``
     follow them.  That gap is the point of the finer grid.
     """
     df = result_cf()
-    years = pd.Index([duration_mth(t) // 12 for t in df.index],      # noqa: F821
-                     name="t_year")
+    years = pd.Index([t // 12 for t in df.index], name="t_year")     # noqa: F821
     out = df.drop(columns=["pols_if", "av_pp"]).groupby(years).sum()
     out.insert(0, "av_pp", df["av_pp"].groupby(years).last())
     out.insert(0, "pols_if", df["pols_if"].groupby(years).first())
@@ -2183,15 +2685,16 @@ def result_state():
 
     Read month by month it shows the shape of the product on the finer grid: six of its ten
     columns move in the month that opens a plan year and nowhere else, the *garantie
-    plancher* base among them, and the balances and the count move every month.
-    :func:`result_state_annual` is the plan-year view of the same frame, and it is that one
-    that reproduces the technical notes' worked-example table.
+    plancher* base among them, and the balances and the count move every month.  Those
+    months are the plan's own, wherever on the frame they fall, and every column is 0 before
+    the plan is opened.  :func:`result_state_annual` is the plan-year view of the same
+    frame, and it is that one that reproduces the technical notes' worked-example table.
 
     ``pols_if_eoy`` is the notes' ``l(t)``, the count the month **ends** with, and it is
     named so rather than ``pols_if`` so that it cannot be confused with the
     start-of-period exposure :func:`result_cf` publishes under the house name.  The two
     are one period apart: ``result_state()["pols_if_eoy"].loc[t]`` equals
-    ``result_cf()["pols_if"].loc[t + 1]``.
+    ``result_cf()["pols_if"].loc[t + 1]``, but in the month before a plan is opened.
     """
     ts = list(range(proj_len()))                                     # t = 0 .. T - 1
     return pd.DataFrame(                                             # noqa: F821
@@ -2214,24 +2717,30 @@ def result_state():
 def result_state_annual():
     """The technical notes' worked-example table: :func:`result_state` on the plan year.
 
-    One row per projected plan year ``t_year = 0 … proj_years() - 1``, with the same ten
-    columns.  It is **not** a sum — a glide-path share and an account balance do not add —
-    it is the monthly frame read at the two months of the plan year where each of its
-    columns is determined:
+    One row per **plan year that starts on the frame**, ``t_year = 0 … proj_years() - 1``,
+    with the same ten columns.  It is **not** a sum — a glide-path share and an account
+    balance do not add — it is the monthly frame read at the two months of the plan year
+    where each of its columns is determined:
 
     * ``years_to_horizon``, ``alloc_euro``, ``prem_to_av_pp``, ``switch_pp`` and
-      ``arbitrage_charge_pp`` at the **rebalancing month** ``12 t_year``, which is the only
-      month of the year in which the last three are non-zero;
+      ``arbitrage_charge_pp`` at the **rebalancing month**, which is the only month of the
+      year in which the last three are non-zero;
     * ``av_euro_pp``, ``av_uc_pp``, ``av_pp``, ``death_floor_pp`` and ``pols_if_eoy`` at
-      the **anniversary month** ``12 t_year + 11``, after the management charge and that
+      the **anniversary month**, eleven months on, after the management charge and that
       month's decrements.
 
-    Every figure in it reproduces the annual-step model's to floating point, which is what
-    lets the notes' worked example stay in the notes and still be asserted.
+    On a plan valued on its anniversary the first is ``t = 0``, and the rows are
+    :mod:`~.PER_FR_S`'s ``12 t_year`` and ``12 t_year + 11``, the notes' own table.  On one
+    valued between two anniversaries the plan year under way was opened, rebalanced and paid
+    into before ``t = 0``: it has no row, and its last months, the charge that closes it
+    among them, are in :func:`result_state` alone.  So a plan in its last eleven months has
+    a table of no rows.  A plan yet to be opened has none for the months before.  The rows
+    are the plan's own years, and those of two points are not the same months.
     """
     years = list(range(proj_years()))
-    bom = [12 * y for y in years]                    # the rebalancing month
-    eom = [12 * y + 11 for y in years]               # the anniversary month
+    first = t_entry() + (12 - duration_mth(t_entry()) % 12) % 12
+    bom = [first + 12 * y for y in years]            # the rebalancing month
+    eom = [first + 12 * y + 11 for y in years]       # the anniversary month
     return pd.DataFrame(                                             # noqa: F821
         {
             "years_to_horizon": [years_to_horizon(t) for t in bom],
@@ -2283,6 +2792,37 @@ def result_settlement():
     )
 
 
+def result_pols():
+    """Result table of policy counts, and of what an exit is paid, one row per month.
+
+    The same rows as :func:`result_cf`, ``t = 0 … proj_len() - 1``.  First the counts
+    :func:`result_cf` weights its rows by, and how they move, as
+    ``basiclife.BasicTerm_SE``'s ``result_pols`` sets them out: ``pols_if``, the count of
+    month t; ``pols_new_biz``, the part of it opened in month t; the month's deaths, early
+    releases and transfers out, in their order; and the survivors the last month settles.
+    Row by row, ``pols_if`` at ``t + 1`` is ``pols_if`` less those four, plus the new
+    business of month ``t + 1``.  Then, per policy, what each of the three exits is paid at
+    the end of the month and the management charge it has borne, which no cash flow shows,
+    :func:`mgmt_charge_exit_pp`.  Every column is 0 before the plan is opened.
+    """
+    ts = list(range(proj_len()))                                     # t = 0 .. T - 1
+    return pd.DataFrame(                                             # noqa: F821
+        {
+            "pols_if": [pols_if(t) for t in ts],
+            "pols_new_biz": [pols_new_biz(t) for t in ts],
+            "pols_death": [pols_death(t) for t in ts],
+            "pols_release": [pols_release(t) for t in ts],
+            "pols_transfer": [pols_transfer(t) for t in ts],
+            "pols_maturity": [pols_maturity(t) for t in ts],
+            "claim_pp_death": [claim_pp(t, "DEATH") for t in ts],
+            "claim_pp_early_release": [claim_pp(t, "EARLY_RELEASE") for t in ts],
+            "claim_pp_transfer": [claim_pp(t, "TRANSFER") for t in ts],
+            "mgmt_charge_exit_pp": [mgmt_charge_exit_pp(t) for t in ts],
+        },
+        index=pd.Index(ts, name="t"),                                # noqa: F821
+    )
+
+
 # ---------------------------------------------------------------------------
 # References
 
@@ -2290,7 +2830,13 @@ data = ("Interface", ("..", "Data"), "auto")
 
 point_id = 1
 
-omega_age = 120
+issue_age_min = 18
+
+retirement_age_max = 80
+
+proj_len_max = 744
+
+omega_age = 120.0
 
 mort_be_factor = 0.85
 
@@ -2310,15 +2856,15 @@ return_uc = 0.05
 
 transfer_indemnity = 0.01
 
-transfer_indemnity_years = 5
+transfer_indemnity_years = 5.0
 
-floor_cease_age = 70
+floor_cease_age = 70.0
 
 death_floor_cap = 762245.0
 
 commute_threshold_mth = 110.0
 
-payment_mths = 12
+payment_mths = 12.0
 
 expense_maint = 30.0
 

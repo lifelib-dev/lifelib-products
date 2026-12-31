@@ -121,6 +121,17 @@ opens in claim, with every clock started at the valuation date, have an adhesion
 and a year before it here, so the lives that recover lapse at the rate of the policy year
 their contract has reached.
 
+`PER_FR_SEC` runs in force too, and does not yet compile. `PER_FR_S` values its plans on
+their anniversaries, whole years after the first *versement*; this model values one in any
+month, opened with the balances of its two supports and the base of its *garantie plancher*
+as they stand before that month's own events. The *versement*, the rebalancing, the
+management charge, the steps of the glide path and the end of the transfer indemnity fall on
+the plan's own months. A plan that closes in the plan year under way bears that year's
+charge for the months before the valuation date too, so the balances it opens with are gross
+of it, and net of the charge of every plan year before: an extract adds back what its
+contract has taken since the plan's last anniversary, and takes off what had run up before
+then and is not yet taken.
+
 **Épargne**
 
 | Product | Model | Grid | Representative design |
@@ -133,7 +144,7 @@ their contract has reached.
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
-| [PER assurantiel](products/per_assurance/index.md) | `PER_FR_S` | monthly | The *loi PACTE* plan on the *assurance vie* chassis: three compartments, **gestion pilotée par horizon** shipped as an allocation grid keyed by years to the horizon, and two exits that are decrements but are **not lapses** — *déblocage anticipé* and transfer out, the second capped at 1% and free after five years. The glide path is keyed by years to the horizon and so rebalances on the anniversary, and the management charge falls there whole; the account value and all three decrements run monthly, and a plan that closes during the year bears that year's charge to date |
+| [PER assurantiel](products/per_assurance/index.md) | `PER_FR_S`, `PER_FR_SEC` | monthly | The *loi PACTE* plan on the *assurance vie* chassis: three compartments, **gestion pilotée par horizon** shipped as an allocation grid keyed by years to the horizon, and two exits that are decrements but are **not lapses** — *déblocage anticipé* and transfer out, the second capped at 1% and free after five years. The glide path is keyed by years to the horizon and so rebalances on the anniversary, and the management charge falls there whole; the account value and all three decrements run monthly, and a plan that closes during the year bears that year's charge to date |
 | [Rente viagère immédiate](products/rente_viagere/index.md) | `Rente_FR_S` | monthly | Immediate life annuity on the payout chassis this library shares with `PA_UK_S` and `SPIA_US_S`: *terme échu* or *terme à échoir*, *réversion*, *annuités garanties* as an annuity-certain floor, *frais d'arrérages* on every *quittance*, and revalorisation out of the participation aux bénéfices — discretionary, and therefore not an escalation guarantee. Priced on a **generational** table, so no improvement scale sits on top of it |
 
 **Prévoyance**

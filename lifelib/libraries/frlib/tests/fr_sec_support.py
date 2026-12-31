@@ -1605,6 +1605,27 @@ def _ade_c4_also(proj):
         proj.pv_claims(_code_of(proj, name))
 
 
+def _per_age_at_entry(s, d):
+    """The holder's age when the plan's years started, a fact of adhesion whatever ``d``.
+
+    ``PER_FR_S`` reads the attained age at the valuation date and counts it on from there;
+    this model reads the age at the first versement and adds the plan's completed years, so
+    the two agree at every month of a plan S values on its anniversary."""
+    return s.age_init() - s.duration_ifo()
+
+
+# The opening state ``PER_FR_SEC`` reads, each amount as ``PER_FR_S`` carries it into month
+# ``d``, before that month's rebalancing and versement and after the charge of the month
+# before: the two supports' balances and the garantie plancher's base.  On a twin they are
+# S's own ``av_euro_init``, ``av_uc_init`` and ``death_floor_init``, which the column map
+# renames.
+_PER_STATE = {
+    "av_euro_pp_init": lambda s, d: s.av_euro_pp_at(d, "BEF_REBAL"),
+    "av_uc_pp_init": lambda s, d: s.av_uc_pp_at(d, "BEF_REBAL"),
+    "death_floor_pp_init": lambda s, d: s.death_floor_pp_at(d, "BEF_REBAL"),
+}
+
+
 def _euro_ages_and_total(name, args):
     """``Euro_FR_S``'s keys as ``Euro_FR_SEC`` takes them at stage ``"EC"`` (R9, R12, R15).
 
@@ -1864,6 +1885,67 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"inforce_cohorts_sec.csv": _ade_cohorts},
         twin_arg_map=_ade_totals,
         c4_also=_ade_c4_also,
+    ),
+    # PER's state is S's own three opening amounts, renamed, and nothing more, with no
+    # companion (_PER_STATE above).  pols_if_init becomes policy_count (the default),
+    # duration_mth takes over duration_ifo, which counts whole years, so that column is
+    # dropped, and age, the attained age at S's valuation date, becomes age_at_entry
+    # (_per_age_at_entry), fixed at adhesion and copied to every row restated from a point.
+    # Nine of the twelve twins are in force, 1 to 12 whole years, as S opens them at its own
+    # t = 0; points 3, 11 and 12, which S opens in their first year on money transferred in,
+    # are new business and T1's.
+    #
+    # The derived rows, each opened with the balances and the base S holds then, and each
+    # between two plan anniversaries, where S has no point:
+    #   the anchor cell at 83, the anniversary month before its euro share steps from 20 to
+    #     50 %, whose charge is month 0's; and at 85, a month after it;
+    #   the compartment 3 point at 50, on two supports, rebalanced two months before;
+    #   the prudent point at 5, in its first plan year;
+    #   the dynamique point at 47, the 60th and last month of its transfer indemnity, and at
+    #     49, past it;
+    #   the point whose annuity is not commuted at 125, in its last band;
+    #   the single capital at 43, in its last plan year, with no rebalancing to come;
+    #   the point retiring at 70 at 35, the last month its garantie plancher covers, and at
+    #     37, past it;
+    #   the point whose floor bites at 25, five months before it stops;
+    #   and the compartment 2 point at 100, without a floor or a versement.
+    # The future row is the prudent point opened 15 months after the valuation date, on the
+    # money transferred in: more than a year on and off a valuation anniversary, so that the
+    # months before read plan months -15 to -1, plan month -12 among them, where Python's
+    # remainder makes a plan year start and a missing guard would show.  T2's splice grid is
+    # built from this spec in a temporary table, not committed.
+    #
+    # No row needs References of its own (derived_refs): the three amounts are all the
+    # history S carries, and every S month reaches them at the shipped References.
+    #
+    # T1 holds on PER at any count: S charges nothing on new business and every flow is a
+    # count times an amount per plan.  It skips five S cells besides the default three, the
+    # accessors of the columns renamed or dropped above, each of which an accessor of this
+    # model's own takes over: age_init, duration_ifo, av_euro_init, av_uc_init and
+    # death_floor_init.
+    #
+    # Phase 2 sizes its caches from the contract:
+    #   t 0..864: proj_len_max, 744 months on the books, those from 18, the least age a plan
+    #     is opened at, to a horizon of 80, opened future_horizon_mth, 120, after the
+    #     valuation date, a frame of 864, and its month after, which the roll-forward reads;
+    #   the attained ages a frame reads, to omega_age; k, the years to the horizon, to the
+    #     grid's last; and the plan years, to the exit table's.
+    # proj_len() refuses a plan opened from the valuation date on below issue_age_min or for
+    # an age above retirement_age_max, one at or past its horizon and one of more months
+    # than proj_len_max, each naming the point; and Data one opened past future_horizon_mth.
+    "PER_FR_SEC": SecSpec(
+        twin="PER_FR_S",
+        column_map={"duration_ifo": None, "age": "age_at_entry",
+                    "av_euro_init": "av_euro_pp_init", "av_uc_init": "av_uc_pp_init",
+                    "death_floor_init": "death_floor_pp_init"},
+        duration_of=lambda row: 12 * int(row["duration_ifo"]),
+        derived=((1, 83), (1, 85), (2, 50), (3, 5), (4, 47), (4, 49), (6, 125), (7, 43),
+                 (9, 35), (9, 37), (10, 25), (11, 100)),
+        future=((3, 15),),
+        state=_PER_STATE,
+        twin_state={"age_at_entry": _per_age_at_entry},
+        exempt=frozenset({"age_init", "duration_ifo", "av_euro_init", "av_uc_init",
+                          "death_floor_init"}),
     ),
 }
 
