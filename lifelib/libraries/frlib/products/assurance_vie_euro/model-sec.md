@@ -624,8 +624,11 @@ year's allocation are held to 1e-9 of their own largest amount, and the PPB, the
 the floor, which carry the rounding of every year before, to 1e-12 of the largest amount so
 far; and none to less than `Euro_FR_S` allows. On the anchor cell five years on no check
 allows as much as a twentieth of a cent. An infinite tolerance would pass anything, so each
-check asks that its own be a finite number too, and fails on an account that has passed the
-largest float.
+check asks that its own be a finite number too, as a double, and fails where the amount it
+is a share of is infinite: past the largest float, or past 3.4e38 where it is computed with
+a Reference given in numpy's single precision. Such a Reference can also lose a year's PB
+to an infinity beside an account past 3.4e38 that is still a double, which no check may
+see: set a rate as a Python number (*What it refuses*, below).
 
 ## The compiled model
 
@@ -1079,7 +1082,8 @@ modelx-cython 0.1.0, Cython 3.3.1, numpy 2.5.4 and pandas 3.1.1.
 - **The checks themselves**: each closes on contracts of a cent and of a thousand billion
   euros; holds its residual to the tolerance it states, a thousandth inside and a thousandth
   past it; fails where any number it reads is NaN, or where the amount its tolerance is a
-  share of is infinite; and fails where what it guards is broken, with the checks that read
+  share of is infinite, in numpy's single precision as in double, beside which no formula
+  meets a bound bare; and fails where what it guards is broken, with the checks that read
   the same number and no other.
 - **An emptied account**: on two contracts a cent on the opening balance moves the flows by
   cents; a base at the threshold is credited nothing, and one a float above it in full.

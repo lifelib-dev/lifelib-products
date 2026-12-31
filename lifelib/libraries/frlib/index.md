@@ -110,15 +110,27 @@ restated in force at a later date continues the `_S` projection from that date o
 expenses apart, which inflate from the valuation date: it opens with the state the `_S`
 model carries there, and that state is history, the cotisations already struck on a term
 policy or the vintages of the euro fund's PPB, which no assumption changed at the valuation
-date reaches back to. Each `model-sec.md` says what running in force changes. `TD_FR_SEC`
-and `Euro_FR_SEC` run in force, and compile. The euro fund's valuation date is a 31 December
-close, after the year's revalorisation, and its later business is written on a 1 January.
+date reaches back to. Each `model-sec.md` says what running in force changes. `TD_FR_SEC`,
+`Euro_FR_SEC` and `ADE_FR_SEC` run in force, and compile, each from the `sample_sec.py` and
+the `spec_sec.py` beside it. The euro fund's valuation date is a 31 December close, after
+the year's revalorisation, and its later business is written on a 1 January.
 
-`ADE_FR_SEC` runs in force too, and does not yet compile. A borrower's contract opens with
-the claims it has in payment, those of temporary incapacity each at its own claim duration,
-on the loan as it was borrowed. The two points `ADE_FR_S` opens in claim, with every clock
-started at the valuation date, have an adhesion two years and a year before it here, so the
-lives that recover lapse at the rate of the policy year their contract has reached.
+A borrower's contract opens with the claims it has in payment, those of temporary incapacity
+each at its own claim duration, on the loan as it was borrowed. The two points `ADE_FR_S`
+opens in claim, with every clock started at the valuation date, have an adhesion two years
+and a year before it here, so the lives that recover lapse at the rate of the policy year
+their contract has reached.
+
+`PER_FR_SEC` runs in force too, and does not yet compile. `PER_FR_S` values its plans on
+their anniversaries, whole years after the first *versement*; this model values one in any
+month, opened with the balances of its two supports and the base of its *garantie plancher*
+as they stand before that month's own events. The *versement*, the rebalancing, the
+management charge, the steps of the glide path and the end of the transfer indemnity fall on
+the plan's own months. A plan that closes in the plan year under way bears that year's
+charge for the months before the valuation date too, so the balances it opens with are gross
+of it, and net of the charge of every plan year before: an extract adds back what its
+contract has taken since the plan's last anniversary, and takes off what had run up before
+then and is not yet taken.
 
 **Épargne**
 
@@ -132,7 +144,7 @@ lives that recover lapse at the rate of the policy year their contract has reach
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
-| [PER assurantiel](products/per_assurance/index.md) | `PER_FR_S` | monthly | The *loi PACTE* plan on the *assurance vie* chassis: three compartments, **gestion pilotée par horizon** shipped as an allocation grid keyed by years to the horizon, and two exits that are decrements but are **not lapses** — *déblocage anticipé* and transfer out, the second capped at 1% and free after five years. The glide path is keyed by years to the horizon and so rebalances on the anniversary, while the account value, the charges and all three decrements run monthly |
+| [PER assurantiel](products/per_assurance/index.md) | `PER_FR_S`, `PER_FR_SEC` | monthly | The *loi PACTE* plan on the *assurance vie* chassis: three compartments, **gestion pilotée par horizon** shipped as an allocation grid keyed by years to the horizon, and two exits that are decrements but are **not lapses** — *déblocage anticipé* and transfer out, the second capped at 1% and free after five years. The glide path is keyed by years to the horizon and so rebalances on the anniversary, and the management charge falls there whole; the account value and all three decrements run monthly, and a plan that closes during the year bears that year's charge to date |
 | [Rente viagère immédiate](products/rente_viagere/index.md) | `Rente_FR_S` | monthly | Immediate life annuity on the payout chassis this library shares with `PA_UK_S` and `SPIA_US_S`: *terme échu* or *terme à échoir*, *réversion*, *annuités garanties* as an annuity-certain floor, *frais d'arrérages* on every *quittance*, and revalorisation out of the participation aux bénéfices — discretionary, and therefore not an escalation guarantee. Priced on a **generational** table, so no improvement scale sits on top of it |
 
 **Prévoyance**

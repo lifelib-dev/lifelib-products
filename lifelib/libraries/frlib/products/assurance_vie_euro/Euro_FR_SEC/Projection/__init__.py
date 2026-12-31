@@ -1470,10 +1470,12 @@ def pm_avg_pp(y):
     :mod:`~.Euro_FR_S` adds the twelve up with Python's ``sum``, which compensates from
     Python 3.12, Neumaier's improvement of Kahan's summation; here the loop is written out,
     the error of each addition carried and added back at the end where it is a finite number
-    other than zero, ``abs(c) <= 1.7976931348623157e308``, the largest double, so the total
-    is ``sum``'s, bit for bit, and compiled it is C on doubles, added in the order written.
-    :func:`ppb_ledger_pp` and :func:`ppb_vintage_release_pp` add their vintages the same
-    way.
+    other than zero, ``abs(float(c)) <= 1.7976931348623157e308``, the largest double, so the
+    total is ``sum``'s, bit for bit, and compiled it is C on doubles, added in the order
+    written.  The error is met as a double, ``float()`` of it: beside a number in single
+    precision numpy casts the bound itself to an infinity, which an infinite one is not
+    past.  :func:`ppb_ledger_pp` and :func:`ppb_vintage_release_pp` add their vintages the
+    same way.
     """
     if not is_active_year(y):
         return 0.0
@@ -1488,7 +1490,7 @@ def pm_avg_pp(y):
         else:
             c = c + ((x - u) + total)
         total = u
-    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+    if c != 0.0 and abs(float(c)) <= 1.7976931348623157e308:
         total = total + c
     return av_pp(12 * y) + total
 
@@ -1792,7 +1794,7 @@ def ppb_vintage_release_pp(y, a):
         else:
             c = c + ((x - u) + drawn)
         drawn = u
-    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+    if c != 0.0 and abs(float(c)) <= 1.7976931348623157e308:
         drawn = drawn + c
     return min(max(0.0, ppb_release_pp(y) - drawn), ppb_vintage_pp(y, a))
 
@@ -1815,7 +1817,7 @@ def ppb_ledger_pp(y):
         else:
             c = c + ((x - u) + total)
         total = u
-    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+    if c != 0.0 and abs(float(c)) <= 1.7976931348623157e308:
         total = total + c
     return total
 
@@ -2551,14 +2553,16 @@ def check_av_roll_fwd():
     date or issued after it, and of one euro.  :mod:`~.Euro_FR_S` measures by that account
     alone, which rounding passes on a contract that opens on little and pays in much.  No
     residual is within an infinite tolerance, so an account past the largest float fails
-    here in the month it is reached.
+    here in the month it is reached.  The bound that says so is met by the tolerance as a
+    double, ``float()`` of it: beside a number in single precision numpy casts the bound
+    itself to an infinity, which an infinite one is not past.
     """
     opened = max(av_pp_init() * policy_count(), 1.0)
     for t in range(proj_len()):
         tol = 1e-9 * max(av(t) + premiums(t) + int_credited(t),
                          av_pp(t + 1) * pols_if_at(t + 1, BEF_NB), opened)  # noqa: F821
         if not (abs(check_av_roll_fwd_resid(t)) <= tol
-                and tol <= 1.7976931348623157e308):
+                and float(tol) <= 1.7976931348623157e308):
             return False
     return True
 
@@ -2600,13 +2604,13 @@ def check_ppb_roll_fwd():
     1e-12 of the largest balance the PPB has had, and :mod:`~.Euro_FR_S`'s 1e-8 at the
     least: the two carry the rounding of every year before, so a balance since spent still
     counts.  Each comparison is written so that a NaN fails it, and so does an infinite
-    tolerance.
+    tolerance, met as a double (:func:`check_av_roll_fwd`).
     """
     most = 0.0
     for y in range(y_entry(), proj_len() // 12 + 1):
         most = max(ppb_pp(y), most)
         tol = max(1e-12 * most, 1e-8)
-        if not tol <= 1.7976931348623157e308:
+        if not float(tol) <= 1.7976931348623157e308:
             return False
         if not ppb_pp(y) >= -max(1e-13 * most, 1e-9):
             return False
@@ -2734,13 +2738,13 @@ def check_pb_allocation():
     The tolerance is 1e-9 of the largest amount the year allocates on or allocates, its
     base, its statutory minimum or its release, and at the least of the account the contract
     opens with, :mod:`~.Euro_FR_S`'s measure, and of one euro.  No residual is within an
-    infinite one.
+    infinite one, met as a double (:func:`check_av_roll_fwd`).
     """
     opened = max(av_pp_init(), 1.0)
     for y in range(proj_len() // 12):
         tol = 1e-9 * max(pm_avg_pp(y), pb_min_pp(y), ppb_release_pp(y), opened)
         if not (abs(check_pb_allocation_resid(y)) <= tol
-                and tol <= 1.7976931348623157e308):
+                and float(tol) <= 1.7976931348623157e308):
             return False
     return True
 
@@ -2785,14 +2789,15 @@ def check_cliquet():
     The tolerance is 1e-12 of the ledger the year closes on, or of the largest account the
     contract has had, a year's `versements` in, and :mod:`~.Euro_FR_S`'s 1e-8 at the least:
     on an account its withdrawals have emptied, the target, and the PB with it, is struck on
-    what rounding leaves of it, of either sign.  No residual is within an infinite one.
+    what rounding leaves of it, of either sign.  No residual is within an infinite one, met
+    as a double (:func:`check_av_roll_fwd`).
     """
     most = 0.0
     for y in range(proj_len() // 12):
         most = max(av_pp(12 * y) + prem_to_av_pp(y), pb_cum_pp(12 * (y + 1)), most)
         tol = max(1e-12 * most, 1e-8)
         if not (abs(check_cliquet_resid(y)) <= tol
-                and tol <= 1.7976931348623157e308):
+                and float(tol) <= 1.7976931348623157e308):
             return False
     return True
 
@@ -2834,14 +2839,15 @@ def check_guar_floor():
     one's show at ``t = proj_len()`` alone, where :mod:`~.Euro_FR_S`'s check does not look.
     The tolerance is 1e-12 of the largest account before levies the contract has had, and
     :mod:`~.Euro_FR_S`'s 1e-6 at the least: the three recursions carry the rounding of every
-    month before.  No shortfall is within an infinite one.
+    month before.  No shortfall is within an infinite one, met as a double
+    (:func:`check_av_roll_fwd`).
     """
     most = 0.0
     for t in range(proj_len() + 1):
         most = max(av_pp(t) + prem_to_av_mth_pp(t) + soc_levy_cum_pp(t), most)
         tol = max(1e-12 * most, 1e-6)
         if not (check_guar_floor_resid(t) <= tol
-                and tol <= 1.7976931348623157e308):
+                and float(tol) <= 1.7976931348623157e308):
             return False
     return True
 

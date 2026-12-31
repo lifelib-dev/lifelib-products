@@ -19,10 +19,12 @@ viagère*.
 **blocked** until the L. 224-1 maturity, so there is no surrender right and no
 ``lapse_rate`` anywhere in this model. What leaves the book instead are two distinct
 statutory exits, and they are not the same thing: a *déblocage anticipé* under one of the
-seven L. 224-4 cases, which pays the **whole** account value and bears no charge, and a
-**transfer out** to another PER, which pays a transfer value net of a 1% indemnity for
-the first five years from the first *versement*. Modelling either as a lapse, or both
-with one decrement, attaches the wrong payment formula to half the exits.
+seven L. 224-4 cases, which pays the **whole** account value and bears no charge of its
+own, and a **transfer out** to another PER, which pays a transfer value net of a 1%
+indemnity for the first five years from the first *versement*. Either of them, and a death,
+also bears the year's management charge to date where it closes the plan before the
+anniversary the charge falls on. Modelling either exit as a lapse, or both with one
+decrement, attaches the wrong payment formula to half the exits.
 
 **Spaces.** The model contains two:
 
@@ -76,25 +78,27 @@ plan year containing month ``t`` — the vectors the technical notes tabulate �
 ``mort_rate_mth(t)``, ``early_release_rate_mth(t)`` and ``transfer_out_rate_mth(t)`` are
 the monthly rates actually applied, ``1 - (1 - q)^(1/12)``; the two credited returns take
 the same treatment in interest form, ``(1 + r)^(1/12) - 1``. The management charge is the
-documented exception: it is **not** spread, because the *garantie plancher* base
-accumulates a sum of charges rather than a product of factors and twelve monthly charges
-do not add to the annual one.
+documented exception: it is **not** spread, being a contractual event on a date, and falls
+whole in the anniversary month. A plan that closes before that month bears its part of it as
+it leaves, the months gone by over twelve.
 
 Because the monthly rates and factors compound back to the annual ones and the charge sits
 at the year boundary, every anniversary state and the whole settlement are exactly what an
 annual-step model would carry — verified to 1.8e-14 relative across all twelve model
 points. The cash flows are not, and are not meant to be: claims fall at the end of the
-month of exit and are valued on the balance held then, maintenance expense accrues
-monthly on a decrementing block, and the split between the three decrements moves while
-their total does not. That is what the finer grid is for. ``result_cf_annual()`` sums the
-frame into plan years and ``result_state_annual()`` reads it at the two months that
-determine each of its columns, so the two grids can be read side by side.
+month of exit, on the balance held then less the year's management charge to date,
+maintenance expense accrues monthly on a decrementing block, and the split between the
+three decrements moves while their total does not. That is what the finer grid is for.
+``result_cf_annual()`` sums the frame into plan years and ``result_state_annual()`` reads
+it at the two months that determine each of its columns, so the two grids can be read side
+by side.
 
 **What is sourced and what is not.** The mechanics are sourced: the *blocage* and the
 seven early-release cases, the 1%/five-year transfer indemnity, the 0% maximum technical
-rate, the regulatory de-risking grid, the euro capital floor stated net of loading and
-net of charges, death closing the plan, the exit menu and the compartment-3 annuity-only
-rule, and the €110 monthly commutation threshold. Every **rate** is a standardization:
+rate, the regulatory de-risking grid, the *garantie plancher* at *versements* net of their
+loading, the management charge falling on a plan that closes during the year, death closing
+the plan, the exit menu and the compartment-3 annuity-only rule, and the €110 monthly
+commutation threshold. Every **rate** is a standardization:
 the charge levels are contractual *maxima* rather than levels, no insurer publishes an
 annuity rate card, TH 00-02 / TF 00-02 and TGH05 / TGF05 are cited but not shipped, and
 no public French experience exists for PER early-release, transfer or annuitisation
@@ -112,7 +116,8 @@ row by row to the cent — the glide-path band crossings, the arbitrage charge a
 support pays it, the two supports' crediting and charging, the *garantie plancher* base,
 the three decrements, and the settlement with its commutation identity — and, on the
 monthly grid, the month-by-month table of the first plan year, the constant-force rate
-conversions, and that every plan-year state reproduces the annual-step model exactly.
+conversions, the charge a plan bears as it closes, and that every plan-year state
+reproduces the annual-step model exactly.
 
 Example:
 

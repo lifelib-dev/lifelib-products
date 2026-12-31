@@ -1480,9 +1480,11 @@ def tariff_annuity():
     :mod:`~.TD_FR_S` sums the terms with Python's ``sum``, which compensates from Python
     3.12, Neumaier's improvement of Kahan's summation; here the loop is written out, the
     error of each addition carried and added back at the end where it is a finite number
-    other than zero, ``abs(c) <= 1.7976931348623157e308``, the largest double, so the sum is
-    ``sum``'s, bit for bit, and compiled it is C on doubles, added in the order written.  A
-    plain sum would part from it, and the level cotisation is struck on it.
+    other than zero, ``abs(float(c)) <= 1.7976931348623157e308``, the largest double, so the
+    sum is ``sum``'s, bit for bit, and compiled it is C on doubles, added in the order
+    written.  The error is met as a double, ``float()`` of it: beside a number in single
+    precision numpy casts the bound itself to an infinity, which an infinite one is not
+    past.  A plain sum would part from ``sum``'s, and the level cotisation is struck on it.
     """
     total = 0.0
     c = 0.0
@@ -1494,7 +1496,7 @@ def tariff_annuity():
         else:
             c = c + ((x - u) + total)
         total = u
-    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+    if c != 0.0 and abs(float(c)) <= 1.7976931348623157e308:
         total = total + c
     return total
 
@@ -1518,7 +1520,7 @@ def tariff_prem_pv():
         else:
             c = c + ((x - u) + total)
         total = u
-    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+    if c != 0.0 and abs(float(c)) <= 1.7976931348623157e308:
         total = total + c
     return total
 
@@ -1886,9 +1888,12 @@ def shock_lapse_factor(t):
     A multiplier past the largest float, which only a ``beta`` or a rise far outside the
     product makes, raises ``ValueError``, naming the point, the month and the two
     References: on a lapse rate of 0 the product would be NaN, which :func:`lapse_rate`'s
-    bound reads as certain lapse.  And a cotisation of 0 the year before, which only a
-    ``tariff_drift`` next to -1 makes, its powers falling below the smallest float, divides
-    by zero, which raises Python's ``ZeroDivisionError`` in both engines.
+    bound reads as certain lapse.  The bound is met by the multiplier as a double,
+    ``float()`` of it: beside a number in single precision, which either Reference given so
+    can make it, numpy casts the bound itself to an infinity, which an infinite one is not
+    past.  And a cotisation of 0 the year before, which only a ``tariff_drift`` next to -1
+    makes, its powers falling below the smallest float, divides by zero, which raises
+    Python's ``ZeroDivisionError`` in both engines.
     """
     if not is_active(t):
         return 0.0
@@ -1900,7 +1905,7 @@ def shock_lapse_factor(t):
         raise ZeroDivisionError("float division by zero")
     f = 1.0 + shock_lapse_beta * max(                                # noqa: F821
         0.0, now / before - 1.0 - shock_lapse_g0)                    # noqa: F821
-    if not f <= 1.7976931348623157e308:
+    if not float(f) <= 1.7976931348623157e308:
         raise ValueError(
             f"point_id {point_id()}: the premium-shock multiplier "
             f"shock_lapse_factor({t}) is {f}, not a finite number, under "
@@ -2503,10 +2508,12 @@ def check_pols_roll_fwd():
     one test can call it across every model.  :func:`check_pols_roll_fwd_resid` gives the
     signed residual of the month that failed.  The tolerance scales with ``policy_count()``,
     since the residual accumulates rounding on that many policies, in force at the valuation
-    date or issued after it.
+    date or issued after it.  It is struck in double, by ``float()`` of ``roll_fwd_tol``:
+    one in single precision, times a count past single precision's largest number, would be
+    an infinity, which passes anything.
     """
     return all(abs(check_pols_roll_fwd_resid(t))
-               <= roll_fwd_tol * max(policy_count(), 1.0)            # noqa: F821
+               <= float(roll_fwd_tol) * max(policy_count(), 1.0)     # noqa: F821
                for t in range(proj_len()))
 
 
@@ -2545,7 +2552,7 @@ def check_decrement_closure_resid(t):
         else:
             c = c + ((x - u) + exits)
         exits = u
-    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+    if c != 0.0 and abs(float(c)) <= 1.7976931348623157e308:
         exits = exits + c
     return exits + pols_if_at(t + 1, BEF_NB) - policy_count()        # noqa: F821
 
@@ -2555,10 +2562,11 @@ def check_decrement_closure():
 
     No argument, one bool over all t, the library-wide shape;
     :func:`check_decrement_closure_resid` gives the signed residual of the month that
-    failed.  The tolerance scales with ``policy_count()``, as the roll-forward's does.
+    failed.  The tolerance scales with ``policy_count()``, in double, as the roll-forward's
+    does.
     """
     return all(abs(check_decrement_closure_resid(t))
-               <= roll_fwd_tol * max(policy_count(), 1.0)            # noqa: F821
+               <= float(roll_fwd_tol) * max(policy_count(), 1.0)     # noqa: F821
                for t in range(proj_len()))
 
 

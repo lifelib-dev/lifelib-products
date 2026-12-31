@@ -27,8 +27,8 @@ uslib's twelve products, uklib's seven, jplib's nine, delib's ten and krlib's te
 `_SEC` model, which also runs in force at a valuation date and compiles under modelx-cython
 ([USLIB-SEC-PLAN.md](USLIB-SEC-PLAN.md), [UKLIB-SEC-PLAN.md](UKLIB-SEC-PLAN.md),
 [JPLIB-SEC-PLAN.md](JPLIB-SEC-PLAN.md), [DELIB-SEC-PLAN.md](DELIB-SEC-PLAN.md),
-[KRLIB-SEC-PLAN.md](KRLIB-SEC-PLAN.md)). Two of frlib's nine do so far, term life's, which
-compiles, and the euro fund's, which does not yet
+[KRLIB-SEC-PLAN.md](KRLIB-SEC-PLAN.md)). Four of frlib's nine do so far: term life's, loan
+insurance's and the euro fund's, which compile, and the PER's, which does not yet
 ([FRLIB-SEC-PLAN.md](FRLIB-SEC-PLAN.md)). All six
 are lifelib libraries in shape: they sit at the path lifelib puts its libraries on, they render as Sphinx page
 trees, and every regulatory citation in them is a working link.

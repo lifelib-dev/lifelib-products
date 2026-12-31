@@ -2603,6 +2603,7 @@ def test_an_insured_decrement_of_exactly_1_claims_every_policy(tmp_path):
 # written as ints, which the message prints as the floats they are, on lapse rates of 0.
 NO_LAPSE = {"lapse_table.csv": lambda t: t.assign(lapse_rate=0.0)}
 _SMALL_BEFORE = _set("prem_pp_prev_init", [13], 1e-300)
+_SHOCK_REFS = ("shock_lapse_beta", "shock_lapse_g0")
 SHOCKS_PAST = [
     ("a shock past the largest float", {}, {"shock_lapse_beta": 1e10}),
     ("the same on a lapse rate of 0", NO_LAPSE,
@@ -2637,6 +2638,34 @@ def test_a_shock_past_the_largest_float_is_refused_in_its_month(tmp_path):
             assert (p.pols_if(1) > 0.0) == bool(edits), case
         finally:
             _close(model)
+
+
+@pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
+def test_a_shock_past_single_precision_is_refused_in_its_month(domain_model):
+    """A multiplier infinite in single precision is refused as one infinite in double is.
+
+    Either Reference given as numpy's single can make the multiplier one, whose largest is
+    3.4e38 and beside which numpy casts the largest double to an infinity, so that a bare
+    comparison with it lets the infinite one through.  At a ``shock_lapse_beta`` of 3.4e38
+    and a ``shock_lapse_g0`` of -10, either one so given, S point 1 has none in its first
+    policy year and is refused from its first renewal on, by the report too; and with both
+    in double the multiplier is a finite number, 3.4e39, and is projected with.
+    """
+    beta, g0, shipped = 3.4e38, -10.0, {
+        ref: getattr(domain_model.Projection, ref) for ref in _SHOCK_REFS}
+    try:
+        for given in (np.float32(beta), g0), (beta, np.float32(g0)):
+            p = _row(_set_refs(domain_model, dict(zip(_SHOCK_REFS, given))), "twin", 1, 0)
+            assert [p.shock_lapse_factor(t) for t in (0, 11)] == [1.0, 1.0]
+            for t in (12, 100, p.proj_len() - 1):
+                assert _raises(lambda: p.shock_lapse_factor(t)) == (  # noqa: B023
+                    _shock_past(t, *map(float, given))), (given, t)
+            assert _raises(p.result_cf) == _shock_past(12, *map(float, given)), given
+        p = _row(_set_refs(domain_model, dict(zip(_SHOCK_REFS, (beta, g0)))), "twin", 1, 0)
+        assert 10.0 * beta < p.shock_lapse_factor(12) < math.inf
+        assert p.lapse_rate(12) == 1.0 and p.result_cf()["pols_if"][13] == 0.0
+    finally:
+        _set_refs(domain_model, shipped)
 
 
 # Cash flows that are not finite numbers, each on inputs every other rule accepts, as (case,
@@ -5606,10 +5635,12 @@ def test_each_sum_carries_every_term_s_error_in_s_order(sec_model):
 
 
 # Terms whose order a compensated sum shows, 1, 2**-53, 2**-106 and 2**-106, which sum to
-# 1.0 in that order and to 1 + 2**-52 in the reverse one; and two whose sum passes the
-# largest float, where the error the loop carries is not finite.  Each is set in place of
-# the first factor of the tariff's terms, a policy year each, the others 1, and of a month's
-# deaths, with no other exit and no count carried on, on a model read for the purpose.
+# 1.0 in that order and to 1 + 2**-52 in the reverse one; two whose sum passes the largest
+# float, where the error the loop carries is not finite; and two whose sum passes single
+# precision's, 3.4e38, as the last of the sum, since the error is an infinity there and, a
+# term later, no number.  Each is set in place of the first factor of the tariff's terms, a
+# policy year each, the others 1, and of a month's deaths, with no other exit and no count
+# carried on, on a model read for the purpose, whose Reference single is numpy's.
 ORDER_TERMS = (1.0, 2.0 ** -53, 2.0 ** -106, 2.0 ** -106)
 
 
@@ -5629,6 +5660,15 @@ def _largest_by_month(t):
     return 1.7976931348623157e308 if t < 2 else 0.0
 
 
+def _largest_single_by_year(y):
+    return (single(3.4028234663852886e38) if y >= proj_len_y() - 2   # noqa: F821
+            else 0.0)
+
+
+def _largest_single_by_month(t):
+    return single(3.4028234663852886e38) if 2 <= t < 4 else 0.0      # noqa: F821
+
+
 def _one(y):
     return 1.0
 
@@ -5641,6 +5681,26 @@ def _no_count(t, timing):
     return 0.0
 
 
+def test_a_tolerance_past_single_precision_passes_nothing(tmp_path):
+    """The two checks of the count strike their tolerance in double, however
+    ``roll_fwd_tol`` is given.
+
+    On 1e39 policies, past the largest number in single precision, one given as numpy's
+    single would make the tolerance an infinity, within which any residual is.  At 1e-18,
+    less than a double rounds, both checks fail, and at 1e-10 both hold, given either way.
+    """
+    model = _read_edited(tmp_path, _set("policy_count", [1], 1e39))
+    try:
+        for kind, (tol, holds) in itertools.product(
+                (float, np.float32), ((1e-18, False), (1e-10, True))):
+            p = _point(_set_refs(model, {"roll_fwd_tol": kind(tol)}), 1)
+            assert (p.check_pols_roll_fwd(), p.check_decrement_closure()) == (
+                holds, holds), (kind, tol)
+    finally:
+        _close(model)
+
+
+@pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
 def test_a_sum_keeps_s_order_and_an_infinite_total_is_infinite():
     """A sum is taken from its first term on, and one past the largest float is infinite.
 
@@ -5649,15 +5709,20 @@ def test_a_sum_keeps_s_order_and_an_infinite_total_is_infinite():
     :data:`ORDER_TERMS`, by setting the cells its terms are made of, where a loop from the
     last term parts by an ulp.  And on two terms of the largest float, whose sum passes it:
     ``sum`` adds its error back only where that is a finite number, and so gives the
-    infinity, where a loop that lost the test of it would give a NaN.  Both on S point 1's
-    twin, whose closure leaves its exits' total less the one policy issued.
+    infinity, where a loop that lost the test of it would give a NaN.  So would one that met
+    the largest double bare on two terms of the largest number in single precision, beside
+    which numpy casts that double to an infinity, which the infinite error is not past.  All
+    on S point 1's twin, whose closure leaves its exits' total less the one policy issued.
     """
     assert _neumaier(ORDER_TERMS) == 1.0 != _neumaier(ORDER_TERMS[::-1]) == 1.0 + 2.0 ** -52
     largest = (BIG, BIG)
     assert _neumaier(largest) == math.inf and math.isnan(_neumaier(largest, guard=False))
-    for by_year, by_month, want in ((_order_by_year, _order_by_month, 1.0),
-                                    (_largest_by_year, _largest_by_month, math.inf)):
-        model = mx.read_model(model_path(SEC), name=_name("sum_order"))
+    for by_year, by_month, want in (
+            (_order_by_year, _order_by_month, 1.0),
+            (_largest_by_year, _largest_by_month, math.inf),
+            (_largest_single_by_year, _largest_single_by_month, math.inf)):
+        model = _set_refs(mx.read_model(model_path(SEC), name=_name("sum_order")),
+                          {"single": np.float32})
         try:
             cells = model.Projection.cells
             for name, formula in (("disc_factor", by_year), ("pols_tariff", _one),
@@ -5698,6 +5763,69 @@ def test_a_tariff_past_the_largest_float_has_an_infinite_value_as_s_s(tmp_path):
     finally:
         _close(sec)
         _close(s)
+
+
+@pytest.mark.filterwarnings("ignore:overflow encountered:RuntimeWarning")
+def test_a_tariff_past_single_precision_has_an_infinite_value_as_s_s(tmp_path):
+    """``tariff_prem_pv`` past the largest number in single precision is infinite, as S's
+    sum is.
+
+    A ``constante`` point of a capital of 8.6e38, with ``ptia_ratio`` given as numpy's
+    single: the value of its cotisations passes 3.4e38 as the last year's is added, and the
+    error the loop carries is an infinity, which it must leave out.  In double the value is
+    3.5e38, in both models.
+    """
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=_set(
+        "sum_assured", [2], 8.6e38)(_s_table())), name=_name("past_single_s"))
+    sec = _read_edited(tmp_path / "sec", _restate(2, {"sum_assured": 8.6e38}))
+    try:
+        double = _row(sec, "twin", 2, 0).tariff_prem_pv()
+        assert double == pytest.approx(_point(s, 2).tariff_prem_pv(), rel=1e-12)
+        assert np.finfo(np.float32).max < double < 3.5e38
+        for model in (s, sec):
+            _set_refs(model, {"ptia_ratio": np.float32(0.2)})
+        p = _row(sec, "twin", 2, 0)
+        last = p.proj_len_y() - 1
+        terms = [p.disc_factor(y) * p.pols_tariff(y) * p.prem_tariff_pp_py(y)
+                 for y in range(last + 1)]
+        assert _plain(terms[:last]) < math.inf == _plain(terms)
+        assert p.tariff_prem_pv() == _point(s, 2).tariff_prem_pv() == math.inf
+    finally:
+        _close(sec)
+        _close(s)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_no_bound_is_met_bare_beside_a_number_in_single_precision(domain_model):
+    """Each float Reference may be given as numpy's single, and no formula warns of it.
+
+    A comparison of a number in single precision with the largest double, written bare,
+    casts that double to an infinity, and numpy warns of the overflow: so each number is met
+    as a double, by ``float()`` of it, and a warning is an error here.  On the anchor cell
+    in force, and for the two its tariff is struck with on the level premium of S point 2,
+    every check is asked, and holds in double, which allows less than a single rounds; and
+    the cash flows are those of the same number in double, to 1e-3.
+    """
+    shipped = {ref: value for ref, value in _references("Projection").items()
+               if type(value) is float}
+    assert len(shipped) == 16
+    level, revisable = ("derived", 2, 60), ("derived", 1, 54)
+    beside = {"tariff_drift": _SHOCKED, "shock_lapse_g0": _SHOCKED,
+              "sel_lapse_ref": _LOADED}
+    try:
+        for ref, value in shipped.items():
+            label = _label(_committed(), *(
+                level if ref in ("ptia_ratio", "tech_rate") else revisable))
+            flows = []
+            for kind in (np.float32, float):
+                given = {**beside.get(ref, {}), ref: kind(np.float32(value or 0.25))}
+                p = _point(_set_refs(domain_model, {**shipped, **given}), label)
+                holds = [p.cells[check]() for check in CHECKS]
+                assert kind is np.float32 or all(holds), (ref, holds)
+                flows.append(float(p.result_cf()["net_cf"].sum()))
+            assert flows[0] == pytest.approx(flows[1], rel=1e-3), ref
+    finally:
+        _set_refs(domain_model, shipped)
 
 
 def test_the_sums_are_s_sums_bit_for_bit(sec_model, s_model):

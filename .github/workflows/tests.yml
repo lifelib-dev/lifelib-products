@@ -213,9 +213,9 @@ jobs:
       # test holds a total to `sum`'s last bit (DELIB-SEC-PLAN.md G7); and
       # test_compiled_conventions_fr.py holds those under frlib's tests to frlib's, which
       # joined the step with TD_FR_SEC's C step, the first frlib SEC module to guard a sum's
-      # bits (FRLIB-SEC-PLAN.md V7, H7, M2), Euro_FR_SEC's following with its own (M12). On
-      # a pull request it runs whether `changes` selects any of the four or not, since each
-      # library's test holds its condition to the leg alone.
+      # bits (FRLIB-SEC-PLAN.md V7, H7, M2), Euro_FR_SEC's and ADE_FR_SEC's following with
+      # their own (M12, M4). On a pull request it runs whether `changes` selects any of the
+      # four or not, since each library's test holds its condition to the leg alone.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
       run: >-
         pytest -q -rs
@@ -282,6 +282,10 @@ jobs:
         lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/frlib/tests/test_assurance_vie_euro_fr_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/frlib/tests/test_assurance_emprunteur_fr_sec.py::test_every_twin_issued_now_is_s_bit_for_bit
+        lifelib/libraries/frlib/tests/test_assurance_emprunteur_fr_sec.py::test_expense_inflation_runs_on_the_valuation_clock
+        lifelib/libraries/frlib/tests/test_assurance_emprunteur_fr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/frlib/tests/test_assurance_emprunteur_fr_sec.py::test_the_sums_are_s_sums_bit_for_bit
 
     - name: Hold uklib's, jplib's, krlib's, delib's and frlib's SEC harnesses to uslib's
       # uk_sec_support.py, jp_sec_support.py, kr_sec_support.py, de_sec_support.py and
@@ -609,8 +613,8 @@ jobs:
     # module's compile tests with its cases of test_compiled_conventions_fr.py, in one
     # session. A product's C step adds its shard here, and test_compiled_conventions_fr.py,
     # in the `test` job, fails until the list is exactly frlib's registry's: term
-    # insurance's, TD_FR_SEC's, first (M2), and the euro fund's, Euro_FR_SEC's, second
-    # (M12).
+    # insurance's, TD_FR_SEC's, first (M2), the euro fund's, Euro_FR_SEC's, second (M12),
+    # and borrower's insurance's, ADE_FR_SEC's, third (M4).
     name: Compile frlib ${{ matrix.shard }} on ${{ matrix.os }}
     # On a pull request, where `changes` selects frlib; on any other event, always.
     needs: changes
@@ -620,7 +624,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [toolchain, temporaire_deces, assurance_vie_euro]
+        shard: [toolchain, temporaire_deces, assurance_vie_euro, assurance_emprunteur]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:
@@ -972,15 +976,16 @@ jobs:
     if: github.event_name != 'pull_request' || needs.changes.outputs.frlib == 'true'
     runs-on: ${{ matrix.os }}
     # Measured locally, with another run beside it, TD_FR_SEC's module took five minutes
-    # over its core and nine over its full grid, and Euro_FR_SEC's five and a half and
-    # seventeen. ADE_FR_SEC's took four over its core and eleven over its full grid, held to
-    # the fast cores of the PC. The hour is the `sec_uk` job's, room for the larger products
-    # to come, and fails a hung leg long before the six-hour default.
+    # over its core and nine over its full grid, Euro_FR_SEC's five and a half and
+    # seventeen, ADE_FR_SEC's, held to the fast cores of the PC, five and fourteen, and
+    # PER_FR_SEC's, held to them too, four and twenty-four: its full grid values each point
+    # in every month. The hour is the `sec_uk` job's, room for the larger products to come,
+    # and fails a hung leg long before the six-hour default.
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        module: [temporaire_deces, assurance_vie_euro, assurance_emprunteur]
+        module: [temporaire_deces, assurance_vie_euro, assurance_emprunteur, per_assurance]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

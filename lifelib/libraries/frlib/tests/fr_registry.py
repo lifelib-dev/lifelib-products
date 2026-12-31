@@ -111,7 +111,7 @@ MONTHLY = {"grid": "monthly", "age_basis": "ALB", "discounted": False}
 # twin, with its INPUT_FILES set below.  TD_FR_SEC, the first, was entered exactly so at
 # its stage "E" (M1), and is the first at "EC" (M2), its nine labels each returning the
 # column of its name (FRLIB-SEC-PLAN.md §7).  Euro_FR_SEC is the second (M12), its four
-# labels the same.
+# labels the same, and ADE_FR_SEC the third (M4), its five the same.
 MODELS = {
     # Épargne (savings)
     "Euro_FR_S": ("products/assurance_vie_euro/Euro_FR_S", MONTHLY),
@@ -123,6 +123,8 @@ MODELS = {
     "EC_FR_S": ("products/eurocroissance/EC_FR_S", MONTHLY),
     # Retraite (retirement)
     "PER_FR_S": ("products/per_assurance/PER_FR_S", MONTHLY),
+    "PER_FR_SEC": ("products/per_assurance/PER_FR_SEC",
+                   {**MONTHLY, "twin": "PER_FR_S", "stage": "E"}),
     "Rente_FR_S": ("products/rente_viagere/Rente_FR_S", MONTHLY),
     # Prévoyance (protection)
     "TD_FR_S": ("products/temporaire_deces/TD_FR_S", MONTHLY),
@@ -133,7 +135,9 @@ MODELS = {
                                  "premium_rate_id", "prem_freq", "issue_date")}),
     "ADE_FR_S": ("products/assurance_emprunteur/ADE_FR_S", MONTHLY),
     "ADE_FR_SEC": ("products/assurance_emprunteur/ADE_FR_SEC",
-                   {**MONTHLY, "twin": "ADE_FR_S", "stage": "E"}),
+                   {**MONTHLY, "twin": "ADE_FR_S", "stage": "EC", "param": "idx",
+                    "reporting": ("policy_id", "sex", "premium_basis", "indemnity_basis",
+                                  "ipt_benefit_basis")}),
     "Obseques_FR_S": ("products/obseques/Obseques_FR_S", MONTHLY),
     "Dep_FR_S": ("products/dependance/Dep_FR_S", MONTHLY),
 }
@@ -174,6 +178,9 @@ INPUT_FILES = {
     "PER_FR_S": {
         "allocation_grid.csv", "annuity_factor.csv", "exit_table.csv",
         "model_point_table.csv", "mort_table.csv"},
+    "PER_FR_SEC": {
+        "allocation_grid.csv", "annuity_factor.csv", "exit_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv"},
     "Rente_FR_S": {
         "model_point_table.csv", "mort_table.csv", "reversion_coeff_table.csv"},
     "TD_FR_S": {

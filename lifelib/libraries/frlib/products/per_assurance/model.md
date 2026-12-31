@@ -11,14 +11,15 @@ the product it implements is specified in
 > [R5 D. 224-4](#frlib-per_assurance-r5), the 1 % transfer indemnity nil after five years from the first
 > *versement* [R3 L. 224-6](#frlib-per_assurance-r3), the 0 % maximum technical rate for a PER tariff
 > [R9 A. 142-1](#frlib-per_assurance-r9), the regulatory de-risking grid and its four qualified profiles
-> [R6 art. 1](#frlib-per_assurance-r6), the euro capital floor stated net of loading and net of charges levied
-> [S1] [S3] [S7], death closing the plan [R3 L. 224-4 II](#frlib-per_assurance-r3), the compartment-3
-> annuity-only rule [R3 L. 224-5](#frlib-per_assurance-r3) [S2], and the €110 monthly *quittance* commutation
-> threshold [R10 A. 160-2](#frlib-per_assurance-r10). Every **rate** is a **[std]** standardization: the *encadré*
-> requires charge **maxima** to be disclosed and caps no level [REG-R30], no sampled
-> insurer publishes an annuity rate card [S1] [S2] [S4] [S7], TH 00-02 / TF 00-02 and
-> TGH05 / TGF05 are cited and not shipped [REG-R21] [REG-R22] [REG-R23], and no public
-> French experience exists for PER early-release, transfer or annuitisation behaviour.
+> [R6 art. 1](#frlib-per_assurance-r6), the *garantie plancher* at *versements* net of their
+> loading [S1], death closing the plan [R3 L. 224-4 II](#frlib-per_assurance-r3), the
+> compartment-3 annuity-only rule [R3 L. 224-5](#frlib-per_assurance-r3) [S2], and the €110
+> monthly *quittance* commutation threshold [R10 A. 160-2](#frlib-per_assurance-r10). Every
+> **rate** is a **[std]** standardization: the *encadré* requires charge **maxima** to be
+> disclosed and caps no level [REG-R30], no sampled insurer publishes an annuity rate card
+> [S1] [S2] [S4] [S7], TH 00-02 / TF 00-02 and TGH05 / TGF05 are cited and not shipped
+> [REG-R21] [REG-R22] [REG-R23], and no public French experience exists for PER
+> early-release, transfer or annuitisation behaviour.
 
 ## Run it
 
@@ -39,7 +40,7 @@ model.Projection[1].result_cf()
 Four frames come out of it, two on the month and two on the plan year.
 `result_cf()` gives the cash flows, one row per **month**, and its `pols_if` column is the
 count each row **opens** with, which is the weight that row's flows carry;
-`result_state()` gives the glide path and the two supports, also monthly, where five of
+`result_state()` gives the glide path and the two supports, also monthly, where six of
 its ten columns move in the month that opens a plan year and nowhere else.
 `result_cf_annual()` sums the cash flows into plan years, and `result_state_annual()`
 reads the state frame at the two months that determine each of its columns — that last one
@@ -83,9 +84,10 @@ between, and so are `years_to_horizon(t) = proj_years() − t // 12` and the att
 *versement* arrives and the balance is rebalanced onto the glide path. `is_anniv(t)` —
 `t % 12 == 11` — is the month that closes it, where the management charge is levied and,
 at `t = proj_len() − 1`, where the plan is liquidated. The *garantie plancher* base moves
-at those two months and nowhere else. Everything that is not contractually annual — the
+in the first of the two and nowhere else. Everything that is not contractually annual — the
 crediting of both supports, the three decrements, the maintenance expense — happens every
-month, which is what the finer grid is for.
+month, which is what the finer grid is for; and a plan one of the decrements closes before
+the charge falls bears it to date.
 
 **The input CSVs.** No column in any of the five is the frame's `t` under another name,
 and none of them shifts with it:
@@ -124,8 +126,8 @@ pay the same amount:
 |---|---|---|
 | What it is | *Déblocage anticipé* on one of the seven `L. 224-4` cases [R3] | Transfer of acquired rights to another PER [R3 L. 224-6](#frlib-per_assurance-r3) |
 | Trigger | A listed event — death of a spouse, invalidity, serious illness of a dependent child, over-indebtedness, exhaustion of unemployment rights, business liquidation, purchase of the main residence | The holder's election, at any time |
-| Charge | **None** [S2] [S3] [S7] | 1 % of acquired rights while `plan_year(t) ≤ 5`, nil after [R3 L. 224-6](#frlib-per_assurance-r3) |
-| Pays | The **whole** account value | `A(t) · (1 − ι(t))` |
+| Charge for leaving | **None** [S2] [S3] [S7] | 1 % of acquired rights while `plan_year(t) ≤ 5`, nil after [R3 L. 224-6](#frlib-per_assurance-r3) |
+| Pays | `A(t) − f(t)`: the **whole** account value, less the year's management charge to date | `(A(t) − f(t)) · (1 − ι(t))` |
 | Compartment 3 | Reduced — the main-residence limb is closed to it [R3 L. 224-4 I 6°](#frlib-per_assurance-r3) | Unchanged |
 | Where the money goes | Out of the regime | Stays in the regime: the *blocage*, the compartments and the exit conditions travel with it |
 
@@ -199,10 +201,11 @@ bucket.
 ## The rebalancing, and which support pays for it
 
 ```
-m(t)   = a(t)·A⁻(t) − E_eu⁻(t)
-arb(t) = arb_rate·|m(t)|
-E_eu   = E_eu⁻(t) + m(t)          + a(t)·V_net                     (m ≥ 0)
-E_uc   = E_uc⁻(t) − m(t) − arb(t) + (1 − a(t))·V_net
+m(t)    = a(t)·A⁻(t) − E_eu⁻(t)
+arb(t)  = arb_rate·|m(t)|
+rest(t) = max( arb(t) − [ E_uc⁻(t) − m(t) + (1 − a(t))·V_net ], 0 )   (m ≥ 0)
+E_eu    = E_eu⁻(t) + m(t) + a(t)·V_net − rest(t)
+E_uc    = E_uc⁻(t) − m(t) + (1 − a(t))·V_net − [ arb(t) − rest(t) ]
 ```
 
 in the month that **opens** a plan year, and with the roles of the two supports exchanged
@@ -218,6 +221,17 @@ above the regulatory minimum rather than just below it. On the anchor cell's ban
 — the rebalancing month `t = 84` — the BOM euro share is 50.0427 % against a 50 % target;
 taking the charge from the destination instead would put it under, at every crossing, by
 `(1 − a)·arb`. `check_euro_share_min()` asserts it.
+
+**It never carries that support below 0.** Where the grid asks for none of the support the
+switch leaves, or for next to none, the switch has emptied it before the charge is taken.
+What it cannot bear, `arbitrage_charge_rest_pp(t)`, falls on the support the switch arrives
+at **[std]**, which receives the whole switch and can bear it while `arb_rate`, a Reference
+this model does not check, is 1 or less.
+[S1] has the whole charge there on a switch into units, whose amount it invests net of the
+charge. No shipped point comes to it. A plan does that arrives with €8 000 in euros where
+the *dynamique* grid asks for none: its units bear the €24.00, which would have left the
+euro support at −€24.07 at the month's end. So does every *prudent* point in its last year
+on [S1]'s own ladder, which ends at 100 % euro.
 
 **The *versement* is not a switch.** New money is allocated directly at the target mix and
 bears no arbitrage charge, which is what "allocation of both contributions and existing
@@ -259,53 +273,50 @@ direction and still fails if the charge is taken from the destination on a de-ri
 switch. A firm resolving the gap the other way changes one branch of `av_euro_pp_at` and
 nothing else.
 
-## The garantie plancher is not a floor at gross premiums
+## What the garantie plancher guarantees
 
 ```
-g(t) = g⁻(t) + V_net(t) − arb(t) − mgmt_charge_pp(t)
+g(t) = g⁻(t) + V_net(t)
 ```
 
-Unchanged in form by the monthly grid, and that is the point: its three moving terms are
-non-zero in only **two months of the twelve** — the base steps up by `V_net − arb` in the
-month that opens a plan year and down by the charge in the anniversary month, and is flat
-in between.
-
-*Versements* net of entry loading, less the management charges levied over the plan's
-life, less benefits already paid — **[S1]'s drafting**, and [S7] states expressly of its
-own guarantee that it is not a floor at gross premiums. [S3] drafts the same guarantee
-with euro-fund interest net of charges **added**, which is a different quantity and not
+*Versements* net of their entry loading, less the benefits already paid — **[S1]'s
+drafting**. **No charge comes off it**: the contract names its management charges where it
+takes them off, in the guarantee of the capital held in its euro fund, which is another
+clause. Nor is it a floor at gross premiums, which is what [S2]'s option guarantees. [S3]
+adds the euro fund's interest net of its management charge, a different quantity and not
 what this model computes; see *The garantie plancher base* in the technical notes, which
-is the source of truth for the recursion. It follows that
+sets the drafts side by side and is the source of truth for the recursion.
+
+Unchanged in form by the monthly grid, and that is the point: its one moving term is
+non-zero in **one month of the twelve** — the base steps up by `V_net` in the month that
+opens a plan year and is flat in between. It follows that
 
 ```
-A(t) − g(t) = [A⁻(0) − g⁻(0)] + Σ gross investment return credited to date
+A(t) − g(t) = [A⁻(0) − g⁻(0)] + Σ (return credited − charges taken) to date
 ```
 
-so the floor bites only where cumulative investment return is negative.
-`check_floor_identity()` asserts it in every projected **month**. That check is zero by
-construction given the recursion — which is why it is written out. What it catches is the
-*wrong* recursion: a base accumulated at gross `V`, a base that forgets the arbitrage
-charge, or a base charged something other than what the account was actually charged. Each
-breaks the identity in the first month in which it is wrong.
+so the floor bites only where the return net of the charges, the closing plan's own among
+them, is negative to date. `check_floor_identity()` asserts the identity in every projected
+**month**. It is zero by construction given the recursion — which is why it is written out.
+What it catches is the *wrong* recursion: a base accumulated at gross `V`, one that a charge
+comes off, or one a return is added to. Each breaks the identity in the first month in which
+it is wrong. What the account itself is charged, and when, is `check_av_roll_fwd()`'s to
+hold.
 
-It is also the identity that decides the conversion's one load-bearing timing question.
-The management charge is levied **whole in the anniversary month** and is not spread over
-the year. Spreading it would leave the account value at the anniversary untouched, because
-the monthly factors still compound back — but the base above accumulates a **sum** of
-charges rather than a product of factors, and twelve monthly charges do not add to the
-annual one: measured, a monthly levy moves `g` at the anniversary by up to €71.95 on the
-anchor cell and €531.57 on model point 12. The price of keeping it annual, stated rather
-than discovered: a mid-year exit is valued **gross** of the plan year's charge, 0.387 %
-above the anniversary value at month 142 on the anchor cell's last plan year.
+On the anchor cell the floor never bites: the gap is €18 988.40 at the horizon against an
+opening gap of €600.00, so the guarantee ends 27.1 % below the account value. Model point 10
+is the same cell with a €19 000 opening base — a plan whose return to date, net of its
+charges, is negative — where the floor sets the death benefit for the first **thirty
+months**, the whole of the first two plan years and the first six months of the third, and
+then stops. The crossing is located to the month on the finer grid, because the base is flat
+inside a plan year while the account value grows every month; on the annual grid it could
+only be reported as "two years". In the last of the thirty the account itself is above the
+base, and what the floor makes good is the charge a closing plan bears.
 
-On the anchor cell the floor never bites: the gap is €22 821.04 at the horizon against an
-opening gap of €600.00, so the guarantee sits 32.6 % below the account value throughout.
-Model point 10 is the same cell with a €19 000 opening base — a plan whose accumulated
-investment return to date is negative — where the floor sets the death benefit for the
-first **twenty-six months**, the whole of the first two plan years and the first two months
-of the third, and then stops. The crossing is located to the month on the finer grid,
-because the base is flat inside a plan year while the account value grows every month; on
-the annual grid it could only be reported as "two years".
+A base read as the euro-fund clause is, net of the charges, would understate the guarantee.
+At the shipped 5 % a year on units, which outruns the charges, it would show on point 10
+alone, by 0.10 % of its death claims; with units at 0 % the twelve points' death claims are
+0.43 % above what it gives and point 4's 5.64 %, and at −5 % 3.28 %, and point 12's 7.50 %.
 
 The cover ceases at the member's **70th birthday** [S1] [S3] and the floor is capped at
 €762 245 across contracts [S3]. Model point 9 retires at 70 and crosses it in its final
@@ -319,6 +330,63 @@ contributions stop being deductible [R20] [R21]. One birthday, three consequence
 The *garantie plancher* charge is folded into the 0.70 % management charge **[std]**;
 neither published figure — 0.10 % p.a. on UC balances [S3], 0.12 % inside a 1 % charge
 [S1] — is separable in a way that transfers to a composite.
+
+## When the management charge falls
+
+It is levied **whole in the anniversary month**, the [S3] date, and is not spread over the
+year. Levied every month at `1 − (1 − c)^(1/12)`, as [S1] levies its own, it would leave the
+account value at every anniversary, the settlement and the base above as they are, because
+the monthly factors still compound back and the base takes no charge. In between, the
+balance would be net of the months gone by, and what a plan that closes then is paid would
+move by six millionths of it at the most on the shipped points. So a monthly levy is a
+documented variant and a new assumption rather than a finer grid, and a model that carries
+it must not charge its exits to date as well.
+
+The price of keeping it annual is that a plan which closes during the year is gone before
+the charge falls, on a balance still gross of it, 0.387 % above the anniversary value at
+month 142 of the anchor cell. The plan pays that price as it leaves.
+
+## What a plan that closes during the year is paid
+
+```
+f(t) = mgmt_charge_exit_pp(t)
+     = 0 if is_anniv(t)
+       else (duration_mth(t) % 12 + 1)/12 · [ av_euro_pp_at(t, "BEF_CHARGE") · charge_euro
+                                              + av_uc_pp_at(t, "BEF_CHARGE") · charge_uc ]
+```
+
+A death, a *déblocage anticipé* or a transfer out closes the plan before the anniversary the
+management charge falls on, and the notices take the charge of the months gone by as it
+leaves. [S2] works out the euro fund's value at any of the three net of the charge *pro rata
+temporis* since 1 January, its units having paid by the quarter; [S7] runs the charge up
+daily on both supports and takes it on any total exit; [S3] prorates it on what a release
+takes out, and says nothing of a death or a transfer; and [S1], which charges every month,
+has taken it already.
+
+The form is the model's own **[std]**: the year's charge struck on the month's own balances,
+a twelfth of it for each month gone by, on the three exits and the two supports alike. A
+twelfth month of it would be `mgmt_charge_pp(t)`, so what an exit is paid comes to the
+anniversary without a step — through the anchor cell's last plan year it rises by 0.2579 % a
+month, the last month like the others — and in the anniversary month `f(t)` is nil, the
+balance being net of the whole charge already.
+
+| Exit in month `t` | Paid |
+|---|---|
+| Death | `max( A(t) − f(t), min( g(t), 762 245 ) )` while the floor is in force, else `A(t) − f(t)` |
+| Early release | `A(t) − f(t)` |
+| Transfer out | `(A(t) − f(t)) · (1 − ι(t))` |
+
+The charge comes off the account and not off what is guaranteed, which no charge enters, so
+a death the floor pays bears none of it. The transfer's 1 % is of what is transferred
+[S1] [S2], so it falls on the value net of the charge.
+
+On the anchor cell a plan that closes at the end of month 0 bears €11.44 and at the end of
+month 10 €131.02, against the €143.51 the anniversary takes from one that stays. Over the
+twelve plan years its exits bear €42.08 and are paid €42.06 less, 0.32 % of the three claim
+lines; the €0.02 is the indemnity, which falls on what is left. No column of `result_cf()`
+shows the charge: the claims are net of it and the insurer keeps it. The accounts, the
+floor's base, the counts and the settlement are those of the plans that stay, and do not
+move.
 
 ## Settlement: a capital leg, and a rente that usually is not one
 
@@ -417,22 +485,24 @@ back to exactly the published annual figure.
 The consequence is worth stating precisely, because it is what makes a monthly run
 comparable to the annual-step model it replaced. **Every anniversary state and the whole
 settlement reproduce that model to floating point** — worst relative deviation 1.8e-14
-across all twelve shipped model points on the two supports, the account value, the death
-benefit, the management charge and the *garantie plancher* base, and 1.4e-14 absolute on
-the in force. So do the plan-year totals of the credited return and of `premiums`, and
-every quantity that is one value per plan year.
+across all twelve shipped model points on the two supports, the account value and the
+management charge, and 1.4e-14 absolute on the in force; the *garantie plancher* base is a
+sum of *versements*, one number on either grid. So do the plan-year totals of the credited
+return and of `premiums`, and every quantity that is one value per plan year.
 
 **The cash flows do not, and that is the point.** Claims now fall at the end of the month
 of exit and are valued on the balance held then, so `claims_death` falls 2.49 %,
 `claims_early_release` 1.54 % and `claims_transfer` 0.35 % on the anchor cell, the last
 with both grids on the four-year indemnity window the model charged until it took the five
 years of [R3 L. 224-6](#frlib-per_assurance-r3), whose fifth year takes 2.59 more off the
-monthly figure; maintenance expense accrues monthly on a decrementing block, so the aggregate falls 0.61 % while the
-per-policy total rises 0.82 % on the monthly-compounded inflation factor; and the split
-between the three decrements moves — deaths −1.19 %, releases −0.23 %, transfers +0.98 %
-over the first plan year — while their total, and so the in force at every anniversary, is
-unchanged. `result_cf_annual()` and `result_state_annual()` exist so the two grids can be
-laid side by side.
+monthly figure; the year's management charge to date, which on the annual grid every exit
+had borne whole in its year-end balance, takes a further 0.32 % off each of the three;
+maintenance expense accrues monthly on a decrementing block, so the aggregate falls 0.61 %
+while the per-policy total rises 0.82 % on the monthly-compounded inflation factor; and the
+split between the three decrements moves — deaths −1.19 %, releases −0.23 %, transfers
++0.98 % over the first plan year — while their total, and so the in force at every
+anniversary, is unchanged. `result_cf_annual()` and `result_state_annual()` exist so the two
+grids can be laid side by side.
 
 ## Inputs are external files
 
@@ -499,7 +569,7 @@ the whole account value leaves at once. On the monthly frame that reads differen
 the twelve *versement* months are cash-positive, and the eleven ordinary months of each
 plan year carry claims and expenses against no income. The plan-year statement is read off
 `result_cf_annual()`, which is what that frame is for — years 0–10 positive, year 11 at
-−47 395.16.
+−47 390.30.
 
 `annuity_conversion` is an **outgo**, not a memo item: where the annuity is not commuted
 the converted capital leaves this projection. It and `commuted_pp` are mutually exclusive
@@ -516,8 +586,9 @@ because the notes and the library index it at opposite ends of the year.
 | `lapse_rate` | **does not exist** | There is no surrender right [R3 L. 224-4](#frlib-per_assurance-r3) [S2] [S3] [S4] [S7]. `early_release_rate` and `transfer_out_rate` are named for the events they are, and `claims_early_release` and `claims_transfer` for the amounts they pay |
 | `l⁻(t)` | `pols_if(t)` | The count the year **opens** with, `pols_if(0) = 1`, and the weight on that same `result_cf()` row. This is the library's settled convention, shared with `MYGA_US_S` and `WP_UK_S`: divide a flow by its own row's `pols_if` and you get a per-policy amount for the same period |
 | `l(t)` | `pols_if_at(t, "AFT_DECR")` | The count the year **ends** with — the notes' own indexing, and the column their worked-example table prints. It is published as the `pols_if_eoy` column of `result_state()` and it is one period ahead of `pols_if`: `pols_if_at(t, "AFT_DECR") == pols_if(t + 1)`. It carried the bare name `pols_if` in an earlier draft, which put the next period's exposure on every cash flow row — silently, since nothing raised — and the rename is what fixed it. `pols_if_at` also exposes the two intermediate steps, `"BEF_RELEASE"` and `"BEF_TRANSFER"` |
-| `m(t)` | `switch_pp(t)` | **Signed**, because the sign decides which support bears the arbitrage charge. Positive on the ordinary de-risking switch; negative where a cell arrives above the grid's minimum |
+| `m(t)` | `switch_pp(t)` | **Signed**, because the sign decides which support bears the arbitrage charge first. Positive on the ordinary de-risking switch; negative where a cell arrives above the grid's minimum |
 | `a_x` | `annuity_factor()` | An **undiscounted expected-instalment count**, not a discounted annuity factor [R9 A. 142-1](#frlib-per_assurance-r9). Named for what it is so nothing discounts it twice. It counts **annual** instalments, and it — not the projection step — is what fixes the annuity's frequency |
+| `f(t)` | `mgmt_charge_exit_pp(t)` | The charge a plan that **closes** in month `t` bears, beside `mgmt_charge_pp(t)`, the charge a plan that **stays** bears at the anniversary. One of the two is nil in every month, and only the second enters a balance; neither enters the floor's base |
 | `A(t)` | `av_pp(t)` | **Per policy**, and published as a `result_cf()` column beside aggregate flows so that the difference is visible. `av_at(t, timing)` is the in-force weighted quantity, and no cash flow reads it: every claim is already a decrement times a per-policy amount |
 | `q(t)`, `w_e(t)`, `w_r(t)` | `mort_rate`, `early_release_rate`, `transfer_out_rate` | The **annual** rates the notes tabulate and the CSVs hold, and they keep the bare names for that reason — the library register forbids the opposite spelling. They are properties of the plan year, constant across its twelve months |
 | `q_m`, `w_e,m`, `w_r,m` | `mort_rate_mth`, `early_release_rate_mth`, `transfer_out_rate_mth` | The monthly rates actually applied, `1 − (1 − q)^(1/12)`. The `_mth` suffix marks "derived from an annual rate", not "monthly quantity" — which is why `expenses` and `premiums` carry no suffix |
@@ -535,8 +606,11 @@ Everything in this list is **[std]**: the **monthly** projection frequency; the 
 *versement* and rebalancing at the plan-year start and the annual management charge at its
 end; the geometric monthly conversion of both credited returns and of all three decrements;
 the monthly accrual of maintenance expense and its monthly-compounded inflation; the
-decrement and benefit ordering; the glide-path band edges and realising "low risk" wholly as the euro
-support; taking the arbitrage charge from the source support and allocating the
+decrement and benefit ordering; the form of the charge a plan bears as it closes, a twelfth
+of the year's for each month gone by on the month's own balances, the same on a death or a
+transfer as on a release; the glide-path band edges and realising "low risk" wholly as the
+euro support; taking the arbitrage charge from the source support, and what that cannot bear
+from the destination, and allocating the
 *versement* at the target mix; the entry loading of 2.50 %, the euro and UC management
 charges of 0.70 %, the arbitrage rate of 0.30 % and the *frais d'arrérages* of 1.50 %; the
 UC gross return of 5.00 % and the euro-fund gross asset return of 3.38 %, which has a
@@ -561,16 +635,24 @@ each row at the rebalancing month `12y` and the anniversary month `12y + 11`, wi
 `result_state_annual()` publishing the notes' own table — the month-by-month table of the
 first plan year, the constant-force rate conversions in the only direction that is true
 (`1 − (1 − q_m)^12 = q`, never `12·q_m = q`), that the management charge falls in the
-anniversary month alone, the settlement table and the commutation
-identity, and
+anniversary month alone, the settlement table and the commutation identity, and
 then one test per listed modelling pitfall — the glide-path band edge, the *versement*
 that is not a switch, the source-charging convention and the reverse-switch bound, the
+charge that carries no support below 0, on grids of 0 % and 100 % too, the
 minimum binding at the rebalancing date, the floor identity and the two cells where the
 floor bites and where it ceases, the absence of lapse machinery, the transfer indemnity
 window measured from the first *versement*, the three decrements not double-counting, the
 undiscounted conversion factor, the monthly commutation threshold and its cliff, the
 per-policy against aggregate distinction, and the projection stopping at the horizon with
-tax outside it. It asserts the exposure convention separately and over every model point,
+tax outside it. The charge a plan bears as it closes is held in every month of every shipped
+point to a closed form built from the plan year's opening balances, and its twelfth month to
+the anniversary's own; what each of the three exits is paid, what the insurer keeps and the
+indemnity are added back up to the balance; and with no return credited, an exit is paid on
+the line between two of the values the notices print, on three tables [S1] [S3] [S7]. A
+charge levied every month instead is shown to leave every anniversary, the settlement and
+the floor's base as they are, and an exit charged both ways to pay twice; and the death
+claims a base net of the charges would leave out are measured at three returns on units. It
+asserts the exposure convention separately and over every model point,
 because breaking it is silent: `result_cf()` has to open at `pols_if_init()` on row
 `t = 0`, each row's `pols_if` has to be the count that row opens with, and the notes'
 `l(t)` has to sit one period ahead of it at `pols_if_at(t, "AFT_DECR")`. It also asserts that a compartment-3
