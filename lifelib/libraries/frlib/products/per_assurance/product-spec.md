@@ -230,7 +230,7 @@ Every figure below is a **maximum** stated in a *notice* or in a regulated fee t
 | UC management charge | **0,70 % p.a.** | [S8] [S9]; adoption **[std]** (11) |
 | *Gestion pilotée par horizon* surcharge | None — inside the 0,70 % | [S8] |
 | *Frais d'arbitrage* | 0,30 % of the amount switched | [S1]; adoption **[std]** (9) |
-| Charge basis and timing | Levied on the end-of-year balance, after crediting | **[std]** (12) |
+| Charge basis and timing | Levied on the end-of-year balance, after crediting; on a plan that closes during the year, to date as it closes | **[std]** (12) |
 | Outgoing transfer indemnity | 1 % of acquired rights before the fifth anniversary of the first *versement*, **nil** thereafter | [R3 L. 224-6](#frlib-per_assurance-r3) [S1] [S2] [S3] [S4] [S5] [S6] [S7] [S8] |
 | Additional transfer-value reduction | Up to **15 %** of the value of rights expressed in euros where the transfer right exceeds the asset share backing it; a switch, **off** in the base | [R5 R. 224-6](#frlib-per_assurance-r5) [R3 L. 224-6](#frlib-per_assurance-r3) [S8]; base setting **[std]** (12) |
 | Capital exit charge | **0 %** | [S1] [S2] [S3] [S7] [S8] |
@@ -250,19 +250,24 @@ Every figure below is a **maximum** stated in a *notice* or in a regulated fee t
     quarterly on UC, annually on the euro fund at value date 31 December pro rata temporis
     [S2]; annually at 31 December on both [S3]; accrued daily, levied annually on the euro
     fund and monthly on UC [S7]. The monthly projection grid can now carry more than one of
-    them, and the reference model deliberately keeps the [S3] convention — the charge
-    levied whole at the plan-year end on the post-crediting balance — because that is what
-    keeps the *garantie plancher* base exact. The base accumulates a **sum** of charges
+    them, and the reference model deliberately keeps the [S3] date — the charge levied whole
+    at the plan-year end, here on the post-crediting balance — because that is what keeps
+    the *garantie plancher* base exact. The base accumulates a **sum** of charges
     rather than a product of factors, so twelve monthly charges do not add to the annual
     one: measured, a monthly levy leaves the account value at every anniversary unchanged
     but moves the base by up to €71,95 on the anchor cell and €531,57 on model point 12.
     [S1]'s monthly levy on an end-of-month balance is the documented variant and is a new
-    assumption rather than a finer grid. The price of the convention is that a mid-year
-    exit is valued gross of the plan year's charge, 0,387 % above the anniversary value in
-    the anchor cell's last plan year. The 15 % transfer-value reduction is
-    nil in the base for a different reason — it is a management action conditional on a
-    market state the base scenario does not produce, and in a rising-rate scenario it
-    dominates the 1 % fee by an order of magnitude [S3] [S8].
+    assumption rather than a finer grid. A plan that closes during the year does not wait
+    for the charge to fall: on the euro fund it is worked out *pro rata temporis* since
+    1 January at a death, a release, a transfer or the liquidation [S2]; run up daily, it is
+    taken on any total exit, on both supports [S7]; it is struck *pro rata temporis* on what
+    a release takes out, a death and a transfer not being mentioned [S3]; and monthly, it
+    has been taken already [S1]. The reference model has all three exits bear the year's
+    charge on the month's own balances, a twelfth of it for each month gone by, before the
+    transfer's 1 % and on the death floor as on the account. The 15 % transfer-value
+    reduction is nil in the base for a different reason — it is a management action
+    conditional on a market state the base scenario does not produce, and in a rising-rate
+    scenario it dominates the 1 % fee by an order of magnitude [S3] [S8].
 13. Observed *frais d'arrérages*: 0 % [S2] [S5] [S7]; 0,50 % capped at 1 % of the monthly
     social security ceiling per instalment [S4]; 0,50 % [S6]; 1 % [S1]; 1,50 % [S8];
     **3 %** [S3]. 1,50 % is the current-regime regulated figure [S8]; charged on every
@@ -420,7 +425,8 @@ identified [unverified]. Release is paid as a **single payment** of all or part 
 eligible rights, at the holder's choice [R5 D. 224-4](#frlib-per_assurance-r5); the anchor contract requires the
 event to fall between adhesion and the planned retirement age, sets a €750 minimum on a
 partial release with a €750 residual and €150 per support, and pays within ten working
-days [S1]. Three contracts levy **no charge** [S2] [S3] [S7].
+days [S1]. Three contracts levy **no charge** for it [S2] [S3] [S7]; the year's management
+charge to date is borne like that of any plan that closes (footnote 12).
 
 **Death before maturity closes the plan** [R3 L. 224-4 II](#frlib-per_assurance-r3) [R21]; the insurance form pays
 the accumulated savings to the named beneficiaries under the life insurance rules

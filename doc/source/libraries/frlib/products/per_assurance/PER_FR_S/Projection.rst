@@ -98,6 +98,8 @@ Cells Descriptions
 
 .. autofunction:: mgmt_charge_pp
 
+.. autofunction:: mgmt_charge_exit_pp
+
 .. autofunction:: death_floor_pp_at
 
 .. autofunction:: death_floor_pp
