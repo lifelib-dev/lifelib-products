@@ -43,17 +43,17 @@ Beyond the worked example this module asserts each of the "Known modeling pitfal
 notes list, because each is a way an implementation of *this* product can look right and be
 wrong, and every test below is named for the failure it catches: the monthly rates not
 compounding back to the annual ones; the management charge being spread across the year,
-which leaves the account value alone and moves the *garantie plancher* base; a plan that
-closes during its plan year leaving without that charge; the regulatory euro-share minimum
+which no anniversary shows, and then taken again on the exits; a plan that closes during
+its plan year leaving without that charge; the regulatory euro-share minimum
 being tested between rebalancing dates, where it is negative by construction; the
 glide-path boundary belonging to the **tighter** band; a *versement* allocated at the
 target mix and therefore not a switch; the arbitrage charge coming off the **source**
 support, which on a de-risking switch is what keeps the euro share at or above the
 regulatory minimum; that minimum binding at the **rebalancing date** rather than
-continuously; the *garantie plancher* being a floor at *versements* net of loading and
-net of charges and never at gross premiums; neither exit being a lapse, and an early
-release paying the **whole** account value, less the management charge every closing plan
-bears; the transfer indemnity window running from the first *versement*; the three
+continuously; the *garantie plancher* being a floor at *versements* net of their loading,
+never at gross premiums and never net of the charges; neither exit being a lapse, and an
+early release paying the **whole** account value, less the management charge every closing
+plan bears; the transfer indemnity window running from the first *versement*; the three
 decrements not double-counting; the annuity conversion factor being **undiscounted**,
 because a PER tariff is capped at a 0% technical rate; commutation happening at the
 conversion basis against a **monthly** EUR 110 threshold;
@@ -128,7 +128,7 @@ SETTLEMENT = {
     "rente_net_pp": 941.41,
     "rente_net_mth": 78.45,
     "commuted_pp": 20711.12,
-    "death_floor_pp": 47267.36,
+    "death_floor_pp": 51100.00,
 }
 
 
@@ -498,68 +498,111 @@ def test_the_minimum_binds_at_the_rebalancing_date_not_continuously(fr_per_ancho
 # Pitfall 5 - the garantie plancher
 
 
-def test_the_floor_is_not_a_floor_at_gross_premiums(fr_per_anchor):
-    """A(t) - g(t) = [A-(0) - g-(0)] + cumulative gross investment return, exactly.
+def test_the_floor_is_the_versements_net_of_their_loading_and_of_no_charge(fr_per_anchor):
+    """The base grows by V_net once a year, and by nothing else.
 
-    A base accumulated at gross V rather than V_net, or one that forgets the arbitrage
-    charge, or one charged something other than what the account was charged, breaks this
-    in the first year in which it is wrong.
+    A(t) - g(t) = [A-(0) - g-(0)] + the return credited less the charges taken, exactly.
+    The anchor contract guarantees its contributions net of the entry charge less what it
+    has paid, and names its management charges where it takes them off, in the guarantee of
+    its euro fund's capital [S1].  A base accumulated at gross V, one a charge comes off or
+    one a return is added to breaks the identity in the first year in which it is wrong.
     """
     p = fr_per_anchor
     # The opening state is the BEF_REBAL timing of the first row, not a row of its own.
     assert p.death_floor_pp_at(0, "BEF_REBAL") == 16000.00
     assert p.av_pp_at(0, "BEF_REBAL") == 16600.00
+    # Twelve versements of 3,000, each net of its 2.5%, over a base flat in between: through
+    # the anniversary month too, where the charge falls on the account.
+    for t in range(PROJ_LEN):
+        assert p.death_floor_pp(t) == 16000.0 + 2925.0 * (t // 12 + 1), t
+    assert p.mgmt_charge_pp(anniv(0)) == pytest.approx(143.51, abs=CENT)
     gap = p.av_pp(anniv(11)) - p.death_floor_pp(anniv(11))
-    assert gap == pytest.approx(22821.04, abs=CENT)
+    assert gap == pytest.approx(18988.40, abs=CENT)
     credited = sum(p.inv_income_pp(t) for t in range(PROJ_LEN))
-    assert credited == pytest.approx(22221.04, abs=CENT)
-    assert gap == pytest.approx(600.00 + credited, abs=CENT)
+    switched = sum(p.arbitrage_charge_pp(t) for t in range(PROJ_LEN))
+    managed = sum(p.mgmt_charge_pp(t) for t in range(PROJ_LEN))
+    assert (credited, switched, managed) == pytest.approx(
+        (22221.04, 95.75, 3736.89), abs=CENT)
+    assert gap == pytest.approx(600.00 + credited - switched - managed, rel=1e-12)
     assert p.check_floor_identity() is True
-    # The first plan year alone: the base grows by V_net less the charge, not by gross V,
-    # and the charge falls in the anniversary month and nowhere else.
-    assert p.mgmt_charge_pp(0) == 0.0
-    assert p.death_floor_pp(0) == pytest.approx(16000.0 + 2925.0, abs=CENT)
-    charge = p.mgmt_charge_pp(anniv(0))
-    assert charge == pytest.approx(143.51, abs=CENT)
-    assert p.death_floor_pp(anniv(0)) == pytest.approx(
-        16000.0 + 2925.0 - charge, abs=CENT)
-    assert p.death_floor_pp(anniv(0)) < 16000.0 + 3000.0
-    # The base is FLAT through the eleven months between those two events.
-    for t in range(0, anniv(0)):
-        assert p.death_floor_pp(t) == pytest.approx(18925.00, abs=CENT), t
-        assert p.mgmt_charge_pp(t) == 0.0, t
 
 
-def test_the_floor_bites_only_where_investment_return_is_negative(per_assurance):
+def test_the_floor_bites_only_where_the_return_net_of_charges_is_negative(per_assurance):
     """Model point 10 is the anchor cell with a 19,000 opening base rather than 16,000.
 
-    It opens 2,400 above the account value - a plan whose accumulated investment return
-    to date is negative - so the floor bites until cumulative return overtakes it, and
-    then stops.
+    It opens 2,400 above the account value - a plan whose return to date, net of the
+    charges it has borne, is negative - so the floor bites until the return to come has
+    made that up, and then stops.
     """
     p = per_assurance.Projection[10]
     bears = p.mgmt_charge_exit_pp
     assert p.death_floor_init() == 19000.00
-    assert p.death_benefit_pp(0) == pytest.approx(
-        p.death_floor_pp(0) - bears(0), abs=CENT)
-    assert p.death_benefit_pp(0) > p.av_pp(0)
+    assert p.death_benefit_pp(0) == p.death_floor_pp(0) == 21925.00 > p.av_pp(0)
     # The monthly grid locates the crossing to the MONTH: the base is flat inside a plan
-    # year while the account value grows every month, so the floor stops biting two
-    # months into the third plan year rather than at its start.  The charge the closing
-    # plan bears comes off both, and does not move it.
-    assert p.death_benefit_pp(24) == pytest.approx(
-        p.death_floor_pp(24) - bears(24), abs=CENT)
-    assert p.death_benefit_pp(26) == pytest.approx(p.av_pp(26) - bears(26), abs=CENT)
-    assert p.death_floor_pp(26) < p.av_pp(26)
+    # year while the account value grows every month, so the floor stops biting six months
+    # into the third plan year rather than at its start.  The charge a closing plan bears
+    # comes off the account alone, and in month 29 it is what makes the floor bite.
+    assert p.av_pp(29) == pytest.approx(27814.38, abs=CENT)
+    assert p.death_benefit_pp(29) == p.death_floor_pp(29) == 27775.00
+    assert p.av_pp(29) > 27775.00 > p.av_pp(29) - bears(29)
+    assert p.death_benefit_pp(30) == p.av_pp(30) - bears(30) > 27775.00
     floored = [t for t in range(p.proj_len())
-               if p.death_benefit_pp(t) > p.claim_pp(t, "EARLY_RELEASE") + 1e-9]
-    assert floored == list(range(26))
+               if p.death_benefit_pp(t) > p.claim_pp(t, "EARLY_RELEASE")]
+    assert floored == list(range(30))
     assert floored == [t for t in range(p.proj_len())
-                       if p.death_floor_pp(t) > p.av_pp(t) + 1e-9]
+                       if p.death_floor_pp(t) > p.av_pp(t) - bears(t)]
     # It costs more than the anchor cell, and only through the death benefit.
+    assert p.result_cf()["claims_death"].sum() == pytest.approx(2115.02, abs=CENT)
     base = per_assurance.Projection[1].result_cf()
-    assert (p.result_cf()["claims_death"].sum()
-            > base["claims_death"].sum())
+    assert base["claims_death"].sum() == pytest.approx(2099.75, abs=CENT)
+
+
+# What a base net of the charges would leave of the death claims of the twelve points, in
+# per cent of them: the anchor contract's other clause, on its euro fund's capital, read
+# for this one.  By the units' return: (all twelve, the point most understated, by how much)
+UNDERSTATED = {0.05: (0.01, 10, 0.10), 0.0: (0.43, 4, 5.64), -0.05: (3.28, 12, 7.50)}
+
+
+def _net_of_charges(model):
+    """``model`` with the management and arbitrage charges taken off the base, and the
+    closing plan's charge off what is guaranteed."""
+    cells = model.Projection.cells
+    for name, said, instead in (
+            ("death_floor_pp_at", "+ prem_to_av_pp(t)",
+             "+ prem_to_av_pp(t) - arbitrage_charge_pp(t) - mgmt_charge_pp(t)"),
+            ("death_benefit_pp", "min(death_floor_pp(t), ",
+             "min(death_floor_pp(t) - charge, ")):
+        source = cells[name].formula.source
+        assert source.count(said) == 1, name
+        cells[name].formula = source.replace(said, instead)
+    return model
+
+
+@pytest.mark.parametrize("units", sorted(UNDERSTATED))
+def test_a_base_net_of_the_charges_would_understate_the_guarantee(units):
+    """By next to nothing at the shipped 5% a year on units, which outruns the charges, and
+    by several per cent of the death claims where units return nothing or lose value.
+
+    The notes print these: on the shipped points, where one floor in twelve bites, the two
+    drafts come to nearly the same.
+    """
+    models = [mx.read_model(MODEL_DIR, name=f"PER_FR_S_{which}") for which in (
+        "of_versements", "of_charges")]
+    try:
+        paid = []
+        for model in (models[0], _net_of_charges(models[1])):
+            model.Projection.return_uc = units
+            paid.append([model.Projection[k].result_cf()["claims_death"].sum()
+                         for k in range(1, 13)])
+        apart = [100 * (full / net - 1) for full, net in zip(*paid)]
+        whole = 100 * (sum(paid[0]) / sum(paid[1]) - 1)
+        assert min(apart) >= 0.0
+        most = max(range(12), key=apart.__getitem__)
+        assert (whole, most + 1, apart[most]) == pytest.approx(
+            UNDERSTATED[units], abs=CENT)
+    finally:
+        for model in models:
+            model.close()
 
 
 def test_the_cover_ceases_at_seventy_and_is_capped_across_contracts(per_assurance):
@@ -1196,9 +1239,9 @@ def test_result_state_annual_is_the_notes_table(fr_per_anchor):
 # The notes' month-by-month table: the twelve months of the anchor cell's first plan
 # year, per policy.  It is the table that makes the conversion legible - the versement
 # arrives once, in month 0; the management charge falls once, in month 11, and is the
-# same 143.51 the annual grid levied; the garantie plancher base is flat in between; and
-# what a plan closed in the month bears of that charge runs up to it, and is nil once it has
-# fallen.
+# same 143.51 the annual grid levied; the garantie plancher base, which takes no charge, is
+# flat; and what a plan closed in the month bears of that charge runs up to it, and is nil
+# once it has fallen.
 # t: (prem_to_av_pp, inv_income_pp, mgmt_charge_pp, mgmt_charge_exit_pp, av_pp,
 #     death_floor_pp, pols_if)
 FIRST_YEAR_MONTHS = {
@@ -1206,7 +1249,7 @@ FIRST_YEAR_MONTHS = {
     1:  (   0.00, 79.87,   0.00,  22.97, 19684.42, 18925.00, 0.997404),
     5:  (   0.00, 81.18,   0.00,  70.03, 20007.17, 18925.00, 0.987087),
     10: (   0.00, 82.85,   0.00, 131.02, 20418.06, 18925.00, 0.974341),
-    11: (   0.00, 83.19, 143.51,   0.00, 20357.74, 18781.49, 0.971812),
+    11: (   0.00, 83.19, 143.51,   0.00, 20357.74, 18925.00, 0.971812),
 }
 
 
@@ -1225,15 +1268,10 @@ def test_worked_example_month(fr_per_anchor, t):
 
 
 def test_the_management_charge_is_not_spread(fr_per_anchor):
-    """It falls whole in the anniversary month, and that is what keeps the floor exact.
+    """It falls whole in the anniversary month, the [S3] date, on the balance it closes on.
 
-    The load-bearing timing decision of this conversion.  The account value would survive
-    a monthly levy - the two monthly factors still compound back - but the *garantie
-    plancher* base accumulates a SUM of charges rather than a product of factors, and
-    twelve monthly charges do not add to the annual one.  Measured on this model, levying
-    it at 1 - (1 - c)^(1/12) each month moves the base at the anniversary by up to 71.95
-    EUR on the anchor cell and 531.57 EUR on model point 12, which would change the
-    47,267.36 the notes print.
+    A contractual event on a date.  A monthly levy is another assumption, and one no
+    anniversary would show (:func:`test_a_monthly_levy_shows_at_no_anniversary`).
     """
     p = fr_per_anchor
     for y in range(p.proj_years()):
@@ -1260,6 +1298,55 @@ def test_the_management_charge_is_not_spread(fr_per_anchor):
         assert p.inv_income_pp(t) > 0.0, t
     assert sum(p.inv_income_pp(t) for t in range(bom(0), anniv(0) + 1)) == (
         pytest.approx(976.25, abs=CENT))            # the annual grid's year-0 credit
+
+
+def _levied_monthly(model, exits_too):
+    """``model`` with each support charged every month at 1 - (1 - c)^(1/12): in place of
+    the charge its exits bear to date, or with ``exits_too`` on top of it."""
+    cells = model.Projection.cells
+    for name, charge in (("av_euro_pp_at", "charge_euro"), ("av_uc_pp_at", "charge_uc")):
+        source, year_end = cells[name].formula.source, '    if timing == "EOM":\n'
+        assert source.count(year_end) == 1
+        cells[name].formula = source.split(year_end)[0] + year_end + (
+            f'        return {name}(t, "BEF_CHARGE") * (1.0 - {charge}) ** (1.0 / 12.0)\n'
+            f'    raise ValueError("invalid timing")\n')
+    if not exits_too:
+        cells["mgmt_charge_exit_pp"].formula = lambda t: 0.0
+    return model
+
+
+def test_a_monthly_levy_shows_at_no_anniversary(per_assurance):
+    """Pitfall 14: every anniversary, the settlement and the base are the same under it, so
+    a model that levies monthly, and has its exits bear the charge to date as well, looks
+    right wherever the notes' tables look.
+
+    What shows is what a plan that closes during its year is paid.  Under a monthly levy in
+    place of the charge to date it parts from this model's by six millionths at the most,
+    over every month of the twelve points, and by EUR 0.05 in all on the anchor cell.  Under
+    both, an exit pays for its months twice: EUR 41.95 more on the anchor cell.
+    """
+    once, twice = (_levied_monthly(mx.read_model(MODEL_DIR, name=f"PER_FR_S_{name}"), both)
+                   for name, both in (("monthly", False), ("monthly_twice", True)))
+    exits = ["claims_death", "claims_early_release", "claims_transfer"]
+    try:
+        apart = 0.0
+        for point_id in per_assurance.Data.model_point_table().index:
+            p, q = per_assurance.Projection[point_id], once.Projection[point_id]
+            for t in range(p.proj_len()):
+                assert q.death_floor_pp(t) == p.death_floor_pp(t), (point_id, t)
+                paid, instead = (x.claim_pp(t, "EARLY_RELEASE") for x in (p, q))
+                apart = max(apart, abs(instead / paid - 1))
+                if t % 12 == 11:
+                    assert q.av_pp(t) == pytest.approx(p.av_pp(t), rel=1e-13), (point_id, t)
+            assert q.result_settlement().tolist() == pytest.approx(
+                p.result_settlement().tolist(), rel=1e-13), point_id
+        assert apart == pytest.approx(6.17e-6, abs=5e-9)
+        base, less, lesser = (m.Projection[1].result_cf()[exits].sum().sum()
+                              for m in (per_assurance, once, twice))
+        assert (base - less, base - lesser) == pytest.approx((0.05, 41.95), abs=CENT)
+    finally:
+        once.close()
+        twice.close()
 
 
 # ---------------------------------------------------------------------------
@@ -1340,9 +1427,9 @@ def test_what_an_exit_is_paid_and_the_insurer_keeps_come_to_what_the_plan_holds(
     """For each of the three exits, in every month of every shipped point.
 
     A release takes the balance less the charge; a transfer that, less an indemnity of 1% of
-    what is transferred and not of what was held; a death the balance or the floor's base,
-    whichever is more, less the same charge.  At the horizon, an anniversary month, no part
-    of the settlement bears any.
+    what is transferred and not of what was held; a death the balance less the charge, or
+    where that is less than the floor's base the base, whole.  At the horizon, an
+    anniversary month, no part of the settlement bears any.
     """
     floored = 0
     for point_id in per_assurance.Data.model_point_table().index:
@@ -1355,14 +1442,13 @@ def test_what_an_exit_is_paid_and_the_insurer_keeps_come_to_what_the_plan_holds(
             indemnity = 0.01 * released if p.plan_year(t) <= 5 else 0.0
             assert transferred + indemnity + charge == pytest.approx(
                 held, rel=1e-14), (point_id, t)
-            due = max(held, p.death_floor_pp(t)) if p.floor_in_force(t) else held
-            floored += due > held
-            assert p.claim_pp(t, "DEATH") + charge == pytest.approx(
-                due, rel=1e-14), (point_id, t)
+            floor = p.death_floor_pp(t) if p.floor_in_force(t) else 0.0
+            floored += floor > released
+            assert p.claim_pp(t, "DEATH") == max(released, floor), (point_id, t)
         last = p.proj_len() - 1
         assert p.mgmt_charge_exit_pp(last) == 0.0
         assert p.claim_pp(last, "MATURITY") == p.capital_leg_pp() + p.commuted_pp()
-    assert floored == 26                                 # point 10's first 26 months
+    assert floored == 30                                 # point 10's first 30 months
 
 
 def test_a_base_above_the_account_is_paid_only_while_the_cover_is_in_force(tmp_path):
@@ -1370,21 +1456,21 @@ def test_a_base_above_the_account_is_paid_only_while_the_cover_is_in_force(tmp_p
 
     On points 9 and 11, where the cover ends and where there is none, the base is below the
     balance, and a floor paid all the same would change nothing.  So point 10 without the
-    cover is paid its balance less the charge in every month, its base above it for the
-    first 26.  And held by a man of 68 who retires at 72, whose 70th birthday closes the
-    second plan year, it is paid the base through month 11, and from month 12 the balance,
-    though the base is above it through month 30.
+    cover is paid its balance less the charge in every month, its base above that for the
+    first 30.  And held by a man of 68 who retires at 72, whose 70th birthday closes the
+    second plan year, it is paid the base through month 11, and from month 12 the balance
+    less the charge, though the base is above that through month 36.
     """
     model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_uncovered")
     try:
         for number, (changes, covered, above) in enumerate((
-                (dict(death_floor_flag=False), 0, 26),
-                (dict(age=68, retirement_age=72), 12, 31))):
+                (dict(death_floor_flag=False), 0, 30),
+                (dict(age=68, retirement_age=72), 12, 37))):
             alt_model_point_file(model, [anchor_row(death_floor_init=19000.0, **changes)],
                                  f"uncovered_{number}.csv")
             p = model.Projection[1]
-            assert [t for t in range(p.proj_len())
-                    if p.death_floor_pp(t) > p.av_pp(t)] == list(range(above)), changes
+            assert [t for t in range(p.proj_len()) if p.death_floor_pp(t) > p.claim_pp(
+                t, "EARLY_RELEASE")] == list(range(above)), changes
             assert [t for t in range(p.proj_len())
                     if p.death_benefit_pp(t) > p.claim_pp(t, "EARLY_RELEASE")] == list(
                         range(covered)), changes
@@ -1392,13 +1478,13 @@ def test_a_base_above_the_account_is_paid_only_while_the_cover_is_in_force(tmp_p
         model.close()
 
 
-def test_the_charge_comes_off_the_floor_before_the_cap(tmp_path):
-    """The base is net of the charges taken over the plan's life; the cap is on the rest.
+def test_the_charge_comes_off_the_account_and_not_off_the_floor(tmp_path):
+    """No charge comes off what is guaranteed, and the cap is on that alone.
 
     Point 10 at the end of month 5 holds 20,007.17 against a base of 21,925.00, and a plan
-    that closes bears 70.03.  Uncapped, a death is paid the base less it.  A cap between
-    the two amounts, 21,900, does not bind: taken before the charge it would, and the claim
-    would be 25.00 less.  Below both, at 21,800, the cap is the claim, whole.
+    that closes bears 70.03.  Uncapped, a death is paid the base whole.  Capped below it, at
+    21,900, it is paid the cap, whole too; and capped below the account, at 19,000, what a
+    release is paid, 19,937.15.
     """
     model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_cap")
     try:
@@ -1410,9 +1496,9 @@ def test_the_charge_comes_off_the_floor_before_the_cap(tmp_path):
             assert p.mgmt_charge_exit_pp(5) == pytest.approx(70.03, abs=CENT)
             return p.claim_pp(5, "DEATH")
 
-        assert death(762245.0) == pytest.approx(21854.97, abs=CENT)
-        assert death(21900.0) == pytest.approx(21854.97, abs=CENT)
-        assert death(21800.0) == 21800.0
+        assert death(762245.0) == 21925.00
+        assert death(21900.0) == 21900.0
+        assert death(19000.0) == pytest.approx(19937.15, abs=CENT)
     finally:
         model.close()
 

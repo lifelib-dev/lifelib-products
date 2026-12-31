@@ -111,7 +111,7 @@ Footnotes to [std] rows:
 | Parameter | Representative value | Basis |
 |---|---|---|
 | Rights expressed in | Euros and *unités de compte* | [R3 L. 224-3](#frlib-per_assurance-r3); two-support composite **[std]** (4) |
-| Euro-fund capital guarantee | *Versements* net of entry loading, less management charges levied over the plan's life, less benefits paid — the [S1] and [S7] drafting, [S7] stating expressly that it is **not** a floor at gross premiums. [S3] drafts it with euro-fund interest net of charges **added**, and [S2] as "sommes versées nettes de frais"; the modelled quantity is the [S1] one | [S1] [S7] |
+| Euro-fund capital guarantee | *Versements* net of entry loading, less management charges levied over the plan's life, less benefits paid — the [S1] and [S7] drafting, [S7] stating expressly that it is **not** a floor at gross premiums; [S2] and [S3] promise "sommes versées nettes de frais". A guarantee of the capital held in euros, and not of the death benefit (*Death benefit during accumulation*, below). Not modelled: a support credited at 0 % or more is under it at the most by what its own switches have cost it, €0.94 on model point 2 at the end of month 0 | [S1] [S2] [S3] [S7] |
 | Guaranteed technical rate on the euro support | **0,00 %** gross of charges, for the whole term; no contractual *taux minimum garanti*, no loyalty clause | [R9 A. 142-1](#frlib-per_assurance-r9) [S1] [S7] |
 | UC guarantee | None; the insurer commits to the **number** of units, not their value | [S1] [S2] |
 | Euro-fund gross asset return, base scenario | 3,38 % p.a. | [S9]; adoption **[std]** (5) |
@@ -250,21 +250,20 @@ Every figure below is a **maximum** stated in a *notice* or in a regulated fee t
     quarterly on UC, annually on the euro fund at value date 31 December pro rata temporis
     [S2]; annually at 31 December on both [S3]; accrued daily, levied annually on the euro
     fund and monthly on UC [S7]. The monthly projection grid can now carry more than one of
-    them, and the reference model deliberately keeps the [S3] date — the charge levied whole
-    at the plan-year end, here on the post-crediting balance — because that is what keeps
-    the *garantie plancher* base exact. The base accumulates a **sum** of charges
-    rather than a product of factors, so twelve monthly charges do not add to the annual
-    one: measured, a monthly levy leaves the account value at every anniversary unchanged
-    but moves the base by up to €71,95 on the anchor cell and €531,57 on model point 12.
-    [S1]'s monthly levy on an end-of-month balance is the documented variant and is a new
-    assumption rather than a finer grid. A plan that closes during the year does not wait
+    them, and the reference model keeps the [S3] date — the charge levied whole at the
+    plan-year end, here on the post-crediting balance. [S1]'s monthly levy on an
+    end-of-month balance is the documented variant and is a new assumption rather than a
+    finer grid, if a quiet one: at the monthly rate that compounds to the annual charge it
+    leaves the account value at every anniversary, the settlement and the *garantie
+    plancher* base unchanged, and moves what a plan that closes during its year is paid by
+    six millionths at the most. A plan that closes during the year does not wait
     for the charge to fall: on the euro fund it is worked out *pro rata temporis* since
     1 January at a death, a release, a transfer or the liquidation [S2]; run up daily, it is
     taken on any total exit, on both supports [S7]; it is struck *pro rata temporis* on what
     a release takes out, a death and a transfer not being mentioned [S3]; and monthly, it
     has been taken already [S1]. The reference model has all three exits bear the year's
     charge on the month's own balances, a twelfth of it for each month gone by, before the
-    transfer's 1 % and on the death floor as on the account. The 15 % transfer-value
+    transfer's 1 %, off the account and not off the death floor. The 15 % transfer-value
     reduction is nil in the base for a different reason — it is a management action
     conditional on a market state the base scenario does not produce, and in a rising-rate
     scenario it dominates the 1 % fee by an order of magnitude [S3] [S8].
@@ -310,11 +309,12 @@ balance and does **not** model a PPB stock.
 |---|---|---|
 | Effect of death before maturity | The plan **closes** | [R3 L. 224-4 II](#frlib-per_assurance-r3) [R21] |
 | Contractual benefit | The accumulated savings at the date death is notified, euro part revalued to that date | [S3] |
-| *Garantie plancher* (death floor) | Not less than *versements* net of entry loading, less management charges levied over the plan's life, less benefits already paid | [S1] |
+| *Garantie plancher* (death floor) | Not less than *versements* net of entry loading, less benefits already paid; no management or arbitrage charge comes off it | [S1] |
 | Cessation | The member's **70th birthday** | [S1] [S3] |
 | Cap | €762 245 across all contracts [S3]; pro-rating above €800 000 of aggregate net premiums [S1] | [S1] [S3] |
 | Charge for it | 0,10 % p.a. on UC balances [S3]; 0,12 % p.a. inside the 1 % management charge [S1] — modelled as **included in the 0,70 %** | inclusion **[std]** (15) |
 | Optional death cover (variation) | Reimburses the *capital sous risque*; ages 12 to under 70 at adhesion, one-year waiting period, no medical underwriting, cap €100 000, ends at 75; premium **0,15 ‰ to 5,15 ‰ per month** of capital at risk by age | [S7] |
+| Optional *garantie plancher* (variation) | The **gross** *versements*, less withdrawals; chosen at adhesion between 18 and 75, at most €300 000 at risk, ends at 75; premium **€14 to €452 a year** per €10 000 at risk by age, taken monthly while the account is below the floor | [S2] |
 | Suicide exclusion | First year | [S1] [S7] |
 
 15. Neither published *garantie plancher* charge is separable from its own contract's AUM
@@ -323,19 +323,21 @@ balance and does **not** model a PPB stock.
     on demographic grounds in both contracts [S1] [S3], so it is not a contractual
     constant in any case.
 
-**Two draftings of the floor, and this table states one of them.** [S1] guarantees a death
-benefit "not less than premiums net of charges minus benefits already paid" — no interest
-limb, and [S7] says expressly of its own euro guarantee that it is not a floor at gross
-premiums. [S3] drafts the same guarantee the other way: the settled amount "cannot be less
-than contributions net of loading **plus euro-fund interest net of management charges**".
-The representative value above is [S1]'s, because that is what the reference model
-computes; `technical-notes.md` is the source of truth for the recursion and states the
-same thing. The choice is load-bearing rather than stylistic: on [S1]'s drafting the gap
-between the account value and the floor is exactly the cumulative gross investment return,
-so the floor bites only after a loss, and the model asserts that identity; on [S3]'s the
-euro leg of that return accrues to the floor too, and on an all-euro plan the floor would
-track the account value. [S3] remains the source for the €762 245 cap and, with [S1], for
-the cessation at 70 — the *Cessation* and *Cap* rows above.
+**Four draftings of the floor, and this table states one of them.** [S1] guarantees at a
+death its contributions "nettes de frais" less the benefits already paid: net of the charge
+on them, that is, and of no other. Its management charges come off another guarantee, that
+of the capital held in its euro fund, where the notice names them. [S7]'s option guarantees
+the same amount; [S2]'s guarantees the **gross** *versements* less withdrawals; and [S3]
+adds to the net contributions the euro fund's interest net of its management charge. The
+representative value above is [S1]'s, because that is what the reference model computes;
+`technical-notes.md` is the source of truth for the recursion, sets the four side by side
+and states the same thing. The choice is load-bearing rather than stylistic: on [S1]'s
+drafting the gap between the account value and the floor is exactly the cumulative return
+less the charges taken, so the floor bites where the return has not covered the charges, and
+the model asserts that identity; on [S3]'s the euro leg of that return accrues to the floor
+too, and on an all-euro plan the floor would track the account value. [S3] remains the
+source for the €762 245 cap and, with [S1], for the cessation at 70 — the *Cessation* and
+*Cap* rows above.
 
 ### Exit at retirement
 
@@ -391,7 +393,7 @@ the cessation at 70 — the *Cessation* and *Cap* rows above.
     insured in 2024 arrived by transfer, carrying €4,2 bn [R22]. Holding it all in UC is
     consistent with the *équilibré* grid, whose euro minimum is nil at 12 years out [R6],
     and makes the first band crossing visible. The €16 000 opening floor sits €600 below
-    the balance; that gap is the accumulated investment return to date.
+    the balance; that gap is the accumulated return to date, net of the charges.
 19. Implied average annual contribution per individual PER: €10 496 m over 4 195 500 plans
     ≈ €2 502 in 2024 [R22]; €20,2 bn over 7,9 million insured ≈ €2 557 in 2025 [R23].
 
@@ -485,9 +487,9 @@ transfer-value table for the first eight years** on maximum charges [S1] [S2] [S
 
 **In scope (modelled as flags):**
 
-- **Garantie plancher** — a death floor at *versements* net of charges less benefits paid,
-  included rather than optional in two contracts, ceasing at the 70th birthday, capped at
-  €762 245 across contracts [S3] or pro-rated above €800 000 of aggregate net premiums
+- **Garantie plancher** — a death floor at *versements* net of their loading less benefits
+  paid, included rather than optional in two contracts, ceasing at the 70th birthday, capped
+  at €762 245 across contracts [S3] or pro-rated above €800 000 of aggregate net premiums
   [S1]. Modelled with the cover inside the management charge; footnote (15).
 - **Annuity reversion**, statutorily required to be offered [R3 L. 224-1](#frlib-per_assurance-r3) — observed
   50 %–200 % in 10 % steps [S2], 50 %–150 % narrowing to 50 %–100 % with guaranteed
@@ -500,9 +502,9 @@ transfer-value table for the first eight years** on maximum charges [S1] [S2] [S
 
 **Out of scope for the composite, and why:**
 
-- **Optional death cover** on the *capital sous risque* [S7] — the only published
-  mortality rate card in the sample. It is a *gross premium* scale on a no-underwriting
-  cover, not a mortality assumption, and must not be read as one.
+- **Optional death covers** on the *capital sous risque* [S2] [S7] — the two rate cards by
+  age found in the sample. They are *gross premium* scales, [S7]'s on a no-underwriting
+  cover, not mortality assumptions, and must not be read as such.
 - **Rente par paliers** (2 or 3 steps, intermediate steps ≤ 10 years, variation limited to
   −50 % and +100 % [S2] [S4] [S7]), **reversion recomputation** where the surviving spouse
   at death is not the one who held that status at liquidation [S7], and the **rente
@@ -549,8 +551,8 @@ transfer-value table for the first eight years** on maximum charges [S1] [S2] [S
    daily-compounded with the PB at value date 31 December [S2], or annual
    [S3] [S4] [S5] [S6] [S7]; a contractual PB clause [S1], an announced annual *taux
    minimum garanti* [S2] [REG-R18], or **none at all** [S4] [S5] [S6] [S7]; a death floor
-   included as standard to 70 [S1] [S3], optional [S4] [S5] [S6], an age-rated rider [S7]
-   or unstated [S2] [S8]. Chosen: annual crediting, no contractual PB clause, floor
+   included as standard to 70 [S1] [S3], optional [S4] [S5] [S6], an age-rated option to 75
+   [S2] [S7] or unstated [S8]. Chosen: annual crediting, no contractual PB clause, floor
    included to 70 with the €762 245 cap.
 5. **Annuity basis and charge.** Table vintage frozen at adhesion for deductible C1 sums
    and adhesion-date incoming transfers [S1] against current at liquidation elsewhere

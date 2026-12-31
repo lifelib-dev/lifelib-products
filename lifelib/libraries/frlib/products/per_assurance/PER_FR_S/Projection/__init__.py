@@ -39,8 +39,8 @@ that is why there are two anniversary predicates rather than one.
 year, where the *versement* arrives and the balance is rebalanced onto the glide path.
 ``is_anniv(t)`` — ``duration_mth(t) % 12 == 11`` — marks the month that **closes** it,
 where the management charge is levied on the post-crediting balance and, at
-``t = proj_len() - 1``, where the plan is liquidated. The *garantie plancher* base moves at
-those two months and at no other.
+``t = proj_len() - 1``, where the plan is liquidated. The *garantie plancher* base moves in
+the first of the two and in no other month, by the *versement* net of its loading.
 
 The two-speed structure that follows is the library's convention. ``mort_rate(t)``,
 ``early_release_rate(t)`` and ``transfer_out_rate(t)`` are the **annual** rates of the plan
@@ -133,7 +133,7 @@ l(t) x A(t)                av_at(t, timing)                    In-force weighted
 g(t)                       death_floor_pp(t)                   Garantie plancher base
 g-(t)                      death_floor_pp_at(t, "BEF_REBAL")   Base carried into month t
 (cover in force)           floor_in_force(t)                   False from the 70th birthday
-max(A(t), g(t)) - f(t)     death_benefit_pp(t)                 Death benefit, floored
+max(A(t) - f(t), g(t))     death_benefit_pp(t)                 Death benefit, floored
 q(t)                       mort_rate(t)                        ANNUAL mortality rate
 q_m(t)                     mort_rate_mth(t)                    The monthly rate applied
 w_e(t)                     early_release_rate(t)               ANNUAL deblocage decrement
@@ -323,36 +323,36 @@ unmeasurable: moving the anchor cell to semi-annual, quarterly or monthly rebala
 changes its final balance by −0.0095%, −0.0142% and −0.0175% and its twelve-year arbitrage
 charge from 95.75 to 96.06, 96.21 and 96.40.
 
-.. rubric:: The garantie plancher is not a floor at gross premiums
+.. rubric:: What the garantie plancher guarantees
 
 ::
 
-    g(t) = g-(t) + V_net - arb(t) - mgmt_charge_pp(t)
+    g(t) = g-(t) + V_net
 
-*Versements* net of entry loading, less the management charges levied over the plan's
-life, less benefits already paid. That is **one of two contractual draftings in the
-sample** and the one this model implements: the anchor contract's, with no interest limb,
-and another contract says expressly that its guarantee is not a floor at gross premiums.
-A second contract drafts the same guarantee with the euro fund's interest net of
-management charges *added*, which accumulates faster and is not what is computed here —
-the technical notes carry the comparison. It follows that
+*Versements* net of the entry loading, less the benefits already paid: the anchor contract's
+drafting [S1]. **No charge comes off it.** That contract names its management charges where
+it takes them off, in the guarantee of the capital held in its euro fund, which is another
+clause. Nor is it a floor at gross premiums, which is what a second contract's option
+guarantees [S2]; a third adds the euro fund's interest net of its management charge to the
+net *versements* [S3], and a fourth's option is drafted as this one is [S7]. The technical
+notes carry the comparison. It follows that
 
 ::
 
-    A(t) - g(t) = [A-(0) - g-(0)] + sum of gross investment return credited to date
+    A(t) - g(t) = [A-(0) - g-(0)] + sum of (return credited - charges taken) to date
 
-so the floor bites only where cumulative investment return is negative.
-:func:`check_floor_identity` asserts that, and it is the check that catches the wrong
-drafting: a floor accumulated at gross ``V`` rather than ``V_net``, or one that forgets
-the arbitrage charge, or one charged something other than what the account was actually
-charged, all break the identity in the first year. On the anchor cell the floor never
-bites — the gap is 22 821.04 at the horizon against an opening gap of 600.00 — and model
-point 10 is the same cell with a higher opening floor, where it bites for two years until
-cumulative investment return overtakes it.
+so the floor bites only where the return net of the charges, the one a closing plan bears
+among them, is negative to date. :func:`check_floor_identity` asserts the identity month by
+month, and it is the check that catches the wrong drafting: a floor accumulated at gross
+``V`` rather than ``V_net``, one a charge comes off, or one the euro fund's interest is
+added to, each breaks it in the first year. On the anchor cell the floor never bites — the
+gap is 18 988.40 at the horizon against an opening gap of 600.00 — and model point 10 is the
+same cell with a higher opening floor, where it bites for thirty months, until the return
+net of the charges overtakes it.
 
-A plan a death closes during its plan year is guaranteed ``g(t)`` less the charge it bears
-as it leaves, ``f(t)``, one more of those the base is net of. The base of the plans that
-stay does not see it.
+A plan a death closes during its plan year is paid its account less the charge it bears as
+it leaves, ``f(t)``, or ``g(t)`` where that is more: the charge comes off the account and
+not off what is guaranteed.
 
 The cover ceases at the member's **70th birthday** and is capped at €762 245 across
 contracts. Both are contractual, both are in :func:`death_benefit_pp`, and the age-70
@@ -382,14 +382,14 @@ spreading *geometrically* is what makes twelve months compound back to the publi
 annual rate exactly.
 
 **The management charge is NOT spread.** It falls whole in the anniversary month, the
-[S3] date the product spec already adopts, on the post-crediting balance **[std]**. This
-is the decision the conversion turns on. Levying it monthly would leave the account value
-at the anniversary unchanged — the monthly factors still compound — but the *garantie
-plancher* base accumulates a **sum** of charges rather than a product of factors, and
-twelve monthly charges do not add to the annual one: measured, the base at the anniversary
-moves by up to 71.95 EUR on the anchor cell, 88.13 EUR on model point 3 and 531.57 EUR on
-model point 12. A monthly levy remains a documented variant; it is a new assumption, not a
-finer grid.
+[S3] date the product spec already adopts, on the post-crediting balance **[std]**. Levied
+every month instead, at ``1 - (1 - c)^(1/12)``, it would leave the account value at every
+anniversary and the settlement as they are, since the monthly factors still compound, and
+the *garantie plancher* base too, which takes no charge. What a plan that closes during its
+year is paid would move, by six millionths of it at the most on the shipped points. A
+monthly levy remains a documented variant; it is a new assumption, not a finer grid, and it
+would take the place of the charge on the exit, which is the next decision, and not come on
+top of it.
 
 **A plan that closes before the charge falls bears it to date.** A death, a *déblocage
 anticipé* or a transfer out in one of the year's first eleven months closes the plan, and
@@ -417,12 +417,13 @@ the recursion collapses over the twelve months of a plan year to the annual-step
 recursion, term for term. **Every anniversary state and the entire settlement therefore
 reproduce the annual-step model this one replaced, to floating point** — measured across
 all twelve shipped model points against a pre-conversion snapshot, worst relative
-deviation 1.8e-14 on ``av_euro_pp``, ``av_uc_pp``, ``av_pp``, ``death_benefit_pp`` and
-``mgmt_charge_pp`` at ``t = 12y + 11``, 2.5e-15 on ``death_floor_pp``, 1.4e-14 absolute on
-the in force, and the same on every field of :func:`result_settlement`. So do the
-plan-year totals of ``inv_income_pp`` and ``premiums``, and every quantity that is one
-value per plan year — ``years_to_horizon``, ``alloc_euro``, ``switch_pp``,
-``arbitrage_charge_pp``, ``mort_rate``, ``plan_year``, ``age``.
+deviation 1.8e-14 on ``av_euro_pp``, ``av_uc_pp``, ``av_pp`` and ``mgmt_charge_pp`` at
+``t = 12y + 11``, 1.4e-14 absolute on the in force, and the same on every field of
+:func:`result_settlement` but the *garantie plancher* base, which is a sum of *versements*
+and one number on either grid. So do the plan-year totals of ``inv_income_pp`` and
+``premiums``, and every quantity that is one value per plan year — ``years_to_horizon``,
+``alloc_euro``, ``switch_pp``, ``arbitrage_charge_pp``, ``mort_rate``, ``plan_year``,
+``age``.
 
 The cash flows are not identical and are not meant to be. Claims now fall at the end of
 the month of exit and are valued on the balance held then, so on the anchor cell
@@ -628,10 +629,11 @@ def av_uc_init():
 def death_floor_init():
     """g-(0): the *garantie plancher* base carried into the projection.
 
-    On the anchor cell it is €16 000 against a €16 600 balance, and the €600 gap is the
-    investment return accumulated before the valuation date.  A cell whose accumulated
-    return is *negative* carries a base **above** its balance, which is the only state in
-    which the floor bites; model point 10 is that cell.
+    Every *versement* since the first, net of its loading, less the benefits already paid;
+    no charge taken since is in it.  On the anchor cell it is €16 000 against a €16 600
+    balance, and the €600 gap is the investment return accumulated before the valuation
+    date, net of the charges.  A cell on which that is *negative* carries a base **above**
+    its balance, the state in which the floor bites; model point 10 is that cell.
     """
     return float(model_point()["death_floor_init"])
 
@@ -730,9 +732,9 @@ def mort_basis():
 def mort_rate_flat():
     """The flat annual mortality rate of a ``flat``-basis cell **[std]**.
 
-    0.00500 on the worked-example cells.  No sampled contract publishes a mortality
-    basis, and the one published rate card in the sample is a *gross premium* scale on a
-    no-underwriting death rider, which must not be read as one.
+    0.00500 on the worked-example cells.  No sampled contract publishes a mortality basis,
+    and the rate cards two of them print for an optional death cover are *gross premium*
+    scales, which must not be read as one [S2] [S7].
     """
     return float(model_point()["mort_rate_flat"])
 
@@ -1171,8 +1173,8 @@ def inv_income_pp(t):
     of a plan year sum to exactly the year's credit on the annual grid — nothing else
     touches the balance in between, so the monthly credits telescope.
 
-    It is the only term that opens the gap between the account value and the *garantie
-    plancher* base, which is what :func:`check_floor_identity` uses it for.
+    It opens the gap between the account value and the *garantie plancher* base, and the
+    charges close it: :func:`check_floor_identity` holds the gap to the two.
     """
     return (av_euro_pp_at(t, "BOM") * return_euro_mth()
             + av_uc_pp_at(t, "BOM") * return_uc_mth())
@@ -1189,12 +1191,8 @@ def mgmt_charge_pp(t):
     1 January balance and prorating the year's movements.  It is the same number, in the
     same place in the sequence, that the annual-step model levied.
 
-    It is also the lever the whole conversion turns on.  Levying it monthly at
-    ``1 - (1 - c)^(1/12)`` would leave the account value at the anniversary unchanged, the
-    two monthly factors still compounding back — but the *garantie plancher* base is a
-    **sum** of charges rather than a product of factors, and twelve monthly charges do not
-    add to the annual one.  Measured, that moves ``death_floor_pp`` at the anniversary by
-    up to 71.95 EUR on the anchor cell and 531.57 EUR on model point 12.  Charge timing
+    Levied monthly at ``1 - (1 - c)^(1/12)`` it would leave the account value at every
+    anniversary unchanged, the two monthly factors still compounding back.  Charge timing
     differs across the sample — monthly on an end-of-month balance, quarterly on UC and
     annually on the euro fund, daily accrual with an annual levy — and the finer grid can
     now carry any of them; carrying a different one is a **new assumption** rather than a
@@ -1203,8 +1201,8 @@ def mgmt_charge_pp(t):
     It is the charge of a plan that reaches the anniversary.  One that closes during the
     year is gone by then, and bears it to date as it leaves: :func:`mgmt_charge_exit_pp`.
 
-    The same amount is deducted from the *garantie plancher* base, because the guarantee
-    is stated net of charges levied over the plan's life.
+    It does not come off the *garantie plancher* base, :func:`death_floor_pp`, which is
+    stated net of the entry loading and of no other charge.
     """
     if not is_anniv(t):
         return 0.0
@@ -1232,9 +1230,10 @@ def mgmt_charge_exit_pp(t):
     would not come to it, because the year's charge falls on the balance that closes the
     year and not on the year's average.
 
-    It is no cash flow of its own: the three exits are paid net of it, :func:`claim_pp`, and
-    the insurer keeps it.  The accounts, the *garantie plancher* base and the settlement are
-    those of a plan that stays, and do not see it.
+    It is no cash flow of its own: the account the three exits are paid on is net of it,
+    :func:`claim_pp`, and the insurer keeps it.  It does not come off what the *garantie
+    plancher* guarantees, so a death the floor pays bears none of it.  The accounts, the
+    base and the settlement are those of a plan that stays, and do not see it.
     """
     if is_anniv(t):
         return 0.0
@@ -1254,48 +1253,46 @@ def death_floor_pp_at(t, timing):
         opening base enters, so that nothing is indexed at ``t = -1``.
 
     ``"EOM"``
-        the base after the month's *versement* net of loading and the
-        month's charges; the same number as :func:`death_floor_pp`.
+        the base after the month's *versement* net of loading; the same
+        number as :func:`death_floor_pp`.
 
-    The formula is **unchanged in form** by the move to the monthly grid.  Its three
-    moving terms — the *versement* net of loading, the arbitrage charge and the management
-    charge — are non-zero in only two months of the twelve, so the base is a step function
-    that moves at the plan-year start and at the anniversary and is flat in between.
+    The formula is **unchanged in form** by the move to the monthly grid.  Its one moving
+    term, the *versement* net of loading, is non-zero in one month of the twelve, so the
+    base is a step function that moves at the plan-year start and is flat in between.
     """
     if timing == "BEF_REBAL":
         if t <= 0:
             return death_floor_init()
         return death_floor_pp(t - 1)
     if timing == "EOM":
-        return (death_floor_pp_at(t, "BEF_REBAL") + prem_to_av_pp(t)
-                - arbitrage_charge_pp(t) - mgmt_charge_pp(t))
+        return death_floor_pp_at(t, "BEF_REBAL") + prem_to_av_pp(t)
     raise ValueError("invalid timing")
 
 
 def death_floor_pp(t):
     """g(t): the *garantie plancher* base at the end of month t.
 
-    ``g-(t) + V_net - arb(t) - mgmt_charge_pp(t)``: *versements* net of entry loading,
-    less the charges levied over the plan's life.  **Not a floor at gross premiums** —
-    one contract says so expressly — and not a floor at the account value either.  It is
-    the anchor contract's drafting; a second contract in the sample adds the euro fund's
-    interest net of charges to the base, and implementing that means adding a term here
-    and dropping :func:`check_floor_identity`, not moving a parameter.
+    ``g-(t) + V_net``: every *versement* net of its entry loading, less the benefits
+    already paid, which are in the opening base alone, since this model releases a plan
+    whole.  **Not a floor at gross premiums**, and not one net of the charges either: the
+    anchor contract guarantees its "cotisations nettes de frais" less what it has paid, and
+    takes its management charges off another guarantee, that of the capital in its euro fund
+    [S1].  A second contract guarantees the gross *versements* [S2], and a third adds the
+    euro fund's interest net of its management charge [S3]; implementing that means adding a
+    term here and dropping :func:`check_floor_identity`, not moving a parameter.
 
-    It is a *base*, not a benefit: :func:`death_benefit_pp` applies the cessation at 70,
-    the charge a plan bears as it closes and the €762 245 cap to it.  The recursion itself
-    keeps running past them, because the cover can be reinstated by a model point that
-    carries the flag while the base cannot be reconstructed once it has stopped being
-    accumulated.
+    It is a *base*, not a benefit: :func:`death_benefit_pp` applies the cessation at 70 and
+    the €762 245 cap to it.  The recursion itself keeps running past them, because the cover
+    can be reinstated by a model point that carries the flag while the base cannot be
+    reconstructed once it has stopped being accumulated.
 
-    On the monthly grid the base moves in exactly **two months of the twelve** — up by
-    ``V_net`` less the arbitrage charge in the month that opens the plan year, down by the
-    management charge in the anniversary month — and is flat in between.  A mid-year death
-    is therefore floored on the base as it stood at the last anniversary plus this year's
-    *versement*, while the account value beside it has grown every month, both less the same
-    charge to date; that is why the month the floor stops biting can now be located exactly,
-    and why it moves by up to two months against the annual grid on a cell where the floor
-    bites at all.
+    On the monthly grid the base moves in exactly **one month of the twelve**, up by
+    ``V_net`` in the month that opens the plan year, and is flat in between.  A mid-year
+    death is therefore floored on the base as this year's *versement* left it, while the
+    account value beside it has grown every month; that is why the month the floor stops
+    biting can now be located exactly, the thirty-first on model point 10, where the annual
+    grid could say no more than that it bites in the first two plan years and not in the
+    third.
 
     The base the month *opens* with is ``death_floor_pp_at(t, "BEF_REBAL")``, which at
     ``t = 0`` is :func:`death_floor_init`.
@@ -1335,16 +1332,16 @@ def death_benefit_pp(t):
     force, the floor itself capped at €762 245 across contracts.  Death **closes the
     plan**, so this is the whole benefit and not a sum at risk.
 
-    The floor bears the charge too.  Its base is the *versements* net of loading less the
-    charges levied over the plan's life, and this is the last of them, so below the cap the
-    charge neither makes the floor bite nor stops it.  The cap is on the amount guaranteed,
-    and so comes after the charge.
+    The charge comes off the account and not off what is guaranteed, the *versements* net of
+    their loading less the benefits already paid.  So it can make the floor bite: a plan
+    whose account stands above the base by less than the charge is paid the base, as model
+    point 10 is in month 29.
     """
     charge = mgmt_charge_exit_pp(t)
     if not floor_in_force(t):
         return av_pp(t) - charge
     return max(av_pp(t) - charge,
-               min(death_floor_pp(t) - charge, death_floor_cap))     # noqa: F821
+               min(death_floor_pp(t), death_floor_cap))              # noqa: F821
 
 
 def mort_rate(t):
@@ -1722,14 +1719,14 @@ def claim_pp(t, kind):
     Every kind is valued on ``av_pp(t)``, the balance at the **end of the month of exit**.
     That is the one thing the finer grid changes rather than merely resolves: an annual
     step could only value a mid-year exit at the year end.  The first three kinds close the
-    plan and are paid net of the year's management charge to date, ``f(t)``, which is
-    :func:`mgmt_charge_exit_pp`: nil in the anniversary month, whose balance has borne the
-    whole of it.
+    plan, and the balance they are paid on is net of the year's management charge to date,
+    ``f(t)``, which is :func:`mgmt_charge_exit_pp`: nil in the anniversary month, whose
+    balance has borne the whole of it.
 
     ``"DEATH"``
-        :func:`death_benefit_pp` — the account value floored by the
-        *garantie plancher* while the cover is in force, both net of
-        ``f(t)``.  Death closes the plan.
+        :func:`death_benefit_pp` — the account value less ``f(t)``, floored
+        by the *garantie plancher* while the cover is in force.  Death
+        closes the plan.
 
     ``"EARLY_RELEASE"``
         ``A(t) - f(t)`` — the **whole** account value less that charge, and
@@ -1915,27 +1912,24 @@ def check_av_roll_fwd():
 def check_floor_identity_resid(t):
     """The *garantie plancher* identity residual in month t; zero everywhere.
 
-    ``[A(t) - g(t)] - [A-(t) - g-(t)] - inv_income_pp(t)``: the gap between the account
-    value and the guarantee base widens by the gross investment return credited and by
-    nothing else, because the *versement* net of loading, the arbitrage charge and the
-    management charge all enter both sides.
+    ``[A(t) - g(t)] - [A-(t) - g-(t)] - [inv_income_pp(t) - arb(t) - mgmt_charge_pp(t)]``:
+    the gap between the account value and the guarantee base widens by the return credited
+    less the charges taken, and by nothing else, because the *versement* net of loading
+    enters both sides.
 
     It is **zero by construction** given the recursion in :func:`death_floor_pp` — and
-    that is the point of writing it out.  What it catches is the *wrong* recursion: a
-    base accumulated at gross ``V`` rather than ``V_net``, which is the single most
-    common misreading of this guarantee and which one sampled contract explicitly warns
-    against; a base that forgets the arbitrage charge; and a base charged something other
-    than what the account was actually charged.  Each of those breaks the identity in the
-    first month in which it is wrong.
+    that is the point of writing it out.  What it catches is the *wrong* recursion: a base
+    accumulated at gross ``V`` rather than ``V_net``, one that a charge comes off, the
+    arbitrage charge or the management charge, and one that a return is added to.  Each of
+    those breaks the identity in the first month in which it is wrong.
 
-    It closes month by month on the monthly grid, and it is the identity that forces the
-    management charge to stay whole at the anniversary: the base accumulates a **sum** of
-    charges while the account value accumulates a **product** of factors, so a monthly
-    charge would keep the account value at the anniversary and move the base.
+    It closes month by month on the monthly grid, whenever the charges fall: the base takes
+    none, so nothing here holds their timing or their amount.  That what leaves the account
+    is the charge published, and no more, is :func:`check_av_roll_fwd`'s to say.
     """
     return ((av_pp(t) - death_floor_pp(t))
-            - (av_pp_at(t, "BEF_REBAL")
-               - death_floor_pp_at(t, "BEF_REBAL")) - inv_income_pp(t))
+            - (av_pp_at(t, "BEF_REBAL") - death_floor_pp_at(t, "BEF_REBAL"))
+            - (inv_income_pp(t) - arbitrage_charge_pp(t) - mgmt_charge_pp(t)))
 
 
 def check_floor_identity():
@@ -2139,11 +2133,11 @@ def result_state():
     plancher* base and the in force.  Every column is **per policy** except
     ``pols_if_eoy``.
 
-    Read month by month it shows the shape of the product on the finer grid: five of its
-    ten columns move in the month that opens a plan year and nowhere else, the two
-    balances move every month, and the *garantie plancher* base moves in two months of
-    twelve.  :func:`result_state_annual` is the plan-year view of the same frame, and it
-    is that one that reproduces the technical notes' worked-example table.
+    Read month by month it shows the shape of the product on the finer grid: six of its ten
+    columns move in the month that opens a plan year and nowhere else, the *garantie
+    plancher* base among them, and the balances and the count move every month.
+    :func:`result_state_annual` is the plan-year view of the same frame, and it is that one
+    that reproduces the technical notes' worked-example table.
 
     ``pols_if_eoy`` is the notes' ``l(t)``, the count the month **ends** with, and it is
     named so rather than ``pols_if`` so that it cannot be confused with the

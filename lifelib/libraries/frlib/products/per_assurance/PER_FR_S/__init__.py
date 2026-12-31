@@ -78,10 +78,9 @@ plan year containing month ``t`` — the vectors the technical notes tabulate �
 ``mort_rate_mth(t)``, ``early_release_rate_mth(t)`` and ``transfer_out_rate_mth(t)`` are
 the monthly rates actually applied, ``1 - (1 - q)^(1/12)``; the two credited returns take
 the same treatment in interest form, ``(1 + r)^(1/12) - 1``. The management charge is the
-documented exception: it is **not** spread, because the *garantie plancher* base
-accumulates a sum of charges rather than a product of factors and twelve monthly charges
-do not add to the annual one. A plan that closes before the month it falls in bears its
-part of it as it leaves, the months gone by over twelve.
+documented exception: it is **not** spread, being a contractual event on a date, and falls
+whole in the anniversary month. A plan that closes before that month bears its part of it as
+it leaves, the months gone by over twelve.
 
 Because the monthly rates and factors compound back to the annual ones and the charge sits
 at the year boundary, every anniversary state and the whole settlement are exactly what an
@@ -96,10 +95,10 @@ by side.
 
 **What is sourced and what is not.** The mechanics are sourced: the *blocage* and the
 seven early-release cases, the 1%/five-year transfer indemnity, the 0% maximum technical
-rate, the regulatory de-risking grid, the euro capital floor stated net of loading and
-net of charges, the management charge falling on a plan that closes during the year, death
-closing the plan, the exit menu and the compartment-3 annuity-only rule, and the €110
-monthly commutation threshold. Every **rate** is a standardization:
+rate, the regulatory de-risking grid, the *garantie plancher* at *versements* net of their
+loading, the management charge falling on a plan that closes during the year, death closing
+the plan, the exit menu and the compartment-3 annuity-only rule, and the €110 monthly
+commutation threshold. Every **rate** is a standardization:
 the charge levels are contractual *maxima* rather than levels, no insurer publishes an
 annuity rate card, TH 00-02 / TF 00-02 and TGH05 / TGF05 are cited but not shipped, and
 no public French experience exists for PER early-release, transfer or annuitisation
