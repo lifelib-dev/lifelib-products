@@ -14,9 +14,9 @@ scaffolding that only Sphinx cares about:
     way.
 
 ``products/<slug>/index.md``
-    the product landing page, written **in place** rather than included.  It is a title, a
-    paragraph of orientation and a toctree -- Sphinx scaffolding with nothing in it a reader
-    of a ``lifelib.create()`` copy would want.
+    the product landing page, written **in place** rather than included.  It is a title, the
+    product's video where it has one, a paragraph of orientation and a toctree -- Sphinx
+    scaffolding with nothing in it a reader of a ``lifelib.create()`` copy would want.
 
 ``products/<slug>/<Model>/<Model>.rst`` and ``products/<slug>/<Model>/<Space>.rst``
     the autodoc pages, following ``annuallife/TradLife_A.rst``: the model page carries the
@@ -163,18 +163,59 @@ TITLES = {
 }
 
 
+# The products whose landing page has a video, keyed as TITLES is.
+#
+# The videos are in neither this repository nor lifelib.  Each is served from VIDEO_ROOT, as
+# ``<lib>/<slug>.mp4`` with its cover image ``<lib>/<slug>.png`` beside it, the names that
+# lifelib-dev/lifelib-videos builds them under.  A new version of a video replaces the old
+# one under the same names, so no page changes with it: a product is added here with its
+# first video.
+VIDEO_ROOT = "https://videos.lifelib.io"
+VIDEOS = {
+    ("uslib", "term_life"),
+    ("uslib", "whole_life"),
+    ("uslib", "universal_life"),
+    ("uslib", "indexed_ul"),
+    ("uslib", "variable_ul"),
+    ("uslib", "guaranteed_ul"),
+    ("uslib", "fixed_deferred_annuity"),
+    ("uslib", "fixed_indexed_annuity"),
+    ("uslib", "variable_annuity"),
+    ("uslib", "registered_index_linked_annuity"),
+    ("uslib", "immediate_annuity"),
+    ("uslib", "deferred_income_annuity"),
+}
+
+
 DOC_ROOT = pathlib.Path("doc") / "source" / "libraries"
 
 PRODUCT_INDEX = """\
 # {title}
 
-{blurb}
+{video}{blurb}
 
 ```{{toctree}}
 :maxdepth: 1
 
 {entries}
 ```
+"""
+
+# The video of a product in VIDEOS, ahead of the landing page's paragraph.  It is raw HTML,
+# as Sphinx has no directive for a video, and its style is inline, as lifelib takes these
+# pages and not this repository's style sheets.  ``width`` and ``height`` are the video's
+# own: a browser needs them to keep its place on the page while the cover image loads.
+VIDEO = """\
+This [short video]({url}.mp4)
+explains the product and how `{model}` models it.
+
+```{{raw}} html
+<p><video controls playsinline preload="metadata" width="1920" height="1080"
+  style="width: 100%; height: auto" aria-label="{title}"
+  poster="{url}.png"
+  src="{url}.mp4"></video></p>
+```
+
 """
 
 # The landing page's paragraph is the S model's text and then the sentence on the sources,
@@ -360,10 +401,17 @@ def product_pages(lib, product, docs):
     else:
         about = blurb(s_model.name)
 
+    key = (lib, product.name)
+    title = TITLES[key]
+    video = ""
+    if key in VIDEOS:
+        video = VIDEO.format(title=title, model=s_model.name,
+                             url=f"{VIDEO_ROOT}/{lib}/{product.name}")
+
     # Written in place, not included: the landing page is scaffolding, and the library is
     # better off without it.
     pages = {page_dir / "index.md": PRODUCT_INDEX.format(
-        title=TITLES[(lib, product.name)], blurb=about, entries="\n".join(entries))}
+        title=title, video=video, blurb=about, entries="\n".join(entries))}
     for name in (e for e in entries if "/" not in e):
         pages[page_dir / f"{name}.md"] = STUB.format(
             relpath=relative(product / f"{name}.md", page_dir))
