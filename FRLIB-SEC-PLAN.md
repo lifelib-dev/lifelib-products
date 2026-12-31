@@ -1586,6 +1586,149 @@ frozen on this machine, is reproduced on all three.
   awaiting a decision, refused, a relapse, two at one duration); a companion whose reader
   sizes nothing by a column of the file, its cohorts running to 839.
 
+#### Record — M4, built 2026-12-31
+
+Built in two commits, as M2 and M12 were: the C step (`ce92ad6`) and its docs with C6
+(`2103077`), the review's rework folded into both. A third (`12261dd`) meets the bounds of
+`TD_FR_SEC` and `Euro_FR_SEC` in double, below. One agent built it, injecting 141 faults:
+137 were caught, and of the other four none changes what a test should see but a chain of
+two cells a month, which fits the 1 MiB stack and which the depth test in modelx catches. A
+second reviewed it, with a comparator and contracts of its own. No number had moved: on 840
+contracts, 11.4 million values and 7.2 million elements of the claims' lists were M3's by
+their bits, and of 15.2 million the compiled model parted from modelx in none, nor of 1.4
+million under gcc on Linux. Of its 67 faults one changed nothing, and seventeen no test of
+behaviour caught, eight of them seen by the marks the page's rows carry of their formulas
+and nine by nothing. What it found:
+- *The claims' cache, a month short.* The caches by month hold 0 to 541, and the claims'
+  held 0 to 540, all a projection reads. So at month 541, inside its own cache, a cell that
+  stands on the claims assessed raised `IndexError` compiled where modelx answers 0,
+  `net_cf` among the eleven on an IPT paid as a capital. No report asks for that month. The
+  claims' outer size is 543 now, a month more than the others', 1.8 KB a point, and a
+  compile test asks every monthly cell at its cache's last month, which C4's sweep, a month
+  past each point's frame, never does.
+- *Refusals nothing tried.* The mortality rate alone was asked past the arrays' last age,
+  and not the inception rate or the CRD premium's scale; the opening share was never asked
+  of a frame that is refused; and a claim past the claims' array, dropped by one condition,
+  would without it have raised for every point of the table. Each has a test.
+- *Words in a rate no formula reads,* which `ADE_FR_S` accepts and the vectors read as NaN,
+  were tried as a blank alone.
+- *The page.* The calls on which it says the engines part, and the numbers beside them, were
+  held by nothing: `crd(420)` passed for `crd(421)`.
+
+Its minors: two single changes at the valuation date that the full grid had lost, put back;
+a sum tried on a NaN and on terms of both signs; the oldest claim a month can hold, whose
+loss costs time and no number; and three sentences. It then verified the rework: every
+finding settled, and six small things more, folded in too, of which two were in the finished
+models, the tolerance of two of `TD_FR_SEC`'s checks and a sentence of Euro's page.
+
+**A bound in single precision.** M3 met `proj_len()`'s finite bounds by `float()` of the
+Reference: beside a number in numpy's single precision a comparison casts the largest double
+to an infinity, which an infinite number is not past. M4 found the same in every bound
+written so, not of References alone. `TD_FR_SEC` let an infinite premium-shock multiplier
+through where the same in double is refused; its three compensated sums and Euro's three
+could add a NaN to an infinite total; and four of Euro's five scaled checks called right a
+contract whose fund, account, PPB or credited PB had passed 3.4e38. Each is met by `float()`
+now, in a commit of its own. No value of any committed point moved, by type and bits.
+
+**The check of the C under gcc, itself.** The script that compiles an export's C in this
+PC's Ubuntu passed gcc `-w`, which silences the error it is there to find, incompatible
+pointers from one temporary read at two widths: it cleared a spec that gcc refuses. M4's
+builder saw it. Without the option it takes the three models under Python 3.10 and 3.11 with
+no error and no warning, and refuses that spec. CI's gcc had compiled TD's and Euro's all
+along.
+
+**What exists now.**
+- *`ADE_FR_SEC` at stage `"EC"`,* compiled under modelx-cython and checked against modelx.
+  - `Projection` holds 135 cells, keyed by `idx`: stage E's 130 less the three that return
+    lists, and eight more, `point_id`, `sex_code`, `is_prem_on_crd`, `is_ipt_capital`,
+    `itt_dur_init_max`, `itt_dur_live(t)`, `pols_itt_dur_raw(t, z)` and `pols_itt_raw(t)`.
+    126 compile to a `bint`, a `long long` or a `double`, and 9 only report.
+  - The timings are `BEF_NB` 0, `BEF_DECR` 1 and `AFT_DECR` 2; the kinds `DEATH` 0, `PTIA`
+    1, `ITT` 2, `IPT` 3, `LAPSE` 4 and `MATURITY` 5, and their total `ALL` 6.
+  - `Data` holds nine readers and 37 vectors, arrays, extents and counts, mortality,
+    inception and the CRD premium's scale among them by whole age from 18 to 98, and the
+    claims a contract brings by position and duration. A compiled `Projection` ItemSpace is
+    1,022,640 bytes, 482,184 of them the two caches of the claims.
+- *Beside the model:* `sample_sec.py`; `spec_sec.py`, `t` 542, the caches by timing and by
+  kind `[542][7]`, the claims `[543][37]`, `k` and `n` 421 and `z` 37, each held to its
+  derivation from the contract; `run_sec.py --cython` and `--build`; and *The compiled
+  model* in `model-sec.md`.
+- *Tests.* The module's 128 functions run 776 cases by default and 1,082 on the full grid,
+  and 16 compiled, with which the conventions' three make the `assurance_emprunteur` shard's
+  19. C4 runs on the splice grid, on the longest loans at the oldest ages, on either side of
+  the rate below which a loan is summed, where each bound decides, past the largest float
+  and on keys written as floats.
+- *Shared files:* the registry and the spec; `cython_fr`'s shard; the 3.11 step, with four
+  of the module's tests.
+
+**Departures and precisions.**
+- *`k` is sized 421,* where the list above has 422: `crd(duration_mth(t) + 1)` is read on
+  the books alone.
+- *One sum for three.* The claims in payment, those the cover's end moves and those the last
+  month closes on are the same terms in one order, `pols_itt_raw(t)`; so the seven sums are
+  five loops.
+- *An exit stops at the oldest claim its month can hold,* `itt_dur_live(t)`, and reads its
+  rates once a claim year. Neither changes a bit, and the module's default run needs both.
+- *An exit over no claim is 0.0,* where it was the int 0.
+- *A claim is 0.0 a month past its cover's end beside a count that is not a number,* where
+  M3's list held NaN. Only an uplift past the largest float, on a lapse rate of 0, makes
+  such a count, `net_cf` refuses every month on the books that has one, and no check changes
+  its verdict.
+- *An age or an ITT cap past `Data`'s arrays is refused by name,* the point's own. The
+  arrays are sized by three References of `Data`, which a test holds to the contract's
+  bounds.
+- *Where the engines part:* `check_pols_roll_fwd_resid(541)`, read past a cache from an
+  argument inside it; an argument outside a cache; and what TD's page says.
+- *Python 3.11.* Three tests hold the bits of a sum, or of what is made of one, and skip
+  them there, after holding the rest; and T1's three residuals that round about zero take a
+  floor there, 1e-11, 1e-11 and 1e-9.
+
+**Measured for K6, K2 and C6.** On the fast cores of this machine: the module's default run
+263 s and 2,572 MiB, against V6's five minutes, its full grid 336 s in four parts, and the
+shard at the full grid's size 397 s. What gave the time back, from 331 s as first
+restructured, in modelx, where a claim a cell costs more than an element of a list: the
+collector run seldom, `ADE_FR_S`'s points swept once and kept, one model for every cold
+call, and two single changes at the valuation date asked further into the contract, their
+first months left to the full grid. A cold `net_cf(419)` runs on 192 KiB of stack and not on
+128, and needs a recursion limit of 881.
+
+C6 on the fast cores of an i7-12700KF, medians of three runs, in milliseconds a point:
+
+| | compiled | export | modelx |
+|---|---|---|---|
+| `net_cf`, every month | 0.573 | 14.2 | 220 |
+| `result_cf` | 0.999 | 14.5 | 221 |
+
+Every engine sums `net_cf` over the block to one figure.
+
+**The gate,** at `0cfc5a4`, M4 and M13 (§6.8) joined on one tree with `main` merged, on this
+machine: this module's full grid, 1,082 passed, and 776 by default; Euro's, 845 and 633;
+TD's, 956 and 632; PER's, 1,013 and 582; the conventions and the harness's tests, 514; the
+rest of frlib's suite, 826; ADE's shard, C1 to C5, 19, Euro's, 19, TD's, 15, and the
+toolchain's compile, 1; the other libraries' compiled conventions, which read the workflow,
+480; the four models' tables and fingerprints, and the generated pages, reproduced; the
+checks of the copies the libraries share; and `doccheck.py`, 681 pages and no warning; all
+green, in 27 minutes, most parts side by side. Under pandas 3.0.0 the four modules pass by
+default. gcc took the three compiled models under Python 3.10 and 3.11, with no error and no
+warning. CI has still to run C1 to C5 on Linux and on Windows.
+
+**Carried into Obsèques, Rente and Dep.**
+- Meet every bound written as the largest double with `float()`, from the start: of a sum's
+  error, a tolerance and a multiplier, not of References alone. Give each float Reference in
+  single precision in turn, a `RuntimeWarning` an error: that finds the bare ones on
+  ordinary points. To see a sum's guard there, put the overflow on its last term.
+- Where a check's residual holds one amount with both signs, no contract shows its
+  tolerance's bound: write the amounts by hand.
+- A 2-D cache that needs an outer size of its own takes a month more, not a month less, and
+  every monthly cell is asked at its cache's last month.
+- One cached cell by month and duration, the sums reading it behind the gate. Dep's 839
+  durations cost 8 to 10 MB a cache: past the *franchise* its ledgers pool, its opening
+  claims stay sparse, and C4 asks a choice of durations, not each.
+- Age arrays sized by References of `Data`, never by a table, and held to the contract by a
+  test.
+- A runner's state line stays inside the caches for a contract not yet issued.
+- Every number and every call the page names is held by a test, from the model's side.
+
 ### 6.3 Contrat obsèques — `Obseques_FR_SEC` (E: M, C: M)
 
 *Today:* the policy clock from issue, new business only: `duration_mth(t) = t`,
@@ -2687,6 +2830,148 @@ commutation test from both sides.
   month first (`result_settlement()` 1,987 deep), so the runner and the sample sweep
   ascending first.
 
+#### Record — M13, built 2026-12-31
+
+Built in six commits: three rulings of the owner on `PER_FR_S`, each in a commit of its own
+(`e20f25a`, `9195471`, `1be95bc`, below); the model copied with only `_name` changed
+(`223465c`); the enhancement (`92f01d0`), the review's rework folded into it; and the Phase
+1 fingerprint, frozen alone (`f7b7aaa`). One agent built it, injecting 190 faults. A second
+reviewed it, with a simulation it wrote from the notes alone: 750 random plans, inflation
+on, in force at any month or issued later, agree with both models to 5e-14, and the states
+`PER_FR_S` reaches on 363 rows of its choosing restart `PER_FR_SEC` bit for bit. It found no
+number that parts from the notes, and two rules of the published model that no contract it
+cites has, which the second and the third ruling correct. Of its 56 faults 38 were caught;
+of 1,505 changes of one node in the formulas the default run's rows see 1,413, and of the
+other 92 it read each. Four findings more were of substance:
+- *The opening base left out the benefits already paid.* A plan that had paid EUR 20,000 in,
+  net, and 8,000 since out in an early release would have opened on a guarantee of 20,000.
+  The page, and the docstrings, now take every benefit paid off it and put every transfer
+  received in.
+- *A plan that exists was refused:* one not yet in force with a base above its money, which
+  a transfer received at a charge brings. The rule was the builder's own, and it went.
+- *Two checks caught less than S's.* `check_pols_roll_fwd` no longer held the month's
+  closing count, which `result_state` publishes, and nothing asked that a plan open with
+  anybody, as S's `check_horizon` does by wanting a survivor. The first holds both now.
+- *Four wrong models passed the full grid,* because two parameters coincide on every row:
+  the euro money of a plan opened later lost, its base read as its money, and compartments 1
+  and 2 on one transfer rate and one release rate. A variant and an exit table by
+  compartment part them.
+
+Two of its findings waited for the owner, and are the second and third ruling. It then
+verified the rework, on the rebuilt history: every finding settled, no number wrong and no
+formula to change. Of 23 faults more seven passed, a NaN lost at the new floor under a
+support, a converted capital handed over by a thousandth, and sentences of the page held by
+nothing, and each has a test now. Of 513 changes of one node in the nine cells the last two
+rulings touch the default run's rows see 482, and the other 31 change nothing but one, which
+S's own test holds. Four sentences the rework had written were not so, on where the floor
+bites, what a monthly levy would show, the euro fund's own guarantee and the claims of an
+overdrawn support; each was corrected in the commit it belongs to.
+
+**Three rulings on `PER_FR_S`, by the owner, 2026-12-31.** Each corrects both models, and
+the notes, the specification and the tests with them; §9 item 7 names them. The figures of
+the three were checked against a third calculation, in plain Python and with nothing of
+either model's code: the twelve points at four returns on units, three grids that empty a
+support, and the 24 rows of the in-force table opened by the valuation date agree to
+rounding.
+- *A plan that closes during its plan year bears that year's management charge to date,* as
+  the euro fund's contracts do since M11: one twelfth for each month begun since the
+  anniversary, on the balances the plan closes on. Deaths, early releases and transfers fall
+  by 0.32 %, on the worked example from EUR 13,087.42 to 13,045.36. No balance, premium,
+  expense or settlement moves.
+- *No charge comes off what the death guarantee guarantees.* The base was struck net of
+  every management and switching charge, which none of the four covers read takes off:
+  [S1]'s annex, which the model follows, guarantees the *versements* net of the charge on
+  them, less the benefits paid, and names its management charges in its euro fund's
+  guarantee, another clause. So the closing plan's charge comes off the account and not off
+  what is guaranteed. As shipped one point's death claims move, point 10's, from 2,112.95 to
+  2,115.02, its floor biting 30 months for 26, and the base's own column on every point.
+  Where the units lose 5 % a year the claims of the twelve rise by 3.28 %, and point 12's by
+  7.50 %.
+- *A switch's charge takes no support below 0.* It falls on the support the switch leaves;
+  where the glide path asks for none of that support, the switch had emptied it first, EUR
+  −24 on a switch of 8,000, with every check true. The source now bears what it can and the
+  support arrived at the rest, as [S1] invests the amount switched net of its charge. No
+  shipped number moves. On [S1]'s own prudent ladder, which ends wholly in the euro support,
+  every plan had met it in its last year.
+
+**What exists now.**
+- *`PER_FR_SEC` at stage `"E"`.* `Projection` holds 105 cells for S's 99: 57 have S's
+  formula, 37 one of their own, `duration_ifo`, `age_init` and S's three opening amounts are
+  gone, and eleven are new, `policy_count`, `age_at_entry`, `duration_mth_init`, `t_entry`,
+  `is_active`, `pols_new_biz`, `result_pols`, `rounding_pp` and the three amounts under
+  their own names. Each support, the base and the count run one cell a month.
+- *The opening state* (D6), as the list above has it, and two rules for an extract. A
+  balance is written with what has been charged since the last anniversary added back and
+  what has run up before it taken off, so that the model charges each month once whatever
+  calendar the contract charges on. The base is the *versements* net of loading and the
+  transfers received, less the benefits paid, with no charge in it. The reviewer ran the
+  four contracts' own calendars against the first, twelve opening months by seventy-one
+  valuation months: 0.168 % of the balance apart at most, for 0.782 % as the records stand.
+- *The refusals.* `Data` checks the model point table by fourteen rules and each assumption
+  table by five, naming every point or line at fault; `proj_len()` the ages, a frame past
+  744 months, a month the mortality table does not rate, a blank base under a guarantee in
+  force, and the domain of its 21 References.
+- *Inputs,* generated from PER's `SecSpec`: `model_point_table_sec.csv`, 25 rows, S's twelve
+  as twins, twelve in force and one issued at 15 months. Searched, ignoring case, accents
+  and punctuation, for the names `sources.md` cites: none.
+- *`tests/test_per_assurance_fr_sec.py`,* in TD's, Euro's and ADE's forms: 86 functions, 582
+  cases by default and 1,013 on the full grid. All twelve twins are held to S bit for bit,
+  those in force too; the full grid splices every month of every point; every state S
+  reaches is accepted as an extract carries it; the product is written out month by month,
+  with 17 References and 4 tables changed in turn; and each of 14 reads of a clock, moved to
+  the other one in the model's own formula, parts from S off the anniversary, where the
+  twins cannot see it.
+- *The rest*: `run_sec.py`, `model-sec.md`, the registry entry, the generated pages, frlib's
+  `index.md`, and `per_assurance` in the `sec_fr` job.
+
+**Departures and precisions.**
+- *An exit bears the year's charge to date, and the base no charge,* by the rulings: the
+  list above has neither.
+- *The indemnity's window and the caps* were settled in M0: five plan years, and the bound
+  second. The list above describes S before it.
+- *A negative balance is refused.* No state S reaches has one any longer.
+- *18 and 80 bind only plans opened from the valuation date on.* A plan in force is refused
+  for no age it was opened at. The page names each plan that exists and is refused, and what
+  lifts it.
+- *A plan paid wholly in capital needs no annuity factor,* where S raises `KeyError`.
+- *`check_pols_roll_fwd` holds the closing count and the count carried,* and
+  `check_commutation_identity` the capital handed over too: S's passes a capital paid twice,
+  commuted and converted, and is left as it is.
+- *Each tolerance that scales is met in double,* as M4's third commit has it: in single
+  precision a converted capital past 3.4e38 passed every check.
+- *Residual floors are struck month by month:* a single one a point came within a factor of
+  three of rounding on the 744-month variant.
+- *Two rows for two compartments* also do not add on the EUR 110 test and the EUR 30 a year,
+  beside the two amounts the list above names, and a block counts such a plan twice.
+- *An instalment beside an annuity,* which [S2] offers, is refused as S refuses it: the
+  extract writes 1, and no cash flow moves.
+
+**Measured for K6 and K2.** On the fast cores of this machine the module's default run takes
+250 s and 971 MiB, against V6's five minutes, and its full grid 706 s in four parts. A cold
+`net_cf(143)` of point 1 runs 158 cells deep for S's 752, and at 744 months 758.
+
+**The gate** is M4's (§6.2, *Record — M4*), taken on the tree that joins the two,
+`PER_FR_S`'s own tests among the rest of frlib's suite. CI has still to run the three legs
+of `sec_fr`.
+
+**Carried into M14 and after.**
+- *M14:* `t` to 865, 744 months, 120 and 1; the years to the horizon and the plan year both
+  clamped at 45. The first and last age the mortality table rates by sex as two integers of
+  `Data`, which `proj_len()` reads through pandas now. A blank base arrives as NaN and is
+  still refused under a guarantee in force; a factor the table does not have is 0.0. `(1 +
+  inflation_rate) ** (t / 12)` overflows inside its domain. Six of the seven checks and the
+  total over the kinds are generators. The deepest cold call is `net_cf` at 744 months, 758
+  cells.
+- *UC and EC:* move each read of a clock in the model's own formula in turn, since no twin
+  sees it; search the signs S's states take before writing a refusal; an identity that
+  differences the opening state out cannot validate it; residual floors by month where an
+  account grows; and read each contract's clause before a rule is cited to it, the
+  guarantee's most of all.
+- *EC:* `EC_FR_S` levies its yearly charges at the anniversary too, and an exit during the
+  year bears none. Whether the first ruling reaches it is the owner's to say before that
+  model is copied.
+- *M19:* no check of ADE or Euro, S or SEC, sees a policy opened with nobody.
+
 ### 6.9 Rente viagère immédiate — `Rente_FR_SEC` (E: M, C: M)
 
 *Today:* the policy clock from the effective date, the first civil month of service,
@@ -2972,9 +3257,11 @@ libraries, and where an item adopts their answer it says so.
      pages say they are made, which moves no shipped number.
 
    The other S defects (H10) are fixed in the SEC models only. *Recommended*, as uklib's
-   §9 item 6. Two more were fixed in S as well, by the owner's rulings of 2026-12-23: the
+   §9 item 6. Five more were fixed in S as well, by the owner's rulings. Of 2026-12-23, the
    floor under `Euro_FR_S`'s *taux servi* on the *garantie nette*, and the year's charge on
-   a contract that closes during it (§6.5's record).
+   a contract that closes during it (§6.5's record); and of 2026-12-31, on `PER_FR_S`, that
+   charge on a plan that closes during its plan year, no charge off the amount the *garantie
+   plancher* guarantees, and no support taken below 0 by a switch's charge (§6.8's record).
 8. **PER's transfer indemnity window** (H10, §6.8). Fix `PER_FR_S` to charge the 1 %
    through five years from the first versement, as L. 224-6 sets, in a commit of its own
    in M0, with its notes and tests: eight points' transfer claims fall by 1.66 to 3.19, the
