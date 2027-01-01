@@ -1,5 +1,15 @@
 # Whole of Life (WOL)
 
+This [short video](https://videos.lifelib.io/uklib/whole_of_life.mp4)
+explains the product and how `WOL_UK_S` models it.
+
+```{raw} html
+<p><video controls playsinline preload="metadata" width="1920" height="1080"
+  style="width: 100%; height: auto" aria-label="Whole of Life (WOL)"
+  poster="https://videos.lifelib.io/uklib/whole_of_life.png"
+  src="https://videos.lifelib.io/uklib/whole_of_life.mp4"></video></p>
+```
+
 [Product Specification](product-spec.md) defines the representative product and
 [Technical Notes](technical-notes.md) derive its liability cash flow model.
 [Implementation Notes](model.md) explain how `WOL_UK_S` implements those notes and what was
