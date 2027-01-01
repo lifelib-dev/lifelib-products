@@ -808,6 +808,20 @@ def _write_csv(df, path):
 # T2 and T3 -- the splice harness
 
 
+def _clear_read_only(tree):
+    """Make the folder ``tree`` and every folder in it writable, so that it can be deleted.
+
+    ``shutil.copytree`` copies each folder's read-only mark with it, and OneDrive puts one
+    on every folder of a checkout under it.  Windows refuses to remove a folder so marked,
+    and POSIX to remove what one holds, so a test that deletes its copy with a plain
+    ``shutil.rmtree`` would stop there with ``PermissionError``, before its assert.
+    """
+    import os
+    import stat
+    for folder, _, _ in os.walk(tree):
+        os.chmod(folder, os.stat(folder).st_mode | stat.S_IWUSR)
+
+
 def temp_inputs(tmp_dir, model_dir, *, model_points=None,
                 model_point_file="model_point_table.csv", edits=None):
     """Copy a model and its inputs into ``tmp_dir``, with changes; return the model folder.
@@ -819,7 +833,8 @@ def temp_inputs(tmp_dir, model_dir, *, model_points=None,
     model points opened with S's state at ``d``, and valuation-clock inputs shifted by
     ``d`` (:func:`shift_months`).
 
-    The model folder is copied without ``__pycache__``, and every CSV in its parent
+    The model folder is copied without ``__pycache__``, its folders writable even where
+    the originals are read-only (:func:`_clear_read_only`), and every CSV in its parent
     directory beside it, byte for byte.  Then:
 
     ``model_points``
@@ -850,6 +865,7 @@ def temp_inputs(tmp_dir, model_dir, *, model_points=None,
     dest = tmp_dir / model_dir.name
     shutil.copytree(model_dir, dest, ignore=shutil.ignore_patterns("__pycache__"),
                     dirs_exist_ok=True)
+    _clear_read_only(dest)
     for csv_path in sorted(model_dir.parent.glob("*.csv")):
         if csv_path.is_file():
             shutil.copy2(csv_path, tmp_dir / csv_path.name)
@@ -3531,9 +3547,10 @@ def compiled_case(build, dest, *, model_points=None, model_point_file=None, edit
 
     :func:`temp_inputs` copies the model and its CSVs into ``dest``, with
     ``model_points`` and ``edits`` as it takes them, and the compiled package of ``build``
-    is copied beside them.  The package reads the CSVs of the directory that holds it
-    (USLIB-SEC-PLAN.md F6), so it reads the copies, as the model folder returned does.
-    ``model_point_file`` defaults to the SEC table's name in the model's spec.
+    is copied beside them, its folders writable as the model's are, so that a test can
+    delete ``dest`` once it is done.  The package reads the CSVs of the directory that
+    holds it (USLIB-SEC-PLAN.md F6), so it reads the copies, as the model folder returned
+    does.  ``model_point_file`` defaults to the SEC table's name in the model's spec.
     """
     if model_point_file is None:
         spec = SEC_SPECS.get(build.name)
@@ -3541,8 +3558,10 @@ def compiled_case(build, dest, *, model_points=None, model_point_file=None, edit
                             else "model_point_table_sec.csv")
     folder = temp_inputs(dest, model_path(build.name), model_points=model_points,
                          model_point_file=model_point_file, edits=edits)
-    shutil.copytree(build.package, pathlib.Path(dest) / build.package.name,
+    package = pathlib.Path(dest) / build.package.name
+    shutil.copytree(build.package, package,
                     ignore=shutil.ignore_patterns("__pycache__", "*.c", "*.html"))
+    _clear_read_only(package)
     return folder
 
 

@@ -79,8 +79,10 @@ UKLIB-SEC-PLAN.md, JPLIB-SEC-PLAN.md and KRLIB-SEC-PLAN.md adopt:
   a spike in a month the freeze does not name and a zero column that moves included.
 * Compiling: :func:`cython_missing` names what a machine lacks, and :func:`require_cython`
   skips, or fails under ``KRLIB_REQUIRE_CYTHON=1``; :class:`SecBuilds` builds a model
-  once and keeps a failed build's error for every asker; C3's readers find every kind of
-  fault in written declarations, a reporting label typed as text among them, a written
+  once and keeps a failed build's error for every asker; a case that :func:`compiled_case`
+  copies from read-only folders can be deleted, and the build tool replaces a build whose
+  folders are read-only; C3's readers find every kind of fault in written declarations, a
+  reporting label typed as text among them, a written
   spec and written C; C5's static check finds every construct it forbids in a synthetic
   model, a negative literal index among them, and passes the ones it allows; the sample
   check finds an engine cell no call reaches; C4's comparison keeps a value's kind and
@@ -1586,6 +1588,84 @@ def test_sec_builds_compiles_each_model_once_and_keeps_a_failure(monkeypatch,
             builds("Term_KR_S")
         errors.append(excinfo.value)
     assert errors[0] is errors[1] and calls == [TOY, "Term_KR_S"]
+
+
+def test_a_case_copied_from_read_only_folders_can_be_deleted(monkeypatch, tmp_path):
+    """A case whose model and build have read-only folders, as every folder of a checkout
+    under OneDrive is, can be deleted, and the folders it was copied from stay read-only.
+
+    A plain ``shutil.copytree`` copies the mark too.  Windows then refuses to remove the
+    copy's folders, and POSIX what they hold, so a compile test that deletes its case would
+    stop there, before its assert.
+    """
+    import shutil
+    import stat
+
+    import kr_sec_support
+    model = tmp_path / "product" / TOY
+    package = tmp_path / "build" / f"{TOY}_nomx_cy"
+    marked = [model, model / "Projection", package, package / "Projection"]
+    for folder in marked:
+        folder.mkdir(parents=True)
+        (folder / "__init__.py").write_text("", encoding="utf-8")
+
+    def read_only(folders):
+        return [folder.relative_to(tmp_path).as_posix() for folder in folders
+                if not folder.stat().st_mode & stat.S_IWUSR]
+
+    monkeypatch.setattr(kr_sec_support, "model_path", lambda name: model)
+    build = kr_sec_support.Build(TOY, package.parent, package, "")
+    case = tmp_path / "case"
+    try:
+        for folder in marked:
+            folder.chmod(0o555)
+        kr_sec_support.compiled_case(build, case)
+        copies = [path for path in case.rglob("*") if path.is_dir()]
+        assert len(copies) == len(marked)
+        assert read_only(copies) == []
+        shutil.rmtree(case)
+        assert not case.exists()
+        assert len(read_only(marked)) == len(marked)
+    finally:
+        for folder in marked:
+            folder.chmod(0o755)
+
+
+def test_a_build_replaces_one_whose_folders_are_read_only(monkeypatch, tmp_path):
+    """The build tool deletes a previous build whose folders are read-only, as OneDrive
+    marks every folder of a library under it.
+
+    Windows refuses to remove a folder so marked, and POSIX what one holds, so
+    ``run_sec.py --cython``, which builds in place again once a source is newer than the
+    build, would stop there.  Here the build stops at its first step, the export, by which
+    the previous one is gone, so the test needs no modelx-cython and no compiler.
+    """
+    import kr_sec_support
+    monkeypatch.setattr(kr_sec_support, "cython_missing", lambda: None)
+    tool = kr_sec_support.require_cython()
+    model = tmp_path / TOY
+    previous = [tmp_path / f"{TOY}_nomx", tmp_path / f"{TOY}_nomx_cy"]
+    marked = [*previous, *(package / "__pycache__" for package in previous)]
+    for folder in marked:
+        folder.mkdir()
+        (folder / "__init__.py").write_text("", encoding="utf-8")
+
+    def stop(step, *args, **kwargs):
+        raise tool.BuildError(f"stopped at {step}")
+
+    monkeypatch.setattr(tool, "settle",
+                        lambda *given: (tmp_path, model, tmp_path, None, None))
+    monkeypatch.setattr(tool, "_run", stop)
+    try:
+        for folder in marked:
+            folder.chmod(0o555)
+        with pytest.raises(tool.BuildError, match=f"stopped at exporting {TOY}"):
+            tool.build(tmp_path)
+        assert [folder.name for folder in previous if folder.exists()] == []
+    finally:
+        for folder in marked:
+            if folder.exists():
+                folder.chmod(0o755)
 
 
 # A compiled model's declarations, as mx2cy writes them: Data, then Projection.  Of the
