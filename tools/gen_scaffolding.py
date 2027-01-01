@@ -184,6 +184,15 @@ VIDEOS = {
     ("uslib", "registered_index_linked_annuity"),
     ("uslib", "immediate_annuity"),
     ("uslib", "deferred_income_annuity"),
+    ("jplib", "term_life"),
+    ("jplib", "income_guarantee"),
+    ("jplib", "whole_life"),
+    ("jplib", "endowment"),
+    ("jplib", "medical"),
+    ("jplib", "cancer"),
+    ("jplib", "nursing_care"),
+    ("jplib", "individual_annuity"),
+    ("jplib", "fx_whole_life"),
 }
 
 
