@@ -397,9 +397,10 @@ the grades cease to exist or cease to be determinable, the insurer 「객관적�
 범위 내에서 기존 계약내용에 상응하는 "장기요양상태"와 관련된 새로운 보장내용으로 이 계약의
 내용을 변경합니다」 [S3], and the definition itself names a successor body 「향후 제도변경시
 에는 동 위원회와 동일한 기능을 수행하는 기관」 [S4]. **Neither is a repricing right.** The
-asymmetry is the central risk of the Korean product and it is real: the 인지지원등급 was
-created out of nothing on 2018-01-01 [R6] and enlarged the covered population of every
-「1~인지지원등급」 rider overnight, at no additional premium. `LTC_KR_S` models the basis
+asymmetry is the central risk of the Korean product and it is real: the entry line of
+3등급, then the lowest grade, was lowered from 55 points to 53 on 2012-07-01 and to 51
+on 2013-07-01 [REG-R55], and each time any contract in force that paid from 3등급 had its
+covered population enlarged overnight, at no additional premium. `LTC_KR_S` models the basis
 that exists and carries the risk as a stated model risk, not as a parameter.
 
 ### (b) Insurer-discretionary current elements
@@ -1709,9 +1710,10 @@ the anchor cell with one thing changed, and says what was changed.
     with two [std] parameters.
 11. **Basis-change risk the insurer does not control, and cannot price.** The grade
     thresholds, the scoring instrument and the very existence of the grades are set by
-    대통령령 [REG-R55]. The 인지지원등급 was created out of nothing on 2018-01-01 [R6] and
-    enlarged the covered population of every 「1~인지지원등급」 rider overnight at no
-    additional premium. What the contracts carry against this is a **contract-continuity**
+    대통령령 [REG-R55]. The entry line of 3등급, then the lowest grade, was lowered from 55
+    points to 53 on 2012-07-01 and to 51 on 2013-07-01, and each time any contract in force
+    that paid from 3등급 had its covered population enlarged overnight at no additional
+    premium [REG-R55]. What the contracts carry against this is a **contract-continuity**
     clause [S3] and a successor-body definition [S4], **not a repricing right**. The
     asymmetry is unquantifiable, it has no counterpart in `jplib`, `frlib` or `uklib` whose
     triggers are contractual, and it is the reason a Korean insurer's real exposure on this
@@ -1864,7 +1866,6 @@ stated so that it can be checked.
 [R2]: #krlib-long_term_care-r2
 [R3]: #krlib-long_term_care-r3
 [R4]: #krlib-long_term_care-r4
-[R6]: #krlib-long_term_care-r6
 [R7]: #krlib-long_term_care-r7
 [R8]: #krlib-long_term_care-r8
 [REG-R1]: #krlib-reg-r1

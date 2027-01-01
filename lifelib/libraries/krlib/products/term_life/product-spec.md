@@ -771,11 +771,12 @@ Six consequences, each of which a model has to respect.
    permits a 순수보장성보험 whose premiums or benefits were calculated using a **최적해지율**
    to pay less than the 별표-14-floored value — a dispensation conditional on having used a
    best-estimate lapse rate in pricing, which is why the 적용해지율 is disclosed at all
-   [REG-R19] [S1] [S12]. 제4항제2호 then caps the design: where the value during the payment
-   period is less than 50% of an equivalent 표준형's, the post-payment value must exceed 50%
-   of the 표준형's **and** the post-payment 환급률 must exceed the greater of 100% and the
-   표준형's [REG-R19] [REG-R28]. Variable products are excluded outright [REG-R19
-   제4항제1호](#krlib-reg-r19).
+   [REG-R19] [S1] [S12]. 제4항제2호 then caps the design: a form that pays less than 50% of
+   an equivalent 표준형's value during the payment period may not do both of two things
+   afterwards, pay more than 50% of that value **and** show a 환급률 above the greater of
+   100% and the 표준형's [REG-R19] [REG-R28]. The retail step-up stops at exactly 50%, so the
+   cap does not reach it. Variable products are excluded outright
+   [REG-R19 제4항제1호](#krlib-reg-r19).
 
 **What the suppression is worth, and why it is worth so little here.** Three independent
 measurements differ by an order of magnitude:

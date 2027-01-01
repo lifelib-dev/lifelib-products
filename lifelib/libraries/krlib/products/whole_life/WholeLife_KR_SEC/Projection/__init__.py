@@ -405,12 +405,13 @@ account run anywhere in this model; the transition at ``d = 12m`` is a step, and
 
 .. rubric:: Lapse is behavioural, and the lapse vector is the whole argument
 
-No 자동대출납입 was found in any Korean document read for this library **[unverified]**: a
-policyholder who misses a 14-day 납입최고기간 loses the contract whatever its cash value,
-and on a 무해지 form receives nothing at all. :func:`lapse_rate` reads ``lapse_table.csv``
-by basis: ``loglinear``, the FSS 원칙모형 of the November 2024 계리가정 decision,
-converging on **0.1% at 납입완료** and then an ultimate **0.8%**, and ``flat``, the level
-comparison basis the same guidance obliges an insurer to disclose against it [REG-R27].
+The 자동대출납입 of the 생명보험 표준약관 has to be applied for [REG-R25 제25조], and the
+model leaves it out **[std]**: a policyholder who misses a 14-day 납입최고기간 without having
+applied loses the contract whatever its cash value, and on a 무해지 form receives nothing at
+all. :func:`lapse_rate` reads ``lapse_table.csv`` by basis: ``loglinear``, the FSS 원칙모형
+of the November 2024 계리가정 decision, converging on **0.1% at 납입완료** and then an
+ultimate **0.8%**, and ``flat``, the level comparison basis the same guidance obliges an
+insurer to disclose against it [REG-R27].
 
 .. rubric:: Modules that are off in the base run
 

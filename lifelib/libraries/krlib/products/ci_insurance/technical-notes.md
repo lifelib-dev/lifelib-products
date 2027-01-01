@@ -24,9 +24,10 @@ statutory 표준해약공제액 of 별표 14 [REG-R20] and running off inside se
 the 무해지환급형 / 저해지환급형 suppression, the non-marketed 표준형 twin it multiplies and
 the step at 납입완료; 보험계약대출 (policy loan) as a modelled state; 보험료 납입면제
 (premium waiver) as a state rather than a rate adjustment; 감액; 부활; the 14-day
-납입최고(독촉)기간 and the chassis's negative finding that Korea has **no 자동대출납입**, so
-that lapse here is behavioural and not funded; and 보험나이 (*boheom nai*, insurance age) as
-the age basis. All of it applies here unchanged unless this document says otherwise.
+납입최고(독촉)기간 and the **자동대출납입** behind it, which has to be applied for and is not
+modelled, so that lapse here is behavioural and not funded; and 보험나이 (*boheom nai*,
+insurance age) as the age basis. All of it applies here unchanged unless this document says
+otherwise.
 
 **What is new is acceleration, and it is the whole content of this file.** One decrement
 produces **two payments at two dates on one sum assured**. A 중대한 질병 (*jungdaehan
@@ -1015,7 +1016,7 @@ the value identities.
 |---|---|---|---|
 | 보험계약대출 | `pol_loan_util`, `pol_loan_year` | 0 | `point_id = 7`, 50% of the room at the 계약해당일 `d = 144` |
 | 50% 선지급형 | `accel_rate` | 0.80 | `point_id = 3` (기본환급형) and `8` (저해지) |
-| 무해지환급형 / 기본환급형 | `cv_floor_ratio` | 0.50 | `point_id = 4` (`k` = 0.00), `3` and `6` (`k` = 1.00) |
+| 무해지환급형 / 기본환급형 | `cv_floor_ratio` | 0.50 | `point_id = 4` (`k` = 0.00, a design from before 2020-11-19), `3` and `6` (`k` = 1.00) |
 | All-trigger first-year 감액 | `first_year_scope` | `breast` | `point_id = 4` |
 | 표준형 lapse curve | `lapse_basis` | `log_linear` | `point_id = 3`, `6`, `8` |
 | 110% residual floor | `resid_floor_mult` | 1.05 | `point_id = 9` |

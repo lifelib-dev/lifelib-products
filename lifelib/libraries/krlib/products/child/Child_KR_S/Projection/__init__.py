@@ -355,7 +355,9 @@ def cv_form():
 def cv_floor_ratio():
     """k: the suppressed form's fraction of the notional 표준형 value after 납입완료.
 
-    **0.50**, the regulatory floor of 감독규정 제7-66조제4항제2호 [REG-R19] [REG-R28] and
+    **0.50**, which is not a regulatory floor: 감독규정 제7-66조제4항제2호 sets no minimum,
+    and caps the 환급률 of a form like this one only where it pays **more** than 50% after
+    납입완료 [REG-R19] [REG-R28].  The contract sets the fraction, and 50% of the 표준형 is
     the level every carrier writes to [S2] [S11].  **The 50% is 50% of a product nobody can
     buy**: the comparator is synthetic and both carriers say so — 「'해약환급금미지급형
     비교상품'은 … 해지율을 적용하지 않은 상품이며, 비교안내를 위한 종목으로 실제로 판매하지
@@ -1987,8 +1989,8 @@ def check_cv_floor_resid(t):
     [REG-R19 제7-66조제1항제1호]; on a suppressed form it is **exactly nil** through the
     whole 납입기간, the cliff being a contractual fact and not an approximation [S2]; and
     after 납입완료 it is at least ``cv_floor_ratio()`` of the notional 표준형 value on the
-    미지급형 and at least 5% of it on the graded ladder
-    [REG-R19 제7-66조제4항제2호] [S1].
+    미지급형 [S2] [S11] and at least 5% of it on the graded ladder [S1].  Both fractions are
+    the contract's: the regulation sets no minimum.
     """
     if cv_pp(t) < 0.0:
         return -cv_pp(t)

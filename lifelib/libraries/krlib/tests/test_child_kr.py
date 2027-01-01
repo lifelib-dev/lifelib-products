@@ -1747,13 +1747,13 @@ def test_the_published_cash_flow_statement_closes(kr_child_anchor):
 
 
 def test_the_surrender_value_forms_and_their_floors(child, kr_child_anchor):
-    """표준형, 미지급형 and 미지급형Ⅲ, each asserted against its own regulatory floor.
+    """표준형, 미지급형 and 미지급형Ⅲ, each asserted against its own contractual floor.
 
     The suppressed form's value is a **cliff, not a curve**: nil through the whole
-    납입기간 and then 50% of the notional 표준형 value [REG-R19 제7-66조제4항제2호], while
-    the graded form climbs the published ten-step ladder [S1].  The same lapse rate
-    produces a very different cash flow depending on whether anything is paid on it, which
-    is why the lapse assumption over that period became a supervisory matter.
+    납입기간 and then 50% of the notional 표준형 value [S2] [S11], while the graded form
+    climbs the published ten-step ladder [S1].  The same lapse rate produces a very
+    different cash flow depending on whether anything is paid on it, which is why the lapse
+    assumption over that period became a supervisory matter.
     """
     assert kr_child_anchor.check_cv_floor() is True
     assert kr_child_anchor.cv_pp(120) == kr_child_anchor.cv_std_pp(120)

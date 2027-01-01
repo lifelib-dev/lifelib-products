@@ -8,7 +8,7 @@ its own frozen R1–R62 scheme, cited here as [REG-R#]. **The two R schemes must
 across.** The sharpest instance in this product is [R4], the 2024 노인장기요양보험 통계연보,
 against [REG-R4], which is 보험업법 **제176조** (보험요율 산출기관); and [R12], 보험업법
 제4조, against [REG-R12], which is 감독규정 제6-11조의7 (계약자배당). Access date for every
-entry: **2026-09-03**.
+entry: **2026-09-03**, except for the amendments in [REG-R55], read on 2027-01-01.
 
 Three tag families do three different jobs in `product-spec.md`, `technical-notes.md` and
 `model.md`:
@@ -257,9 +257,10 @@ whose figures inherit that weakness and are labelled at every point of use.
 - Accessed: 2026-09-03, Retrieved: **yes** (1.5 MB PDF, extracted and read)
 - The clearest published description of the **assessment instrument** — 12개 영역 90개 항목
   surveyed, **52개 항목** entering the 장기요양인정점수 across ADL, IADL, 인지기능, 행동변화,
-  간호처치 and 재활 — and of the **creation of the 인지지원등급 on 2018-01-01**, which is the
-  library's standing example of a trigger enlarged by decree at no additional premium, and the
+  간호처치 and 재활 — and of the **creation of the 인지지원등급 on 2018-01-01**, the
   level shift that contaminates any Korean experience series crossing that date.
+  A rider that names the grade cannot be older than the grade, so the example of a trigger
+  enlarged by decree is another one, in [REG-R55].
 
 (krlib-long_term_care-r7)=
 
@@ -445,7 +446,8 @@ whose figures inherit that weakness and are labelled at every point of use.
 [REG-R#] tags resolve against `references/regulatory-and-actuarial-references.md`, whose own
 R1–R62 numbering is **distinct from this file's** and is likewise frozen. Within that page
 plain [R#] refers to its own entries, so the two schemes must never be read across. The
-forty-one entries this product's documents cite, all accessed 2026-09-03:
+forty-one entries this product's documents cite, all accessed 2026-09-03 but for the amendments
+in REG-R55:
 
 - **REG-R1** — 보험업법 제2조·제4조: the 생명보험 / 손해보험 / **제3보험** split and the
   제4조제3항 deeming provision that lets both licences write 간병보험. Retrieved: yes. Cited
@@ -562,8 +564,10 @@ forty-one entries this product's documents cite, all accessed 2026-09-03:
   which is the 2018 text. Retrieved: yes.
 - **REG-R55** — 노인장기요양보험법 시행령 제7조 (등급판정기준) and [별표 1]: the **점수 bands
   that are the statutory definition of this product's trigger** and the source of its
-  grade-severity split, plus the 노인성 질병 list. Retrieved: yes (Decree text and the 별표 as
-  a 1-page PDF).
+  grade-severity split, plus the 노인성 질병 list. Its amendments of 2012 and 2013, which
+  lowered the entry line of the then lowest grade from 55 points to 53 and to 51, are the
+  library's standing example of a trigger enlarged by decree at no additional premium.
+  Retrieved: yes (Decree text and the 별표 as a 1-page PDF; the amendments on 2027-01-01).
 - **REG-R57** — 소득세법 제59조의4 (보장성보험료 세액공제): the **12% credit on up to
   ₩1,000,000** of premium — a credit, not a deduction — inside which the anchor's ₩67,200
   annual premium sits comfortably. Not modelled. Retrieved: yes.

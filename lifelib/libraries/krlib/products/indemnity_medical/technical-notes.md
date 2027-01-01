@@ -1518,9 +1518,14 @@ by regulatory construction — the five-year grace on rate-adequacy verification
 감독규정 제7-63조제2항제6호가목 meant 4세대 first re-rated in 2025, and it was priced off
 「'16년도 2세대 요율」 to begin with [R12] [REG-R17]. **The model reproduces the published
 2022 loss ratio and then lets the contractual re-rating machinery run; the real book did not
-get to re-rate for four years.** The gap between this projection's +₩118,476 and the line's
-actual −₩1.87조 underwriting result in 2025 [R7] is that four-year freeze, not a difference
-of view about the mechanics.
+get to re-rate for four years.** That freeze explains a part of the gap between this
+projection's +₩118,476 and the line's actual −₩1.87조 underwriting result in 2025 [R7], and not
+the whole of it. With `basis_incr_ge(y)` and `basis_incr_np(y)` held at zero for policy years 2
+to 4, the loss ratio of the first four years is 0.828, 0.834, 0.888 and 0.895 and the ten-year
+`net_cf` is −₩53,346: a loss, but nowhere near the published 111.9% to 115.1%. The rest is
+claims that grew faster than the model's 1.0% and 8.1% a year: between 2022 상반기 and 2024
+상반기, before the first re-rating, the loss ratio went from 97.5% to 154.6% on the 급여 side
+and from 73.0% to 114.2% on the 비급여 side [R12].
 
 Inside that, the loss ratio **saw-tooths downward**: 0.828, 0.793, 0.801, 0.765, 0.729, then
 a jump to 0.846 at the band step, then 0.804, 0.765, 0.727, 0.691. Two forces make the teeth.

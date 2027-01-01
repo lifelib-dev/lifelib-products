@@ -147,8 +147,9 @@ monthly annuities' keys onto this model's.
 
 What jplib's WholeLife module holds that this one does not, and why: the paid-up and
 extended-term options, which the Korean contract writes nowhere (``WholeLife_KR_S``'s
-notes, *감액완납 and 연장정기보험*); the automatic premium loan, which no Korean document
-read shows; the half-yearly and annual premiums, since the contract writes 월납 alone.
+notes, *감액완납 and 연장정기보험*); the automatic premium loan, which in Korea has to be
+asked for and which ``WholeLife_KR_S`` leaves out; the half-yearly and annual premiums,
+since the contract writes 월납 alone.
 """
 import ast
 import dataclasses

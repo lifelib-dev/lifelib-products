@@ -33,12 +33,12 @@ specifies — the 계약자적립액 (*gyeyakja jeongnibaek*, policyholder accou
 less a 해약공제액 capped by the 표준해약공제액 and running off inside seven years; the
 무해지환급형 / 저해지환급형 suppression, the 표준형 comparison twin it multiplies and the
 step at 납입완료; 보험계약대출 as a modelled state; 보험료 납입면제; 감액; 보험나이; the
-14-day 납입최고 and the absence of any 자동대출납입 behind it; and 부활 — applies here
-unchanged unless this document says otherwise. This document also keeps the chassis's
-spelling convention: the *value* is written **해약환급금**, following the regulation and the
-표준약관, while the *forms* keep the supervisor's generic pair 무해지환급형 / 저해지환급형;
-carrier wordings are quoted as they stand, and the CI documents in this set write both
-해지환급금 and 해약환급금 for the same object.
+14-day 납입최고 and the 자동대출납입 behind it, which comes only on request and is not
+modelled; and 부활 — applies here unchanged unless this document says otherwise. This
+document also keeps the chassis's spelling convention: the *value* is written **해약환급금**,
+following the regulation and the 표준약관, while the *forms* keep the supervisor's generic
+pair 무해지환급형 / 저해지환급형; carrier wordings are quoted as they stand, and the CI
+documents in this set write both 해지환급금 and 해약환급금 for the same object.
 
 What is new is **acceleration**: one decrement produces **two payments at two dates**, and
 between them the contract is still in force with a reduced sum assured, a waived premium, a
@@ -453,7 +453,7 @@ this table, and is reproduced because it is the cleanest published statement of 
 | 감액 (sum-assured reduction) | Permitted; the reduced portion is treated as surrendered and pays the corresponding 해약환급금. On a suppressed contract before 납입완료 that is the suppressed value; after a CI event it is the full one | [REG-R25]; chassis mechanic |
 | 중도인출 / 추가납입 | Present on the universal-chassis forms in the set [S1] [S3]; both enter the 기본보험금 definition (− 중도인출금액, + 추가납입보험료) and neither is modelled | [S1 별표1 주7]; scope **[std]** (16) |
 | 연금전환 | Not offered on any retrieved CI 약관 | — |
-| 감액완납 / 연장정기보험 | **Do not appear in any retrieved Korean 약관** and are not features of this product | chassis finding; [unverified] as market features |
+| 감액완납 / 연장정기보험 | **Do not appear in any retrieved Korean 약관, nor in the 표준약관**, and are not features of this product | chassis finding; [REG-R25]; [unverified] as market features |
 | 가지급제도 | Where the insurer cannot settle within the statutory window it must advance up to **50%** of the estimated benefit | [S1 제13조] |
 
 15. The limit (80%) and the rate (예정이율 + 1.5%, so 4.00% at a 2.50% 예정이율) are the
@@ -488,7 +488,7 @@ this table, and is reproduced because it is the cleanest published statement of 
 | Clawback | The chassis's rule — unpaid premiums falling in the suppressed period must be made good before the post-cliff basis applies — is not restated in either CI 약관, and **whether it also gates the CI carve-out is not established** | chassis; here **[unverified]** |
 | 미경과보험료 | Added to the 해약환급금 on termination | [REG-R19 제7-66조제5항](#krlib-reg-r19) |
 | 만기보험금 | None — 보험기간 종신 | [S1] [S3] [S4] |
-| 납입최고(독촉)기간 | **14일 이상**, from the day after the due date; the contract is 해지 the day after it ends. Policy-loan principal and interest are deducted from the 해약환급금 immediately. **There is no 자동대출납입 behind it** — the chassis's negative finding — so Korean lapse is behavioural, not funded | [S1]; 표준약관 [REG-R25 제26조](#krlib-reg-r25); chassis |
+| 납입최고(독촉)기간 | **14일 이상**, from the day after the due date; the contract is 해지 the day after it ends. Policy-loan principal and interest are deducted from the 해약환급금 immediately. **The 자동대출납입 behind it comes only on the policyholder's application** and is not modelled, so lapse here is behavioural, not funded | [S1]; 표준약관 [REG-R25 제25조·제26조](#krlib-reg-r25); chassis |
 | Running on the account | Within the first **3년 (36회 납입)** the 기본보험료 must be paid when due; after that a universal-chassis contract may run on the 월대체보험료 drawn from the 해약환급금 | [S1 제29조] |
 | 부활 (reinstatement) | Within **3년** of termination, provided the 해약환급금 has not been drawn — including where there is none. Fresh 계약 전 알릴 의무; arrears with interest at a company rate **within 평균공시이율 + 1%**; the insurer may decline or restrict on health, occupation or job type | [S1]; [REG-R25 제27조](#krlib-reg-r25) |
 | What 부활 restarts | The **90-day 중대한 암 보장개시일**, the **2-year 자살면책** clock and both contestability clocks — the first two drafted 「계약일(부활(효력회복)일)부터」 | [S1 별표1 주1] [S1 제10조] [REG-R25 제27조](#krlib-reg-r25) |
@@ -1103,11 +1103,14 @@ dispensation**: 감독규정 제7-66조제4항 permits an insurer to pay less th
 별표-14-floored surrender value on a 순수보장성보험 **whose premiums were calculated using a
 최적해지율** — a best-estimate lapse rate [REG-R19]. The permission is conditional on having
 used one, which is why the lapse assumption on this product is a supervisory matter and not
-only an earnings one. Two limits ride on the permission and both bind here: a **변액보험 may
-never use it** (제7-66조제4항제1호), and where the surrender value during the payment period
-is under 50% of an otherwise identical 표준형's, the post-payment value must exceed 50% of
-the 표준형's **and** the post-payment 환급률 must exceed the greater of 100% and the 표준형's
-환급률 [REG-R19] [REG-R28]. The composite's 50% suppression sits exactly at that threshold.
+only an earnings one. Two limits ride on the permission. A **변액보험 may never use it**
+(제7-66조제4항제1호). And a form whose surrender value during the payment period is under 50%
+of an otherwise identical 표준형's may not do both of two things afterwards: pay more than
+50% of the 표준형's value, **and** show a 환급률 above the greater of 100% and the 표준형's
+(제2호) [REG-R19] [REG-R28]. The composite's 50% suppression sits exactly at that threshold,
+so the second limit does not reach it. **Model point 4 is a design from before 2020-11-19**,
+when that limit took effect: at `k = 0.00` it pays nothing during 납입기간 and the whole
+표준형 value from 납입완료, where its 환급률 is 100.67%.
 
 ### The lapse assumption, and why it is not free
 
@@ -1514,11 +1517,12 @@ form: the schedule text was retrieved [REG-R25] but the CI 약관 in the set are
 Korea's **two-limb contestability window** — 2 years claim-free *and* a hard 3-year longstop
 — is worth naming against Japan's single 2-year rule, as is the **2-year** suicide exclusion
 against Japan's 3 and the UK's 1 [S1 제10조]. So is the **14-day** 납입최고: Korean lapse
-timing is far tighter than the one-to-two-month Japanese grace, and there is **no
-자동대출납입 (automatic premium loan)** article in any retrieved Korean 약관 — a conventional
+timing is far tighter than the one-to-two-month Japanese grace, and the **자동대출납입
+(automatic premium loan)** behind it comes only on the policyholder's application and for at
+most one year at a time ([REG-R25 제25조](#krlib-reg-r25)). Without one, a conventional
 Korean contract lapses at the end of a 14-day demand period, and a universal-chassis one runs
 on the 월대체보험료 instead [S1 제29조]. A model that imports the Japanese APL machinery onto
-this chassis would remove a decrement the contract has.
+this chassis would give every policyholder a loan that here has to be asked for.
 
 **Tax.** The premium qualifies for the **보장성보험료 세액공제** on the chassis's terms — a
 12% credit, not a deduction, on premiums up to ₩1,000,000 a year, on the same maturity-value

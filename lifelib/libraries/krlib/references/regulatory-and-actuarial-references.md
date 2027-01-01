@@ -15,7 +15,8 @@ refers to the same entries. Facts stated under an entry that was actually retrie
 from the fetched document; a claim taken from general knowledge, from a search-result summary,
 or from a document that could not be opened is tagged **[unverified]** and is a to-verify item,
 not an established fact. Every failed fetch is disclosed in the entry that needed it and again
-in §7. No URL on this page is fabricated. All URLs accessed **2026-09-03**.
+in §7. No URL on this page is fabricated. All URLs accessed **2026-09-03**, except where an
+entry gives a later date.
 
 **Regulatory architecture in one line:** the **금융위원회** (*Geumnyung-wiwonhoe*, Financial
 Services Commission, FSC) makes the rules and grants the licence, the **금융감독원**
@@ -835,17 +836,28 @@ consists of; the Decree closes the product lists and sets the 100% solvency floo
     "제1항에서 정한 해약환급금 **미만으로 지급할 수 있다**" — may pay less than the
     별표-14-floored value. That is the legal basis of the form: not a contractual gimmick but a
     **regulatory dispensation conditional on having used a best-estimate lapse rate in
-    pricing**. Three exceptions: **제1호 변액보험인 경우** (신설 2020-11-19) — a variable
-    product may never use it; **제2호**, where the surrender value during the payment period is
-    **less than 50% of an otherwise identical 표준형 상품's**, both of 가. the post-payment
-    surrender value **exceeds 50%** of the 표준형's, and 나. the post-payment **환급률**
-    (surrender value over cumulative premiums at each point) **exceeds the greater of 100% and
-    the 표준형's 환급률**, must hold; 제3호 (deleted).
-  - Read carefully, 제2호 is the **환급률 cap**: it permits the deep-discount form only if the
-    post-payment refund ratio clears 100% *and* the standard product's ratio. See [R28] for the
-    FSC's worked example — a 20-year-pay 종신보험 with a 표준형 20-year 환급률 of **97.3%**
-    against a then-current 무해지 환급률 of **134.1%**, the amendment limiting the latter to
-    the former.
+    pricing**. A proviso then takes the permission away in the cases it lists: "다만, 다음 각
+    호의 어느 하나에 해당하는 경우에는 **그러하지 아니하다**". **제1호** (신설 2020-11-19) is
+    **변액보험인 경우** — a variable product may never use the form. **제2호** (신설
+    2020-11-19) is a product that pays **less than 50% of an otherwise identical 표준형
+    상품's** surrender value during the payment period and that afterwards does **both** of two
+    things ("다음 각 목에 **모두** 해당하는 경우"): 가. its surrender value **exceeds 50%** of
+    the 표준형's, and 나. its **환급률** (surrender value over cumulative premiums at each
+    point) **exceeds the greater of 100% and the 표준형's 환급률**. 제3호 is deleted.
+  - **제2호 is the 환급률 cap: 가 and 나 are not conditions to meet, but two things that a deep
+    form may not both do.** A form paying less than half during the payment period is lawful
+    where it pays at most half of the 표준형's value afterwards, or where its 환급률 afterwards
+    stays within the greater of 100% and the 표준형's. A form paying **exactly 50%** or more
+    during the payment period is outside 제2호, and may step up to the whole 표준형 value. See
+    [R28] for the FSC's worked example — a 20-year-pay 종신보험 with a 표준형 20-year 환급률 of
+    **97.3%** against a then-current 무해지 환급률 of **134.1%**, the amendment limiting the
+    latter to the former.
+  - **Which contracts 제2호 reaches (부칙 제2020-51호).** 제2조제1항: products whose 기초서류
+    are first drawn up or changed after the amendment and that go on sale on or after
+    **2020-11-19**. 제3조: except for whole-life death cover and the 간병보험 of 별표 1, an
+    insurer could keep the earlier rule until 2020-12-31. A contract sold before then keeps its
+    own terms, so an in-force book can still hold a deep form that steps up to the whole 표준형
+    value.
   - **제5항** (신설 2022-12-21): "보험회사는 보험계약이 해지되는 경우 해약환급금에 **미경과
     보험료 등을 가산한 금액**을 보험계약자에게 지급하여야 한다."
   - **제7-69조** applies the whole of 제7-65조~제7-68조 to **장기손해보험** (including
@@ -1108,6 +1120,14 @@ consists of; the Decree closes the product lists and sets the 100% solvency floo
     examination, forged certificates or concealment of a pre-application cancer or HIV
     diagnosis: cancellation **within five years of the 보장개시일 and one month of learning of
     the fraud**.
+  - **보험료의 자동대출납입 (제25조)** — the automatic premium loan, and it is **on request**.
+    Until the 납입최고(독촉)기간 of 제26조 runs out the policyholder may apply for it, and the
+    premium is then paid out of a 보험계약대출 of 제33조: "보험계약대출금으로 보험료가 자동으로
+    납입되어 계약은 유효하게 지속됩니다". It stops where loan and interest would exceed the
+    해약환급금 reckoned as if that premium were paid (제2항); it runs for **at most one year**,
+    after which a new application is needed (제3항); and it is undone where the policyholder
+    terminates within one month of the day after the 납입최고기간 ends (제4항). 감액완납 and
+    연장정기보험, by contrast, occur nowhere in the 492 pages.
   - **납입최고 and 해지 (제26조)** — a demand period of **at least 14 days** (7 where the
     policy term is under a year), stating that the contract terminates the day after it ends
     and that **policy-loan principal and interest are immediately deducted from the surrender
@@ -2273,9 +2293,11 @@ leaves the patient to bear, and `LTC_KR_S` pays on a determination that 노인�
 
 - Version: [시행 2026. 5. 12.] (lsiSeq 286011, efYd 20260512); 별표 1 개정 2022-12-20
 - URLs: https://www.law.go.kr/법령/노인장기요양보험법 시행령 ;
-  https://www.law.go.kr/LSW/flDownload.do?gubun=&flSeq=135370071&bylClsCd=110201 ([별표 1])
-- Accessed: 2026-09-03
-- Retrieved: yes (42,367 characters for the Decree; 별표 1 as a 1-page PDF, extracted cleanly)
+  https://www.law.go.kr/LSW/flDownload.do?gubun=&flSeq=135370071&bylClsCd=110201 ([별표 1]) ;
+  https://law.go.kr/LSW/lsRvsDocListP.do?lsId=010526 (the Decree's amendments, 제정·개정문)
+- Accessed: 2026-09-03; the amendments 2027-01-01
+- Retrieved: yes (42,367 characters for the Decree; 별표 1 as a 1-page PDF, extracted cleanly;
+  of the amendments, those of 제7조제1항 were read)
 - **What it establishes — 제7조제1항, the grades, verbatim:**
   > 1. 장기요양 **1등급**: 심신의 기능상태 장애로 일상생활에서 **전적으로** 다른 사람의 도움이
   >    필요한 자로서 **장기요양인정 점수가 95점 이상**인 자
@@ -2292,6 +2314,11 @@ leaves the patient to bear, and `LTC_KR_S` pays on a determination that 노인�
   codes, one Alzheimer code, fourteen cerebrovascular codes, four Parkinson-family codes, plus
   척수성 근위축, 다발경화증, 중풍후유증 and 진전. It is the Korean analogue of Japan's 16
   特定疾病, materially narrower in scope but broader in code coverage.
+- **The bands have moved, by decree alone.** 3등급 was the lowest grade until June 2014, and
+  its entry line was lowered twice: from 55 points to **53** on 2012-07-01 (대통령령 제23867호)
+  and to **51** on 2013-07-01 (제24565호). On 2014-07-01 제25401호 split that grade into
+  today's 3등급 (60 to 75) and 4등급 (51 to 60) and added 5등급, and on 2018-01-01 제28496호
+  added 인지지원등급.
 - **[unverified] and used only in a sensitivity:** the 장기요양인정 **유효기간** of 제8조 —
   base 2 years, extended on a same-grade renewal to 1등급 **5 years**, 2~4등급 **4 years**,
   5등급 and 인지지원등급 **2 years**, effective 2025-07-01 — was read from a **long-term-care
@@ -2634,7 +2661,7 @@ these was located and **could not be extracted**; none is reproduced anywhere in
     손해보험 ₩70.3조 → ₩71.8조) were read from a **search summary**, not from the retrieved
     deck. **[unverified].**
 
-**D. Two corrections, recorded rather than quietly fixed**
+**D. Four corrections, recorded rather than quietly fixed**
 
 23. **`fss.or.kr` is not unreachable.** The cross-product research pass recorded that a plain
     HTTPS request to `https://www.fss.or.kr` returned "Empty reply from server" and that the
@@ -2648,6 +2675,9 @@ these was located and **could not be extracted**; none is reproduced anywhere in
     `fss.or.kr` directly before falling back to a mirror, and should treat the news-sourced
     figures in [R47] as **replaceable with a primary FSS release**, not as the best available
     evidence.
+
+<!-- A new list, so that the page shows these three items by their own numbers. -->
+
 30. **The 참조순보험요율 are not uniformly unpublished, and this page said they were.** The
     cross-product research pass reasoned from the KIDI 보도자료 listing, which carries no
     reference-rate item [R34], and from 감독규정 제1-2조제1호, which defines the rate as one
@@ -2660,6 +2690,21 @@ these was located and **could not be extracted**; none is reproduced anywhere in
     `[std]` a table they can source — and its shape is exactly item 23's: **a negative inferred
     from one channel was generalised to a publisher.** Neither the 경험생명표 finding [R33]
     [R34] nor the life-side finding is disturbed by the correction.
+31. **감독규정 제7-66조제4항제2호 was stated backwards**, in [R19] above and in the documents
+    of whole_life, term_life, ci_insurance, child and cancer. They took 가 and 나 for two
+    conditions that a form paying less than 50% during the payment period has to meet; the
+    article takes the permission away from a product that meets both. The FSC's release says
+    the same [R28], and was recorded as an opposite reading instead of being taken as a reason
+    to read the article's proviso again. Corrected on 2027-01-01, after re-reading the article
+    and its 부칙. No formula and no input rested on the reading. What changes is how three
+    model points are described: whole_life 3 and 10 and ci_insurance 4 are designs that could
+    go on sale only before 2020-11-19.
+32. **The 표준약관 does have an automatic premium loan**, 제25조 [R25]. This page left the
+    article out of its list, and the documents of whole_life and ci_insurance said that no
+    Korean document read for this library had one, while term_life cited the same provision
+    from a carrier's 약관. Corrected on 2027-01-01. The loan is on request and no take-up rate
+    was found, so the models still treat lapse as a behavioural decrement, and now name the
+    loan as a simplification.
 
 **E. The single most consequential unresolved number**
 

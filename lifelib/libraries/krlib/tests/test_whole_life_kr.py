@@ -60,8 +60,8 @@ after it, because each is a way an implementation can look right and be wrong:
 * ``pol_val_pp`` is a 계약자적립액, not a 책임준비금, and never a cash flow;
 * waived premiums count as **paid**, and a waived policy is a state rather than a
   discounted premium;
-* lapse in Korea is **behavioural**, not funded — there is no 자동대출납입 to import from
-  ``jplib``;
+* lapse in Korea is **behavioural**, not funded — the 자동대출납입 comes only on request, so
+  ``jplib``'s automatic one is not to be imported;
 * 감액완납 and 연장정기보험 are not Korean features on the retrieved evidence;
 * a refused claim is not a zero payment; and
 * the 환급률 test and the value test are not the same test.
@@ -1443,10 +1443,12 @@ def test_pitfall_lapse_is_behavioural_not_funded(whole_life):
 
     ``jplib``'s whole life chassis turns on the 自動振替貸付, which advances the premium
     against the surrender value so that lapse there is a **funded** event with a
-    continuation test.  No such provision was found in any retrieved Korean document, so
-    lapse here is a plain behavioural decrement at the end of a 14-day 납입최고기간 — and
-    on a 무해지 form the policyholder receives nothing at all.  A reader arriving from
-    ``jplib`` will reach for the machinery; it must not be there to reach for.
+    continuation test.  The Korean loan, 제25조 of the 생명보험 표준약관, comes only on the
+    policyholder's application, and the model leaves it out as a simplification.  So lapse
+    here is a plain behavioural decrement at the end of a 14-day 납입최고기간 — and on a
+    무해지 form the policyholder receives nothing at all.  A reader arriving from ``jplib``
+    will reach for the machinery; it must not be there to reach for, and the docstring has
+    to say why.
     """
     names = set(whole_life.Projection.cells) | set(whole_life.Projection.refs)
     for stem in ("apl", "furikae", "auto_loan", "prem_loan", "grace", "continuation",
@@ -1459,7 +1461,7 @@ def test_pitfall_lapse_is_behavioural_not_funded(whole_life):
     assert "pols_reinstate" in names
     assert a.reinstate_rate() == 0.0
     doc = flat(whole_life.Projection.doc)
-    assert "자동대출납입" in doc and "unverified" in doc.lower()
+    assert "자동대출납입" in doc and "comes only on request" in doc
 
 
 def test_pitfall_there_is_no_paid_up_or_extended_term_option(whole_life):
@@ -1527,14 +1529,14 @@ def test_pitfall_there_is_no_severe_disability_benefit_to_add(whole_life):
 
 
 def test_pitfall_the_refund_ratio_test_is_not_the_value_test(whole_life):
-    """check_cv_cliff asserts the **value**, never the 환급률 the press release frames.
+    """check_cv_cliff asserts the **value**, never the 환급률 that the supervisor limits.
 
     On model point 3 the 무해지 form's post-완납 환급률 is 1.081135 against the 표준형's
-    0.843286 — above it, because the denominators differ — which satisfies
-    제7-66조제4항제2호 나목 as recorded in the 고시 and contradicts the press-release
-    reading 「전(全) 보험기간 동안 표준형 보험의 환급률 이내로」.  A model that asserts the
-    press-release form fails on a legal design, so neither statement is asserted as a
-    ratio and both are recorded as they stand.
+    0.843286 — above it, because the denominators differ.  감독규정 제7-66조제4항제2호 has
+    ruled that out for products on sale from 2020-11-19, so the point is a design from an
+    older book.  A model that asserted the limit would stop on the contracts such a book
+    still holds, so the check is on the value and the docstring says that the ratio is not
+    asserted.
     """
     nil, twin = whole_life.Projection[3], whole_life.Projection[2]
     assert nil.check_cv_cliff() is True

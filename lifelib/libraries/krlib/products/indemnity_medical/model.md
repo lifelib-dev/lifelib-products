@@ -658,10 +658,13 @@ bound nothing at all — which is said rather than papered over.
 **Two of these are the ones to replace first.** `inject_carve_share` sits on 18.5% of the
 national claim; and the utilisation level is a solve against a *published loss ratio* rather
 than against experience, so it reproduces the market's 2022 result exactly and carries none
-of the 2023–2025 deterioration that ran the generation to **115.1%** by 2025 [R7] [R8]. That
-gap is not a difference of view about the mechanics: it is the five-year grace on
-rate-adequacy verification of 감독규정 제7-63조제2항제6호가목 [R12] [REG-R17], under which
-4세대 first re-rated in 2025. **The model re-rates from year 2; the real book could not.**
+of the 2023–2025 deterioration that ran the generation to **115.1%** by 2025 [R7] [R8]. A part
+of that gap is the five-year grace on rate-adequacy verification of 감독규정
+제7-63조제2항제6호가목 [R12] [REG-R17], under which 4세대 first re-rated in 2025: **the model
+re-rates from year 2; the real book could not.** But with no re-rating in policy years 2 to 4
+the model's fourth year stands at 89.5%, against 76.5% as shipped, so the rest of the gap is
+claims that grew faster than the model's 1.0% and 8.1% a year — see *Reading the shape of the
+result* in `technical-notes.md`.
 
 ## Tests
 

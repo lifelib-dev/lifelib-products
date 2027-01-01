@@ -672,9 +672,10 @@ def cv_form_code():
 def cv_floor_ratio():
     """k: the suppressed form's fraction of the notional 표준형 value after 납입완료.
 
-    **0.50**, the regulatory floor of 감독규정 제7-66조제4항제2호 [REG-R19] [REG-R28].
-    ``Data`` holds it to a number from 0 to 1: a NaN, which :mod:`~.Child_KR_S` read as no
-    floor and paid nothing after 납입완료 with every check True, is refused.
+    **0.50**, the contract's fraction [S2] [S11] and not a regulatory floor: 감독규정
+    제7-66조제4항제2호 sets no minimum [REG-R19] [REG-R28].  ``Data`` holds it to a number
+    from 0 to 1: a NaN, which :mod:`~.Child_KR_S` read as no floor and paid nothing after
+    납입완료 with every check True, is refused.
     """
     return float(data.cv_floor_ratio()[idx])                         # noqa: F821
 
@@ -2927,7 +2928,7 @@ def check_cv_floor_resid(t):
 
     The payable value is never negative [REG-R19 제7-66조제1항제1호]; on a suppressed form it is
     **exactly nil** through the whole 납입기간 [S2]; and after 납입완료 it is at least the
-    form's floor of the notional 표준형 value [REG-R19 제7-66조제4항제2호] [S1].  A value
+    form's floor of the notional 표준형 value, a fraction the contract sets [S2] [S1].  A value
     that is not a number is its own residual, and the floor's ``max`` keeps S's operands
     where they are numbers and the NaN where one is not.
     """
