@@ -200,6 +200,16 @@ VIDEOS = {
     ("jplib", "nursing_care"),
     ("jplib", "individual_annuity"),
     ("jplib", "fx_whole_life"),
+    ("krlib", "whole_life"),
+    ("krlib", "term_life"),
+    ("krlib", "ci_insurance"),
+    ("krlib", "child"),
+    ("krlib", "indemnity_medical"),
+    ("krlib", "cancer"),
+    ("krlib", "long_term_care"),
+    ("krlib", "pension_savings"),
+    ("krlib", "variable_annuity"),
+    ("krlib", "immediate_annuity"),
 }
 
 

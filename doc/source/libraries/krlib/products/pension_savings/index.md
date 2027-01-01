@@ -1,5 +1,15 @@
 # Tax-Qualified Pension Savings (연금저축보험)
 
+This [short video](https://videos.lifelib.io/krlib/pension_savings.mp4)
+explains the product and how `Pension_KR_S` models it.
+
+```{raw} html
+<p><video controls playsinline preload="metadata" width="1920" height="1080"
+  style="width: 100%; height: auto" aria-label="Tax-Qualified Pension Savings (연금저축보험)"
+  poster="https://videos.lifelib.io/krlib/pension_savings.png"
+  src="https://videos.lifelib.io/krlib/pension_savings.mp4"></video></p>
+```
+
 [Product Specification](product-spec.md) defines the representative product and
 [Technical Notes](technical-notes.md) derive its liability cash flow model.
 [Implementation Notes](model.md) explain how `Pension_KR_S` implements those notes and what was
