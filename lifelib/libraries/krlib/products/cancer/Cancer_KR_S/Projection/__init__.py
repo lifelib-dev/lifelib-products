@@ -1809,9 +1809,10 @@ def cv_pp(t):
 
     The caveat worth carrying: on a 순수보장성 cancer contract there is not much 계약자적립액 to
     suppress. The one retrieved illustration shows 환급률 of 0.0% at year 1, 21.6% at year 5
-    and **0.0% at maturity** [S8] -- a pure-protection signature rather than a savings one --
-    so the 환급률 floor of 제7-66조제4항제2호, which requires the post-payment 환급률 to exceed
-    100%, binds **weakly** on a product whose 표준형 환급률 never approaches it [REG-R19].
+    and **0.0% at maturity** [S8] -- a pure-protection signature rather than a savings one.
+    The 환급률 cap of 제7-66조제4항제2호 does not reach the form: it bars paying **more** than
+    half of the 표준형 value after 납입완료 at a 환급률 above 100%, and this form pays exactly
+    half, on a product whose 환급률 never approaches 100% [REG-R19].
     """
     if cv_form() == "pyojun":
         return cv_std_pp(t)

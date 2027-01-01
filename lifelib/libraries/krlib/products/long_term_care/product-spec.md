@@ -190,11 +190,13 @@ Three structural points that a model must not blur, and that the benefit design 
   인지지원등급 (below 45) [REG-R55] [R3] [S2]. A model that treats the six grades as an
   ordered scale and interpolates between them is wrong at exactly the two grades carrying the
   fastest-growing private cover.
-- **인지지원등급 did not exist before 2018-01-01.** It was created to let 경증치매 patients
-  with relatively intact physical function use services, absorbing part of the former 등급외
-  population [R6]. Any experience series crossing that date carries a level shift — and every
-  「1~인지지원등급」 rider in force on that date had its covered population enlarged
-  overnight, at no additional premium [S2] [R6].
+- **The grades move, and only the state moves them.** 인지지원등급 did not exist before
+  2018-01-01: it was created to let 경증치매 patients with relatively intact physical function
+  use services, absorbing part of the former 등급외 population [R6]. 4등급 and 5등급 date from
+  2014-07-01. Before that 3등급 was the lowest grade, and its entry line was lowered from 55
+  points to 53 on 2012-07-01 and to 51 on 2013-07-01 [REG-R55]. Any experience series crossing
+  one of these dates carries a level shift — and any contract in force in 2012 or 2013 that
+  paid from 3등급 had its covered population enlarged overnight, at no additional premium.
 - **The score is not a linear function of anything an underwriter observes.** The mean
   인정점수 of the 271,474 certified decedents studied in [R11] is **82.1 (SD 21.8)** —
   squarely inside 2등급 — decomposed as 신체기능 25.5 of 13–36, 인지기능 4.3 of 0–7,
@@ -954,10 +956,12 @@ Four properties of the public limb belong in a model rather than in a footnote.
   and the successor-body fallback inside the definition itself [S4]. **Both are
   contract-continuity provisions, not repricing provisions.** They keep the contract alive if
   the state abolishes the grades; they do not let the insurer raise the premium if the state
-  loosens them. That asymmetry realised itself in 2018, when the creation of 인지지원등급 out
-  of nothing enlarged the covered population of every 「1~인지지원등급」 rider overnight at no
-  additional premium [R6] [S2]. A `krlib` sensitivity that shifts the grade thresholds is
-  therefore not an academic exercise; it is the product's principal uninsurable risk.
+  loosens them. That asymmetry has been realised twice: the entry line of 3등급, then the
+  lowest grade, was lowered from 55 points to 53 on 2012-07-01 and to 51 on 2013-07-01
+  [REG-R55], and each time any contract in force that paid from 3등급 had its covered
+  population enlarged overnight at no additional premium. A `krlib` sensitivity that shifts the
+  grade thresholds is therefore not an academic exercise; it is the product's principal
+  uninsurable risk.
 
 ### 장기요양진단급여금
 

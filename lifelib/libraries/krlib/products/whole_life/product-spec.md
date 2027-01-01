@@ -167,17 +167,18 @@ Footnotes to [std] rows:
    contract retrieved is a 유니버셜 chassis whose account mechanics belong to `Pension_KR_S`
    and `VA_KR_S` [S5]. The 금리연동형 variant is parameterized, not dropped — see *Riders and
    options*.
-2. **0.50 is the modal factor and the only one that does not trigger the extra statutory
-   conditions.** Observed factors: **30%** at one carrier [S4]; **50%** at three [S1] [S6]
+2. **0.50 is the modal factor, and the deepest that may still step up to the whole 표준형
+   value.** Observed factors: **30%** at one carrier [S4]; **50%** at three [S1] [S6]
    [S7]; a formula on premiums paid at a fourth [S2]; a straight line on premiums paid to
    납입기간 + 3년 at a fifth [S3]; and **0%** — nil throughout the payment period — at a sixth
-   [S8]. 감독규정 제7-66조제4항제2호 attaches two further design conditions only where the
+   [S8]. 감독규정 제7-66조제4항제2호 limits what a form may pay after 납입완료 only where its
    surrender value during 납입기간 is **less than 50%** of an otherwise identical 표준형
-   product's [REG-R19]. A design at exactly 50% therefore sits at the threshold rather than
+   product's [REG-R19]. A design at exactly 50% sits at the threshold rather than
    below it, which is a plausible reason why 50% is the value three independent carriers chose.
    The 0.00 and 0.30 columns are carried in the model point table so the cliff can be seen at
-   all three depths, and the 표준형 column at `k = 1.00` is the comparison twin the contract
-   itself names — see *Contractual mechanics*.
+   all three depths; stepping up to the whole value as they do here, they are designs from
+   before **2020-11-19**, when the limit took effect. The 표준형 column at `k = 1.00` is the
+   comparison twin the contract itself names — see *Contractual mechanics*.
 3. Observed menus: 7 / 10 / 15 / 20년납 and 전기납 [S1]; 20년납 only [S2]; 5 / 7 / 10년납 [S3];
    5 / 7 / 10 / 15 / 20 / 25 / 30년납 and 50 / 55 / 60 / 65 / 70세납 [S4]; 5 / 7 / 10 / 15 /
    20년납 [S6]; 10 / 12 / 15 / 20년납 [S8]; and 3 / 5 / 7 / 10 / 15 / 20년납, 80 / 90세납 and
@@ -268,12 +269,12 @@ Footnotes to [std] rows:
 | Policy loan (보험계약대출) | Available at any time within **80%** of the 해약환급금 net of existing loan principal and interest; **repayable at any time without fee**; principal and interest deducted from any benefit, from the 해약환급금 and immediately on 해지 | [S5 제34조] [S11] [S13] [REG-R25 제33조](#krlib-reg-r25); limit **[std]** (15) |
 | Policy loan rate | **예정이율 + 1.5% = 4.00% p.a.**, compound, and a **vintage** rate: the base is the contract's own 예정이율, so a policy written in a high-rate era carries a high loan rate for life | formula [S9] [S11] [S13]; level **[std]** (15) |
 | Loan on a suppressed form | **None at all during 납입기간 on a 무해지환급형 contract** — there is no value to lend against — and only 80% of the *suppressed* value on a 저해지환급형 one | [R4] [REG-R28] [REG-R25 제33조](#krlib-reg-r25) |
-| Automatic premium loan (자동대출납입) | **Not evidenced in any retrieved Korean document, and not modelled.** The 표준약관 is understood to contain such an article but the retrieved extract does not carry it, and the one full 약관 in the set handles non-payment through a 월대체보험료 mechanism instead | [S5]; **[unverified]**; scope **[std]** (16) |
+| Automatic premium loan (자동대출납입) | **On request, and not modelled.** Until the 납입최고기간 ends, the policyholder may ask for premiums to be paid out of a 보험계약대출 — for at most one year per request, and only while loan and interest stay within the 해약환급금. The one full 약관 in the set is a 유니버셜 contract and handles non-payment through a 월대체보험료 mechanism instead | [REG-R25 제25조](#krlib-reg-r25); [S5]; scope **[std]** (16) |
 | Sum-assured reduction (감액) | Permitted; the reduced portion is **treated as surrendered** and pays the corresponding 해약환급금, on the suppressed basis if made during 납입기간 | [S5 제20조] [REG-R25] |
 | Partial withdrawal (중도인출) and 추가납입 | Belong to the 유니버셜 chassis — 12 withdrawals a 보험년도, a 50% single-withdrawal cap and a residual-account floor — and to an 추가납입특약 on a conventional one. Specified for inheritance by `Pension_KR_S` and `VA_KR_S`; not modelled here | [S1] [S5 제33조]; scope **[std]** (16) |
 | Annuity conversion (연금전환특약) | A **제도성특약** — attachable at no extra premium. The annuity basis (연금사망률, 계약관리비용, 공시이율, 최저보증이율) is the **rider's at conversion**, not the base contract's at issue. Eligibility gates of 7 or 10 years elapsed and age 45–80 appear at one carrier | [S2] [S3] [S6]; tax basis [REG-R58 시행령 제25조제9항·제10항](#krlib-reg-r58) |
 | Persistency bonus (유지보너스) | A 단기납 feature: **10.8% (5년납) / 13.8% (7년납) / 15.0% (10·15년납)** of total 주보험 premiums credited to the 계약자적립액 at 납입완료, with a second 18.5% credit at duration 10 on 5·7년납. Parameterized, **off in the base run** | [S7]; scope **[std]** (17) |
-| Reduced paid-up (감액완납) and extended term (연장정기보험) | **Do not appear in any retrieved Korean 약관 or 상품요약서.** Not offered, not modelled | [S5]; **[unverified]** |
+| Reduced paid-up (감액완납) and extended term (연장정기보험) | **Do not appear in any retrieved Korean 약관 or 상품요약서, nor in the 표준약관.** Not offered, not modelled | [S5] [REG-R25]; as features of the market **[unverified]** |
 | Living-benefit acceleration | One carrier offers a 사망보험금 연금선지급 전환제도 [S7]; another a 생활설계자금 that pays an income by automatically reducing the sum assured [S6]. Both named, both excluded | [S6] [S7]; scope **[std]** (12) |
 
 ### Termination and values
@@ -295,7 +296,7 @@ Footnotes to [std] rows:
 | 미경과보험료 | Added to the 해약환급금 on termination — 「해약환급금에 미경과보험료 등을 가산한 금액을 … 지급하여야 한다」 | [REG-R19 제7-66조제5항](#krlib-reg-r19) |
 | 만기보험금 | **None** | [S1] [S2] [S4] [S8] |
 | Demand period (납입최고 / 독촉) | **14일 이상** from the day after the monthly 계약해당일, extended to the next business day if it would end on a non-business day; the contract is **해지 the day after it ends** | [S5 제25조] [REG-R25 제26조](#krlib-reg-r25) |
-| Lapse (해지) | **Behavioural, not funded.** With no 자동대출납입 in evidence, a Korean contract lapses at the end of a 14-day demand period whatever its cash value | [S5] [REG-R25]; contrast **[std]** (16) |
+| Lapse (해지) | **Behavioural, not funded.** Unless the policyholder has asked for a 자동대출납입, a Korean contract lapses at the end of a 14-day demand period whatever its cash value | [S5] [REG-R25 제25조·제26조](#krlib-reg-r25); scope **[std]** (16) |
 | Loan-driven termination | On 해지 the loan principal and interest are deducted from the 해약환급금 **immediately**, and the demand notice must say so | [S5 제25조·제34조] [REG-R25 제26조](#krlib-reg-r25) |
 | Reinstatement (부활) | Within **3년** of 해지, on fresh 고지 and payment of arrears with interest at a company rate **within 평균공시이율 + 1%**. Available even where the 해약환급금 was **nil** — the 무해지 case is expressly included | [S5 제26조] [REG-R25 제27조](#krlib-reg-r25) |
 | Cooling-off (청약철회) | **15일** from receipt of the 보험증권 and never later than **30일** from the application, whichever comes first; **45일** for a distance sale to a policyholder aged 65 or over. Effective on despatch; premiums returned within 3영업일. Out of scope | [S1] [REG-R25 제17조](#krlib-reg-r25) [REG-R51]; scope **[std]** (18) |
@@ -403,21 +404,19 @@ Footnotes to the [std] rows above, continuing the numbering:
     Small concessions — −0.10%p for insureds aged 65 and over, or on contracts whose 예정이율
     is 5.5% or 7% and above — are real but immaterial to a new-business projection [S11] [S12]
     [S13].
-16. **The single sharpest Korea/Japan difference in this document, and it is a negative
-    finding.** `jplib`'s whole life chassis turns on the 自動振替貸付, which advances the
-    premium against the surrender value at the end of grace and keeps the contract in force, so
-    that lapse there is a *funded* event. **No 자동대출납입 provision was found in any Korean
-    document retrieved in this research pass.** The 생명보험 표준약관 is understood to contain
-    such an article, but the retrieved 별표 15 extract does not carry it [REG-R25] and three
-    independent routes to the standard-form text failed; the one full Korean 약관 in the set
-    handles non-payment through a 월대체보험료 deduction from the account, which is a 유니버셜
-    mechanic and not an APL [S5]. `WholeLife_KR_S` therefore **does not implement an automatic
-    premium loan**, and Korean lapse is modelled as a behavioural decrement acting at the end
-    of a 14-day demand period. The claim that Korea has no APL is **[unverified]** and is the
-    highest-value single item for the next research pass, because if a 표준약관 article is
-    found the lapse mechanics of this chassis change in kind. 중도인출 and 추가납입 are
-    excluded for a different reason: they are evidenced [S1] [S5] but belong to the 유니버셜
-    chassis, which `Pension_KR_S` and `VA_KR_S` inherit and specify.
+16. **Korea has an automatic premium loan, but only on request.** `jplib`'s whole life chassis
+    turns on the 自動振替貸付, which advances the premium against the surrender value at the
+    end of grace and keeps the contract in force, so that lapse there is a *funded* event. The
+    Korean 자동대출납입 is 제25조 of the 생명보험 표준약관 [REG-R25 제25조](#krlib-reg-r25),
+    and the policyholder has to apply for it before the 납입최고기간 runs out; it then lasts
+    for at most one year before a new application is needed. The one full Korean 약관 in the
+    set does not use it: it is a 유니버셜 contract and handles non-payment through a
+    월대체보험료 deduction from the account [S5]. `WholeLife_KR_S` **does not implement an
+    automatic premium loan**, which is a simplification **[std]**: no Korean take-up rate was
+    retrieved, and a loan that needs an application leaves lapse the policyholder's own
+    decision. Lapse is therefore a behavioural decrement acting at the end of a 14-day demand
+    period. 중도인출 and 추가납입 are excluded for a different reason: they belong to the
+    유니버셜 chassis [S1] [S5], which `Pension_KR_S` and `VA_KR_S` inherit and specify.
 17. The 유지보너스 (*yuji boneoseu*) is parameterized and off by default because it is a
     **단기납** feature, not a whole-life one: it appears on 5년납 and 7년납 designs and is the
     thing that produced the 2023–24 refund-ratio competition. Its published rates are 주보험
@@ -697,18 +696,20 @@ The suppressed form is not a contractual gimmick. It is a **regulatory dispensat
 on having priced with a best-estimate lapse rate.** 제7-66조제4항 permits an insurer, for a
 순수보장성보험 or a whole-life 생존연금 "보험료 또는 보험금을 **최적해지율**을 사용하여 산출한
 경우", to pay **less than** the 제1항 value that 별표 14 floors — "제1항에서 정한 해약환급금
-미만으로 지급할 수 있다" [REG-R19]. Three qualifications ride on it:
+미만으로 지급할 수 있다". A proviso then takes the permission away in the cases it lists —
+"다만, 다음 각 호의 어느 하나에 해당하는 경우에는 **그러하지 아니하다**" [REG-R19]:
 
-- **제4항제1호** (신설 2020-11-19) bars the form outright for a **변액보험**, which is why
-  `VA_KR_S` may not use it and must carry a full 별표-14-floored surrender value [REG-R19].
-- **제4항제2호** attaches two further conditions **only where** the surrender value during the
-  payment period is **less than 50%** of an otherwise identical 표준형 product's: 가. the
-  post-payment surrender value must exceed 50% of the 표준형's, and 나. the post-payment 환급률
-  must exceed the greater of 100% and the 표준형's 환급률 [REG-R19].
-- The FSC's own announcement of the amendment, effective **2020-11-19**, describes the same
-  rule in the opposite direction — that such a product must be designed 「전(全) 보험기간 동안
-  표준형 보험의 환급률(기납입보험료대비) 이내로」 — and carries the worked comparison that
-  produced it, on a 종신보험 at 20년납 / 1,000만원 / 남 40세 [R1] [REG-R28]:
+- **제4항제1호** (신설 2020-11-19) is a **변액보험**, which is why `VA_KR_S` may not use the
+  form and must carry a full 별표-14-floored surrender value [REG-R19].
+- **제4항제2호** (신설 2020-11-19) is a product whose surrender value during the payment period
+  is **less than 50%** of an otherwise identical 표준형 product's and which afterwards does
+  **both** of two things: 가. its surrender value exceeds 50% of the 표준형's, and 나. its
+  환급률 exceeds the greater of 100% and the 표준형's 환급률 [REG-R19]. These are not
+  conditions for such a form to meet. They are what it may not both do.
+- The FSC's own announcement of the amendment states the same limit as a design rule — such a
+  product has to be designed 「전(全) 보험기간 동안 표준형 보험의 환급률(기납입보험료대비)
+  이내로」 — and carries the worked comparison that produced it, on a 종신보험 at 20년납 /
+  1,000만원 / 남 40세 [R1] [REG-R28]:
 
   | 구분 | 표준형 | 무해지 (개정 전) | 무해지 (개정 후) |
   |---|---|---|---|
@@ -716,21 +717,31 @@ on having priced with a best-estimate lapse rate.** 제7-66조제4항 permits an
   | 10년 환급률 | 86.5% | 0.0% | 0.0% |
   | 20년 환급률 | 97.3% | **134.1%** | **97.3%** |
 
-  Both statements of the rule are recorded as they stand; the operative article text was read
-  in the 고시 [REG-R19] and the framing sentence in the press release [REG-R28]. **The
-  representative design sits comfortably inside either reading**, because at `k = 0.50` the
-  surrender value during 납입기간 is exactly 50% of the 표준형's — at the threshold of
-  제4항제2호 rather than below it — and after 납입완료 it is identical to the 표준형's.
+  The article is a little wider than that sentence: it lets the 환급률 reach 100% where the
+  표준형's is lower, and it leaves alone a deep form that pays at most half of the 표준형's
+  value afterwards.
 
-The arithmetic of the published grids is consistent with the article as recorded. DB생명's 30%
-design clears both limbs: its post-완납 value equals the 표준형's (so it exceeds 50% of it) and
-its post-완납 환급률 of 116.4% exceeds max(100%, 94.9%) [S4]. KDB생명's nil design satisfies 나
-by construction, since its post-완납 payout is defined as 「이미 납입한 보험료 × max(기준상품
-해약환급률, 100%)」 [S8]. And 하나생명's formula design never falls below 50% of its 일반형's
-value except in the first year, so 제4항제2호 does not bite on it at all [S2]. **The single
-most useful sentence a Korean drafter can carry away is that the deep forms are legal only
-because they clear a post-completion refund test, and the 50% form is legal without having
-to.**
+The limit reaches products whose 기초서류 were drawn up or changed after the amendment and that
+went on sale on or after **2020-11-19** ([REG-R19 부칙 제2020-51호](#krlib-reg-r19)). **The
+representative design is outside it**, because at `k = 0.50` the surrender value during
+납입기간 is exactly 50% of the 표준형's — at the threshold of 제4항제2호 rather than below it —
+so it may step up to the 표준형's whole value at 납입완료.
+
+The published designs fit the article. The 30% design does both things: its post-완납 value
+equals the 표준형's, and its post-완납 환급률 of 116.4% exceeds max(100%, 94.9%) [S4]. Its
+product code, 1607, dates it to July 2016, four years before the limit. The nil design, on sale
+from January 2024, goes exactly as far as the limit allows: its post-완납 payout is 「이미
+납입한 보험료 × max(기준상품 해약환급률, 100%)」 [S8]. The formula design is below half of its
+일반형's value only in the first year, and its 환급률 stays at 100.00% from duration 7, so it
+never does 나 [S2]. **The single most useful sentence a Korean drafter can carry away is that a
+form paying less than half before 납입완료 has to give something up afterwards as well, and the
+50% form does not.**
+
+**Model points 3 and 10 are designs from before the limit.** Both pay less than half during
+납입기간 (`k = 0.00` and `k = 0.30`) and then the whole 표준형 value. Point 3's 환급률 is
+108.1% at 납입완료 against the 표준형's 84.3%, and point 10's passes 100% in policy year 14. No
+such form could go on sale from 2020-11-19, but an in-force book can hold both: about 4 million
+contracts of the suppressed forms had been written by March 2019 [R4] [REG-R28].
 
 One further regulatory consequence of the form sits outside this model and is stated because it
 shapes the insurer's economics. The **해약환급금준비금** (*haeyak hwangeupgeum junbigeum*,
@@ -799,28 +810,36 @@ would end on a non-business day; the contract is **해지 on the day after it en
 electronic notice requires the policyholder's prior consent and a confirmed receipt, failing
 which the insurer must re-notify by post or recorded call [S5 제25조].
 
-**Fourteen days is far shorter than Japan's one to two months, and there is no automatic
-premium loan behind it.** That combination is the sharpest structural difference between this
-chassis and `jplib`'s. In Japan the 自動振替貸付 advances the premium against the surrender
-value at the expiry of grace and the contract continues, so lapse there is a *funded* event and
-a model that applies a lapse rate without first testing the loan condition is modelling a
-decrement the contract does not have. **In Korea, on the evidence retrieved, there is no such
-test.** No 자동대출납입 provision was found in any retrieved 약관 or 상품요약서; the 표준약관
-is understood to contain such an article but the retrieved 별표 15 extract does not carry it
-[REG-R25], and the one full 약관 in the set handles non-payment on a 유니버셜 chassis through a
-월대체보험료 deduction from the account instead [S5 제24조]. The composite therefore models
-lapse as a **behavioural decrement acting at the end of the demand period**, with the loan
-balance settled against whatever surrender value exists — and flags the absence of an APL as
-**[unverified]**, because a 표준약관 article found in a later research pass would change the
-mechanics of this chassis in kind rather than in degree.
+**Fourteen days is far shorter than Japan's one to two months, and the automatic premium loan
+behind it comes only on request.** That combination is the sharpest structural difference
+between this chassis and `jplib`'s. In Japan the 自動振替貸付 advances the premium against the
+surrender value at the expiry of grace and the contract continues, so lapse there is a *funded*
+event and a model that applies a lapse rate without first testing the loan condition is
+modelling a decrement the contract does not have. **In Korea the policyholder has to ask.** The
+자동대출납입 of the 생명보험 표준약관 [REG-R25 제25조](#krlib-reg-r25) works as follows:
 
-The consequence for the suppressed forms is sharp and runs the opposite way to Japan's. In
-Japan the cliff bites through the APL, by shrinking the value the contract can borrow against.
-In Korea there is no such buffer at all: a 무해지 policyholder who misses fourteen days loses
-the contract and receives **nothing**, and the whole of the accumulated value is forfeited to
-the fund. That is the consumer-detriment finding behind the 2019 alert [R4] [REG-R28] and it is
-the reason the lapse assumption on this form became a supervisory matter rather than an
-actuarial one.
+- the policyholder may apply until the 납입최고기간 runs out, and the premium is then paid out
+  of a 보험계약대출;
+- it stops where loan and interest would exceed the 해약환급금 reckoned as if that premium were
+  paid;
+- it lasts at most one year, after which a new application is needed;
+- a policyholder who terminates within one month of the day after the 납입최고기간 ends is paid
+  the 해약환급금 as if the loan had never been made.
+
+The one full 약관 in the set does without it, because a 유니버셜 chassis handles non-payment
+through a 월대체보험료 deduction from the account [S5 제24조]. The composite models
+lapse as a **behavioural decrement acting at the end of the demand period**, with the loan
+balance settled against whatever surrender value exists, and leaves the 자동대출납입 out as a
+simplification **[std]**. No Korean take-up rate was retrieved; a module would need one, and
+the two stopping rules above.
+
+The consequence for the suppressed forms is sharp. In Japan the cliff bites through the APL, by
+shrinking the value the contract can borrow against. On a Korean 무해지 contract there is
+nothing to borrow against during 납입기간, so not even an application helps: a policyholder who
+misses fourteen days loses the contract and receives **nothing**, and the whole of the
+accumulated value is forfeited to the fund. That is the consumer-detriment finding behind the
+2019 alert [R4] [REG-R28] and it is the reason the lapse assumption on this form became a
+supervisory matter rather than an actuarial one.
 
 ### 보험계약대출 as a modelled state
 
@@ -941,14 +960,15 @@ repaid first [S6]. That is a decumulation option built out of partial surrender 
 analogue elsewhere in this repository; it is named and excluded.
 
 **감액완납 (reduced paid-up) and 연장정기보험 (extended term) do not appear in any retrieved
-Korean document.** The 60-article 약관 in the set has no such article — 제20조 offers only
-보험가입금액, 계약자 and 「기타 계약의 내용」 as variables — and every 상품요약서 in the set is
-silent [S5]. Search results describe both as generally available Korean maintenance options,
-but neither was confirmed against a primary document, so both are **[unverified]** as features
-of a Korean 종신보험 and `WholeLife_KR_S` does not model them. This is the clearest case in the
-file where a reader arriving from `jplib` — where 払済保険 and 延長定期保険 are both in the
-約款 — would import a feature Korea has not been shown to have. What Korea offers in that slot,
-and what *is* sourced, is 감액 above and the payment holiday on a 유니버셜 chassis.
+Korean document.** The 60-page 약관 in the set has no such article — 제20조 offers only
+보험가입금액, 계약자 and 「기타 계약의 내용」 as variables — every 상품요약서 in the set is
+silent [S5], and so is the 표준약관 [REG-R25]. Search results describe both as generally
+available Korean maintenance options, but neither was confirmed against a primary document, so
+both are **[unverified]** as features of a Korean 종신보험 and `WholeLife_KR_S` does not model
+them. This is the clearest case in the file where a reader arriving from `jplib` — where
+払済保険 and 延長定期保険 are both in the 約款 — would import a feature Korea has not been
+shown to have. What Korea offers in that slot, and what *is* sourced, is 감액 above and the
+payment holiday on a 유니버셜 chassis.
 
 ### 고지의무, 사기, and the contestability clocks
 
@@ -1089,10 +1109,11 @@ and the medical riders — whose shape belongs to [term life
 [cancer (암보험)](../cancer/product-spec.md) and [indemnity medical
 (실손의료보험)](../indemnity_medical/product-spec.md).
 
-**Not offered, on the evidence retrieved:** 자동대출납입 (automatic premium loan) [unverified];
-감액완납 (reduced paid-up) [unverified]; 연장정기보험 (extended term) [unverified]. Each is a
-feature a reader arriving from `jplib` or `uslib` would assume, and none of the three is
-evidenced by any Korean document read in this research pass [S5].
+**Offered but not modelled:** 자동대출납입 (automatic premium loan), which the policyholder has
+to apply for [REG-R25 제25조](#krlib-reg-r25) (16). **Not offered, on the evidence retrieved:**
+감액완납 (reduced paid-up) [unverified]; 연장정기보험 (extended term) [unverified]. Both are
+features a reader arriving from `jplib` or `uslib` would assume, and neither is evidenced by
+any Korean document read for this library, the 표준약관 included [S5] [REG-R25].
 
 **Scope boundaries at the edge of this chassis.** Three neighbouring shapes are excluded and
 named. **유니버셜 종신보험** is a distinct chassis rather than an option — free premium payment
@@ -1192,10 +1213,11 @@ lapse spike at the bonus date rather than a different benefit [S7] [REG-R27].
     partial surrender [S5] [REG-R25]; and the policy loan rate formula [S9] [S11] [S13]. Those
     are the invariant core of the composite, and every one is a fact a model can rely on
     without a [std] tag.
-13. **What no carrier in the set offers.** 자동대출납입, 감액완납 and 연장정기보험 appear in no
-    retrieved Korean document [S5]. Their absence is stated as a finding rather than an
-    omission, and each is **[unverified]** rather than established, because the 생명보험
-    표준약관 text was not retrieved.
+13. **What no carrier in the set offers.** 감액완납 and 연장정기보험 appear in no retrieved
+    carrier document [S5], and nowhere in the 표준약관 [REG-R25]. Their absence is stated as a
+    finding rather than an omission, and as features of the market both stay **[unverified]**.
+    자동대출납입 is different: no carrier document in the set describes it, but it is a
+    standard provision, 제25조 of the 생명보험 표준약관 [REG-R25 제25조](#krlib-reg-r25).
 
 ---
 

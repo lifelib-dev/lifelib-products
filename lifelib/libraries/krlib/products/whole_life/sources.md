@@ -173,13 +173,14 @@ retrieved** [S5], and it is a 유니버셜 contract rather than a conventional l
   surrender** paying the 해약환급금 attaching to the reduced portion, which is what makes
   `claims_reduction` a benefit column rather than a negative premium; the three-year 부활
   window and the 「해지환급금이 없는 경우를 포함」 parenthesis that makes a 무해지 contract
-  always reinstatable; and — as **negative** evidence — the absence of any 자동대출납입,
-  감액완납 or 연장정기보험 article, which is why all three are [unverified] absences in this
-  library rather than modelled mechanics. **Caveat that must travel with every citation:** this
-  is a **유니버셜** contract, so 제24조's payment holidays and 제25조's 월대체보험료-driven
-  lapse trigger belong to that chassis and not to the conventional level-premium composite. The
-  chassis-independent articles (보험나이, 부활, 감액, 보험계약대출) are used; the rest are
-  labelled where they appear.
+  always reinstatable; and — as **negative** evidence — the absence of any 감액완납 or
+  연장정기보험 article, which is why both are [unverified] absences in this library rather than
+  modelled mechanics. It has no 자동대출납입 article either, but that absence belongs to this
+  chassis and not to the market: the 표준약관 has one, 제25조 [REG-R25]. **Caveat that must
+  travel with every citation:** this is a **유니버셜** contract, so 제24조's payment holidays
+  and 제25조's 월대체보험료-driven lapse trigger belong to that chassis and not to the
+  conventional level-premium composite. The chassis-independent articles (보험나이, 부활, 감액,
+  보험계약대출) are used; the rest are labelled where they appear.
 
 (krlib-whole_life-s6)=
 
@@ -392,10 +393,12 @@ retrieved** [S5], and it is a 유니버셜 contract rather than a conventional l
   must be designed 「전(全) 보험기간 동안 표준형 보험의 환급률(기납입보험료대비) 이내로」; and
   a **worked numeric comparison** on a 종신보험 (20년납, 1,000만원, 남 40세) of 표준형 against
   the 무해지 form before and after the amendment, the post-amendment design showing 62.2%.
-- **What rests on it.** The press release's framing of the 환급률 restriction, which
-  `product-spec.md` records **beside** the 고시's own 제7-66조제4항제2호나목 wording
-  [REG-R19] because the two readings differ and neither is resolved here. `check_cv_cliff()`
-  asserts the **value** test that both readings share and asserts neither ratio form.
+- **What rests on it.** The 환급률 restriction as the supervisor puts it, which
+  `product-spec.md` sets beside the article itself, 제7-66조제4항제2호 [REG-R19]. The two say
+  the same: a form paying less than half during the payment period may not step up to a 환급률
+  above the 표준형's, or above 100% where the 표준형's is lower. `check_cv_cliff()` asserts a
+  **value** test and not this ratio, because model points 3 and 10 are designs from before the
+  amendment.
 
 (krlib-whole_life-r2)=
 
@@ -598,8 +601,9 @@ frozen**; it is not this page's R-numbering. Research provenance for those entri
 - **REG-R19** — 감독규정 제7-66조·제7-67조·제7-69조·제7-70조, 해약환급금: the identity
   「계약자적립액에서 … 해약공제액을 공제하여 계산한 금액 이상」, the **해약공제기간 capped at
   seven years** (제1항제2호), 해약공제액 = the 별표 14 표준해약공제액 (제1항제3호), the zero
-  floor 「이를 영(零)으로 처리한다」, and 제4항제2호나목's post-완납 환급률 condition.
-  Retrieved: yes (the 해약환급금 formula display and two tables render as images).
+  floor 「이를 영(零)으로 처리한다」, and 제4항제2호's limit on the post-완납 환급률 of a form
+  that pays less than half before, in force from 2020-11-19. Retrieved: yes (the 해약환급금
+  formula display and two tables render as images).
 - **REG-R20** — 감독규정 **[별표 14] 표준해약공제액**: `연납순보험료 × 5% × 해약공제계수 +
   보험가입금액 × 10/1000`, with all seven notes, including the 보험기간-capped-at-20
   해약공제계수 and the **20년납 recomputation** of the 연납순보험료. The single most
@@ -618,7 +622,8 @@ frozen**; it is not this page's R-numbering. Research provenance for those entri
   the three-month weighted moving average and the 조정률. Retrieved: yes (two weight formulas
   render as images).
 - **REG-R25** — 시행세칙 **[별표 15] 표준약관**, 492 pp.: **보험나이 제21조** and its six-month
-  rule; 청약철회 제17조; 부활 제27조; 해지 제26조; 보험계약대출 제33조; and the 장해분류표 that
+  rule; 청약철회 제17조; **보험료의 자동대출납입 제25조**, the automatic premium loan on
+  request; 해지 제26조; 부활 제27조; 보험계약대출 제33조; and the 장해분류표 that
   defines the **50% 장해지급률** waiver trigger. Retrieved: yes.
 - **REG-R26** — 시행세칙 **[별표 22] (K-ICS 지급여력) and [별표 24] (보증준비금)**.
   **Retrieved: no.** The **대량해지위험 shock, including the 고환급형 test**, is therefore
@@ -631,8 +636,8 @@ frozen**; it is not this page's R-numbering. Research provenance for those entri
   계리가정 가이드라인」 HWP attachment was **not** converted, so the guideline's functional
   form is [unverified]).
 - **REG-R28** — 무(저)해지환급금 보험 상품구조 개선 (2020 입법예고 and 개정), with the FSS
-  소비자경보 (2019): the definition of the form, the market count, and the 「전(全) 보험기간
-  동안 표준형 보험의 환급률 이내로」 framing recorded beside the 고시's own wording. Retrieved:
+  소비자경보 (2019): the definition of the form, the market count, and the limit on the 환급률
+  in the supervisor's words, 「전(全) 보험기간 동안 표준형 보험의 환급률 이내로」. Retrieved:
   yes.
 - **REG-R29** — 금융위원회, 사업비·모집수수료 개편 (2019-08-01): the 표준해약공제액 stated as a
   multiple of the monthly premium — **보장성보험 13배** — used here only as a cross-check on
@@ -699,9 +704,9 @@ point, usually both.
 
 The gaps register in the research file is not summarised here and should be read before this
 product's numbers are relied on. Its load-bearing items, in order of how much they would
-change: **no 자동대출납입 article was found in any retrieved Korean document**, so the absence
-of a funded-lapse mechanic on this chassis is [unverified] and finding one would change the
-chassis in kind; **별표 22 was not retrieved** [REG-R26], so the K-ICS 대량해지 shock is
+change: **no 자동대출납입 article was found in any retrieved Korean document** — an item since
+closed, because 제25조 of the 생명보험 표준약관 is one [REG-R25], and what is still missing is
+a take-up rate; **별표 22 was not retrieved** [REG-R26], so the K-ICS 대량해지 shock is
 second-hand; **no conventional level-premium 종신보험 약관 was retrieved** — the only full 약관
 in the set is a 유니버셜 contract [S5] — which is the highest-value single document for the
 next research pass; **no Korean expense rate as a percentage of premium was obtained from any

@@ -226,13 +226,16 @@ between is an interpolation the contract does not have. `check_cv_cliff()` asser
 together with the equality of the suppressed and 표준형 values from 납입완료 and the fact that
 the payable value never exceeds the twin's.
 
-That is the **value** test and deliberately not the **환급률** test. 감독규정
-제7-66조제4항제2호나목 conditions the deepest designs on their post-완납 refund *ratio*
-exceeding the greater of 100% and the 표준형's [REG-R19], while the FSC's own announcement of
-the same amendment frames it the other way — 「전(全) 보험기간 동안 표준형 보험의 환급률
-이내로」 [REG-R28]. On model point 3 the 무해지 form's post-완납 환급률 is **1.081135** against
-the 표준형's **0.843286**: legal on the 고시 reading, and outside the press release's. Both
-statements are recorded in `product-spec.md` as they stand and neither is asserted here.
+That is the **value** test and deliberately not the **환급률** test, because the two can
+disagree: the suppressed form's premiums are lower, so a value that is never above the 표준형's
+makes a ratio that is above it after 납입완료. The ratio is what the supervisor limits. Since
+**2020-11-19** a form paying less than half of the 표준형's value during 납입기간 may not step
+up to more than half of it at a 환급률 above the greater of 100% and the 표준형's (감독규정
+제7-66조제4항제2호) [REG-R19] [REG-R28]. The anchor pays exactly half, so the limit does not
+reach it. **Model points 3 and 10 are designs from before the limit**: point 3's 환급률 at
+납입완료 is **1.081135** against the 표준형's **0.843286**, and point 10's passes 1 in policy
+year 14. An in-force book can hold such contracts and the model has to run them, so the limit
+is set out in `product-spec.md` and not asserted here.
 
 **The step is not a surrender-charge effect.** 감독규정 제7-66조제1항제2호 caps the
 해약공제기간 at seven years [REG-R19], so on the anchor's 20년납 contract `surr_chg_pp` is
@@ -294,15 +297,15 @@ accrues monthly.
 
 ## Lapse is behavioural, and the vector is the argument
 
-**No 자동대출납입 was found in any Korean document read for this library.** `jplib`'s whole
-life chassis turns on the 自動振替貸付, which advances the premium against the surrender value
-at the end of grace so that lapse there is a *funded* event. In Korea, on the evidence
-retrieved, there is no such test: a policyholder who misses a 14-day 납입최고기간 loses the
-contract whatever its cash value, and on a 무해지 form receives nothing at all [S5 제25조]
-[REG-R25 제26조](#krlib-reg-r25). That absence is **[unverified]** rather than established — the 생명보험
-표준약관 is understood to contain such an article and the retrieved 별표 15 extract does not
-carry it — and it is the single highest-value item for a later research pass, because finding
-one would change this chassis in kind rather than in degree.
+**The Korean automatic premium loan comes only on request.** `jplib`'s whole life chassis turns
+on the 自動振替貸付, which advances the premium against the surrender value at the end of grace
+so that lapse there is a *funded* event. The 자동대출납입 of the 생명보험 표준약관 needs an
+application before the 14-day 납입최고기간 ends, and lasts for at most one year
+[REG-R25 제25조](#krlib-reg-r25). Without an application, a policyholder who misses the
+납입최고기간 loses the contract whatever its cash value, and on a 무해지 form receives nothing
+at all [S5 제25조] [REG-R25 제26조](#krlib-reg-r25). The model leaves the loan out **[std]**:
+no Korean take-up rate was retrieved, and a loan that has to be asked for leaves lapse the
+policyholder's own decision.
 
 So lapse is a plain decrement, and which vector it runs on is a supervisory question.
 `lapse_table.csv` holds two bases as three parameters each, rather than a rate per policy
@@ -484,10 +487,11 @@ experience assumption.
 
 Two things are deliberately **not** modelled and are named so a reader does not assume them.
 **감액완납 and 연장정기보험** appear in no retrieved Korean document — neither in the only full
-약관 in the set nor in any 상품요약서 [S5] — and are **[unverified]** rather than established;
-a reader arriving from `jplib`, where 払済保険 and 延長定期保険 are both in the 約款, will
-reach for them and should not. And the **해약환급금준비금**, the IFRS 17 CSM and the K-ICS
-요구자본 consume `result_cf()` rather than living inside it.
+약관 in the set nor in any 상품요약서 [S5] nor in the 표준약관 [REG-R25] — and are
+**[unverified]** rather than established; a reader arriving from `jplib`, where 払済保険 and
+延長定期保険 are both in the 約款, will reach for them and should not. And the
+**해약환급금준비금**, the IFRS 17 CSM and the K-ICS 요구자본 consume `result_cf()` rather than
+living inside it.
 
 ## Inputs are external files
 

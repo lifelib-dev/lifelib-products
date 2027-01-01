@@ -814,7 +814,7 @@ the shipped anchor cell does.
 | Surrender-value form, base | **표준형** — 해약환급금 = 순보험료식 계약자적립액 less the 해약공제액, floored at zero | [S2]; [S1]; [REG-R19 제7-66조제1항제1호](#krlib-reg-r19); **[std]** (12) |
 | Surrender-value form, switch | **해약환급금 미지급형**: **0%** during the 납입기간, **50% of the 표준형 value** afterwards | [S2] [S11]; **[std]** (29) |
 | Legal basis of the suppressed form | 감독규정 제7-66조제4항 — a 순수보장성보험 priced with a **최적해지율** may pay less than the [별표 14]-floored value. A regulatory dispensation conditional on having used a best-estimate lapse rate in pricing, not a contractual device | [REG-R19]; [REG-R28] |
-| 환급률 constraint on the suppressed form | Both the post-payment value must exceed **50%** of the 표준형's and the post-payment 환급률 must exceed the greater of **100%** and the 표준형's 환급률 | [REG-R19 제7-66조제4항제2호](#krlib-reg-r19); [REG-R28] |
+| 환급률 constraint on the suppressed form | A form that pays under **50%** of the 표준형's value during the payment period may not do both of two things afterwards: pay more than 50% of that value, **and** show a 환급률 above the greater of **100%** and the 표준형's. This form pays exactly 50% afterwards, so the constraint does not reach it | [REG-R19 제7-66조제4항제2호](#krlib-reg-r19); [REG-R28] |
 | The comparison 표준형 | A **synthetic product**: 「3형과 동일한 보장내용으로 **해지율을 적용하지 않은** 상품이며, 비교안내를 위한 종목으로 **실제로 판매하지 않음**」 | [S3]; [S1]; **[std]** (29) |
 | 해약공제액 | The **표준해약공제액** of 감독규정 [별표 14] | [REG-R20]; **[std]** (30) |
 | 해약공제기간 | The 보험료 납입기간 or the 신계약비 부가기간, **capped at 7 years** | [REG-R19 제7-66조제1항제2호](#krlib-reg-r19) |
@@ -1583,13 +1583,16 @@ at the 기준연령 요건 [REG-R21]. 제7-70조 applies the whole regime to 제
 
 **The 무해지 form.** 제7-66조제4항 permits a 순수보장성보험 priced with a **최적해지율** to pay
 less than the [별표 14]-floored value — a regulatory dispensation conditional on having used a
-best-estimate lapse rate, not a contractual device — subject to 제2호's twin test that the
-post-payment value exceed 50% of the 표준형's **and** the post-payment 환급률 exceed the
-greater of 100% and the 표준형's [REG-R19]. The 2020 amendment inserting that test was
-calibrated on a worked example in which a 표준형 20-year 환급률 of 97.3% stood against a 무해지
-환급률 of 134.1% [REG-R28]. The FSS's 2019 consumer alert adds two operational facts this
-document uses: the form is a **보장성보험 and unsuitable as savings**, and **a 무해지 contract
-cannot support a policy loan during the payment period** [REG-R28] [REG-R25 제33조](#krlib-reg-r25).
+best-estimate lapse rate, not a contractual device. 제2호 takes it away from a form that pays
+under half of the 표준형's value during the payment period and afterwards does both of two
+things: pays more than half of it, **and** shows a 환급률 above the greater of 100% and the
+표준형's [REG-R19]. Neither suppressed form here does the first. The 미지급형 pays exactly 50%
+[S2] [S11], and the ladder of the 미지급형Ⅲ stops at 50% [S1]. The 2020 amendment inserting
+that limit was calibrated on a worked example in which a 표준형 20-year 환급률 of 97.3% stood
+against a 무해지 환급률 of 134.1% [REG-R28]. The FSS's 2019 consumer alert adds two operational
+facts this document uses: the form is a **보장성보험 and unsuitable as savings**, and **a
+무해지 contract cannot support a policy loan during the payment period** [REG-R28]
+[REG-R25 제33조](#krlib-reg-r25).
 
 **The lapse assumption.** The 2024-11-07 계리가정 guideline is why a `[std]` lapse vector on
 this product is defensible at all. It names the **로그-선형 모형** converging to **0.1%** at

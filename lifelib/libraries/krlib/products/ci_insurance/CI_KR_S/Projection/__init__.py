@@ -542,7 +542,9 @@ def cv_floor_ratio():
     The suppression is a **regulatory dispensation** rather than a contractual gimmick:
     감독규정 제7-66조제4항 permits an insurer to pay less than the 별표-14 floor only where
     the premium was calculated on a 최적해지율, which is why the lapse assumption on this
-    product is a supervisory matter [REG-R19] [REG-R27].
+    product is a supervisory matter [REG-R19] [REG-R27].  Model point 4, at 0.00, pays
+    nothing during 납입기간 and the whole 표준형 value from 납입완료: 제4항제2호 has barred
+    that for products on sale from 2020-11-19, so the point is a design from an older book.
     """
     k = float(model_point()["cv_floor_ratio"])
     if not 0.0 <= k <= 1.0:
@@ -2011,11 +2013,12 @@ def premiums(t):
     nothing either.  Zero from ``t = prem_period_mths()``; **nothing else about the
     contract stops there.**
 
-    There is no 자동대출납입 behind the 납입최고 in any retrieved Korean 약관 — a
-    conventional Korean contract is 해지 the day after a 14-day demand period ends
-    [REG-R25 제26조] — so Korean lapse is behavioural rather than funded, and a model that
-    imported the Japanese automatic-premium-loan machinery onto this chassis would remove a
-    decrement the contract has.
+    The 자동대출납입 behind the 납입최고 has to be applied for [REG-R25 제25조], and the
+    model leaves it out, as the chassis does **[std]**.  Without one, a conventional Korean
+    contract is 해지 the day after a 14-day demand period ends [REG-R25 제26조], so lapse is
+    behavioural rather than funded, and a model that imported the Japanese
+    automatic-premium-loan machinery onto this chassis would give every policyholder a loan
+    that here has to be asked for.
     """
     return premium_mth_pp() * pols_if_pay(t)
 

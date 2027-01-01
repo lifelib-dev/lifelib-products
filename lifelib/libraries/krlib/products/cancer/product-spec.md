@@ -660,7 +660,7 @@ the shipped anchor cell does.
 |---|---|---|
 | Surrender value form | **해약환급금 미지급형**: **0%** during the 납입기간, **50% of the 표준형 value** afterwards. A **전기납** contract on this form has no surrender value at any duration | [S3 제41조제2항]; [REG-R19 제7-66조제4항](#krlib-reg-r19); **[std]** (29) |
 | Legal basis of the form | 감독규정 제7-66조제4항 — a 순수보장성보험 priced with a **최적해지율** may pay less than the 별표-14-floored value. Not a contractual gimmick: a regulatory dispensation conditional on having used a best-estimate lapse rate in pricing | [REG-R19]; [REG-R28] |
-| 환급률 constraint | Where the payment-period value is under 50% of the 표준형's, both the post-payment value must exceed 50% of the 표준형's **and** the post-payment 환급률 must exceed the greater of 100% and the 표준형's 환급률 | [REG-R19 제7-66조제4항제2호](#krlib-reg-r19); [REG-R28] |
+| 환급률 constraint | A form that pays under 50% of the 표준형's value during the payment period may not do both of two things afterwards: pay more than 50% of that value, **and** show a 환급률 above the greater of 100% and the 표준형's. This form pays exactly 50% afterwards, so the constraint does not reach it | [REG-R19 제7-66조제4항제2호](#krlib-reg-r19); [REG-R28] |
 | Underlying calculation | 해약환급금 = max(계약자적립액 − 해약공제액, **0**); the negative case is floored at zero, not carried | [REG-R19 제7-66조제1항제1호](#krlib-reg-r19) |
 | 해약공제액 | The **표준해약공제액** of 감독규정 [별표 14] | [REG-R20]; **[std]** (30) |
 | 해약공제기간 | The 납입기간 or the 신계약비 부가기간, **capped at 7 years** | [REG-R19 제7-66조제1항제2호](#krlib-reg-r19) |
@@ -706,11 +706,11 @@ the shipped anchor cell does.
     nil**, a pure-protection signature rather than a savings one, and the **환급률 falls as the
     plan gets richer**, which is what a fixed 해약공제액 does when spread over a larger
     premium. So the 무해지 form removes a small number here where on `WholeLife_KR_S` it
-    removes a large one, and the 환급률 cap of 제7-66조제4항제2호 — which requires the
-    post-payment 환급률 to exceed 100% — binds **weakly** on a product whose 표준형 환급률
-    never approaches 100% at any duration [S8] [REG-R19]. How the exact-50% wording of [S3] and
-    the "must exceed 50%" wording of 제7-66조제4항제2호가목 interact was not resolvable from
-    the retrieved documents and is [unverified].
+    removes a large one. The 환급률 cap of 제7-66조제4항제2호 **does not reach it**: the cap
+    stops a form that pays less than half before 납입완료 from paying *more* than half of the
+    표준형's value afterwards at a 환급률 above the greater of 100% and the 표준형's, and [S3]
+    pays exactly 50% [REG-R19]. Even the whole value would stay within the cap on a product
+    whose 환급률 never approaches 100% at any duration [S8].
 30. **The 표준해약공제액, computed for this product.** [별표 14] states the cap as a formula
     and every input comes from a different note [REG-R20]:
 

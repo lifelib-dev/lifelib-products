@@ -499,14 +499,13 @@ restating it, and each pointer states what it inherits and where it deviates:
   renewing-term problem and differ in two ways worth carrying: Korea has **no analogue of the
   高度障害保険金**, so there is no competing benefit on one sum assured, and the model points
   and the table are on one age basis, so no age-basis shift is applied anywhere.
-  `WholeLife_KR_S` states the same kind of absence: **no 자동대출납입 was found in any Korean
-  document read for this library**, so lapse here is a plain behavioural decrement where
-  jplib's whole life chassis makes it a *funded* event — and that absence is tagged
-  [unverified] rather than asserted, because it is the single highest-value item for a later
-  research pass. `Immediate_KR_S` and frlib's [rente
-  viagère](../frlib/products/rente_viagere/index.md) take opposite postures on improvement: the
-  French tables are generational and an improvement factor would double-count, the Korean table
-  is a period construction on undated anchors and **must not acquire one**.
+  `WholeLife_KR_S` has a difference of another kind: **Korea's automatic premium loan, the
+  자동대출납입, has to be applied for** [REG-R25], so lapse here is a plain behavioural
+  decrement where jplib's whole life chassis makes it a *funded* event, and the model leaves
+  the loan out as a [std] simplification. `Immediate_KR_S` and frlib's
+  [rente viagère](../frlib/products/rente_viagere/index.md) take opposite postures on
+  improvement: the French tables are generational and an improvement factor would double-count,
+  the Korean table is a period construction on undated anchors and **must not acquire one**.
 
 ## How to use the library
 
@@ -761,11 +760,11 @@ Aggregated from the per-product research; each product's documents carry the ful
   profit. And `Medical_KR_S`'s utilisation level is solved against a *published 2022 loss
   ratio*, so it reproduces that result exactly and carries none of the deterioration that
   followed — the model re-rates from year 2 and the real book, under the five-year grace on
-  rate-adequacy verification, could not.
+  rate-adequacy verification, could not, and the real claims outgrew the model's two trends.
 - **[unverified] items remain wherever a claim could not be corroborated by a retrieved
-  document**, and each sits at the point of use rather than in a list: the absence of a Korean
-  自動振替貸付 analogue on the whole life chassis; whether the 감액완납 and 연장정기보험
-  options a jplib reader will reach for exist in a Korean 약관 at all; the size of the safety
+  document**, and each sits at the point of use rather than in a list: whether the
+  감액완납 and 연장정기보험 options a jplib reader will reach for exist in a Korean
+  약관 at all, when the 표준약관 has neither [REG-R25]; the size of the safety
   loading inside a 참조순보험요율; the operative text of 소득세법 시행령 제187조의2, on which
   the 3.3% 종신계약 withholding rate depends; and the 지방세법 grossing-up behind the 13.2% and
   16.5% 연금저축 tax credit rates, which is arithmetic on a verified base.

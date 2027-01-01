@@ -410,7 +410,7 @@ which is a regulatory fact and not a design choice [R9] [R10].
 | 주산기질환 입원일당 | Continuous stay of **4 days or more**, **3일 초과 1일당**, **1회 입원당 120일 한도** | [S8]; [S1] |
 | Death of the insured | No 사망보험금 below 만 15세; the **계약자적립액 + 미경과보험료** is paid and the contract ends | [R7]; [REG-R50 제732조·제736조](#krlib-reg-r50); [REG-R17 제7-63조제1항제1호](#krlib-reg-r17); [REG-R25 제22조](#krlib-reg-r25); [REG-R19 제7-66조제5항](#krlib-reg-r19) |
 | 해약환급금 formula | 「**순보험료식 계약자적립액에서 해약공제액을 공제한 금액**」, floored at zero | [S2]; [S1]; [REG-R19 제7-66조제1항제1호](#krlib-reg-r19) |
-| 미지급형 floor | **0%** during the 납입기간, **50% of the 표준형 value** afterwards | [S2] [S11]; [REG-R19 제7-66조제4항제2호](#krlib-reg-r19) |
+| 미지급형 value | **0%** during the 납입기간, **50% of the 표준형 value** afterwards | [S2] [S11]; permitted by [REG-R19 제7-66조제4항](#krlib-reg-r19) |
 | The 표준형 comparator is synthetic | 「해지율을 적용하지 않은 상품이며, 비교안내를 위한 종목으로 **실제로 판매하지 않음**」 | [S3]; [S1] |
 | 납입최고 (grace) | **At least 14 days**; operated as a calendar-month window | [REG-R25 제26조](#krlib-reg-r25); [S8] |
 | 부활 | Within **3 years** where no surrender value has been taken, subject to fresh underwriting; waiting periods re-run from the 부활일 | [S8]; [S3]; [REG-R25 제27조](#krlib-reg-r25) |

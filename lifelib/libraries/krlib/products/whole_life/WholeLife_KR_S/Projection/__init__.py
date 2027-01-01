@@ -231,15 +231,14 @@ happens, which is why one shipped model point is written that way.
 
 .. rubric:: Lapse is behavioural, and the lapse vector is the whole argument
 
-**No 자동대출납입 was found in any Korean document read for this library.** ``jplib``'s
-whole life chassis turns on the 自動振替貸付, which advances the premium against the
-surrender value at the end of grace and keeps the contract in force, so that lapse there is
-a *funded* event. In Korea, on the evidence retrieved, there is no such test: a policyholder
-who misses a 14-day 납입최고기간 loses the contract whatever its cash value, and on a
-무해지 form receives nothing at all. That absence is **[unverified]** rather than
-established — the 생명보험 표준약관 is understood to contain such an article and the
-retrieved 별표 15 extract does not carry it — and it is the single highest-value item for a
-later research pass, because finding one would change this chassis in kind.
+**The Korean automatic premium loan comes only on request.** ``jplib``'s whole life chassis
+turns on the 自動振替貸付, which advances the premium against the surrender value at the end
+of grace and keeps the contract in force, so that lapse there is a *funded* event. The
+자동대출납입 of the 생명보험 표준약관 needs an application before the 14-day 납입최고기간
+ends, and lasts for at most one year [REG-R25 제25조]. Without an application, a policyholder
+who misses the 납입최고기간 loses the contract whatever its cash value, and on a 무해지 form
+receives nothing at all. The model leaves the loan out **[std]**: no Korean take-up rate was
+retrieved, and a loan that has to be asked for leaves lapse the policyholder's own decision.
 
 So lapse is a behavioural decrement, and which vector it runs on is a supervisory question.
 :func:`lapse_rate` reads ``lapse_table.csv`` by basis. ``loglinear`` is the FSS 원칙모형 of
@@ -465,10 +464,11 @@ def cv_floor_ratio():
     A **multiplier on one common policy value**, not a second reserve basis: from 납입완료
     the suppressed and the 표준형 surrender values are identical to the won in every
     published grid [S1] [S4] [S6].  0.50 is the composite because it is the modal factor —
-    three carriers — and because 감독규정 제7-66조제4항제2호 attaches two further design
-    conditions only where the value during 납입기간 falls **below** 50% of the 표준형's, so a
-    design at exactly 50% sits at the threshold rather than under it [REG-R19].  The 0.30
-    and 0.00 columns are shipped so the cliff can be seen at all three depths.
+    three carriers — and because 감독규정 제7-66조제4항제2호 limits the 환급률 after 납입완료
+    only where the value during 납입기간 falls **below** 50% of the 표준형's, so a design at
+    exactly 50% sits at the threshold rather than under it [REG-R19].  The 0.30 and 0.00
+    columns are shipped so the cliff can be seen at all three depths; stepping up to the
+    whole value, they are designs from before 2020-11-19, when the limit took effect.
     """
     k = float(model_point()["cv_floor_ratio"])
     if not 0.0 <= k <= 1.0:
@@ -1220,8 +1220,9 @@ def cum_prem_pp(d):
     An anniversary quantity, like the surrender value it is the denominator of: the premium
     of policy year ``d`` — the period ``d - 1`` — is the last one included.  The denominator
     of the **환급률**, which is the number the product is sold on and the number the
-    supervisor regulates: 감독규정 제7-66조제4항제2호나목 conditions the deepest suppressed
-    designs on their post-완납 환급률 exceeding the greater of 100% and the 표준형's [REG-R19].
+    supervisor regulates: since 2020-11-19, 감독규정 제7-66조제4항제2호 bars a form paying
+    less than half during 납입기간 from paying more than half of the 표준형's value afterwards
+    at a 환급률 above the greater of 100% and the 표준형's [REG-R19].
     """
     if d <= 0:
         return 0.0
@@ -1850,14 +1851,16 @@ def check_cv_cliff():
     [S6]; and the payable **value** never exceeds the 표준형 twin's at any duration, which
     is what ``k <= 1`` on one common policy value means.
 
-    That is the value test and not the **환급률** test.  감독규정 제7-66조제4항제2호나목
-    conditions the deepest designs on their post-완납 refund *ratio* exceeding the greater of
-    100% and the 표준형's [REG-R19], while the FSC's own announcement of the same amendment
-    frames it the other way — 「전(全) 보험기간 동안 표준형 보험의 환급률 이내로」 [REG-R28].
-    The two readings differ because the denominators differ: the suppressed form's premiums
-    are lower, so a value that is never above the 표준형's produces a ratio that is always
-    above it after 납입완료.  Both statements are recorded in ``product-spec.md`` as they
-    stand and neither is asserted here as a ratio.
+    That is the value test and not the **환급률** test, and the two can disagree: the
+    suppressed form's premiums are lower, so a value that is never above the 표준형's
+    produces a ratio that is always above it after 납입완료.  The ratio is what the
+    supervisor limits.  감독규정 제7-66조제4항제2호 caps it at the greater of 100% and the
+    표준형's for a form that pays less than half during 납입기간 and more than half after it
+    [REG-R19], and the FSC's own announcement puts the limit as 「전(全) 보험기간 동안 표준형
+    보험의 환급률 이내로」 [REG-R28].  Both texts are set out in ``product-spec.md`` and
+    neither is asserted here as a ratio, because the limit applies to products on sale from
+    2020-11-19 and an in-force book holds older ones: model points 3 and 10 are two such
+    designs.
     """
     tol = val_tol * max(sum_assured(), 1.0)                          # noqa: F821
     ok = all(abs(check_cv_cliff_resid(d)) <= tol

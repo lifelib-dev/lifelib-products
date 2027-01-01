@@ -300,10 +300,13 @@ condition attached to it is what makes the lapse vector a first-class model inpu
 제7-66조제4항 permits an insurer to pay **less than** the 제1항 value that 별표 14 floors
 only where the premium or benefit was computed 「**최적해지율**을 사용하여」 — using a
 best-estimate lapse rate [REG-R19]. 제4항제1호 bars the form outright for a 변액보험 (so
-`VA_KR_S` may not use it), and 제4항제2호 attaches two further conditions **only where** the
+`VA_KR_S` may not use it). 제4항제2호, in force from 2020-11-19, bars a product whose
 surrender value during 납입기간 is **less than 50%** of an otherwise identical 표준형
-product's [REG-R19]. **The anchor sits exactly at that threshold and not below it**, which
-is the most likely reason three independent carriers chose 50% [S1] [S6] [S7].
+product's from stepping up afterwards to more than half of the 표준형's value at a 환급률 above
+the greater of 100% and the 표준형's [REG-R19]. **The anchor sits exactly at that threshold and
+not below it**, so the bar does not reach it, which is the most likely reason three independent
+carriers chose 50% [S1] [S6] [S7]. Model points 3 and 10 pay less than half and step up to the
+whole value: they are designs from before 2020-11-19.
 
 ### (b) Insurer-discretionary current elements
 
@@ -461,22 +464,25 @@ a second estimate.
 | Loan repayment | **None modelled** | **[std]**. Repayment is free of fee at every carrier that states one [S11] [S13], so a real book repays; the model does not |
 | 부활 rate | **0**; **20%** of the lapses of twelve months earlier on `point_id = 10` | **[std]** |
 | 감액 | **Off**; 50% of `SA` at duration 15 on `point_id = 10` | **[std]** |
-| 자동대출납입 (APL), 감액완납, 연장정기보험 | **Not modelled, because none was found in any retrieved Korean document** | [unverified] [S5] — see below |
+| 자동대출납입 (APL) | **Not modelled.** It needs the policyholder's application, and no Korean take-up data was retrieved | **[std]** [REG-R25 제25조](#krlib-reg-r25) — see below |
+| 감액완납, 연장정기보험 | **Not modelled, because neither was found in any retrieved Korean document** | [unverified] [S5] [REG-R25] |
 | 청약철회, 품질보증해지, 위법계약해지권; 우량체 / 건강등급 discounts, 선납, 중도인출, 추가납입 | Out of scope; the projection starts from cover in force, and each is named in `product-spec.md` | **[std]** [REG-R25] [REG-R51] |
 
-**The single sharpest Korea/Japan difference, and it is a negative finding.** `jplib`'s
-whole life chassis turns on the 自動振替貸付, which advances the premium against the
-surrender value at the end of grace, so lapse there is a **funded** event. **No 자동대출납입
-provision was found in any Korean document retrieved for this library.** The 생명보험
-표준약관 is understood to contain such an article, but the retrieved 별표 15 extract does not
-carry it [REG-R25], and the one full Korean 약관 in the set handles non-payment through a
-월대체보험료 deduction from the account — a 유니버셜 mechanic, not an APL [S5 제24조].
-`WholeLife_KR_S` therefore models lapse as a **behavioural decrement at the end of a 14-day
-납입최고기간**, and the absence is tagged **[unverified]**: the highest-value single item for
-the next research pass, because a 표준약관 article found later would change this chassis
-**in kind**. The consumer consequence runs the opposite way to Japan's — in Korea there is
-no buffer at all, and a 무해지 policyholder who misses fourteen days receives **nothing**,
-which is the finding behind the FSS's 2019 소비자경보 [R4] [REG-R28].
+**The automatic premium loan is where Korea and Japan differ, and the difference is who has to
+act.** `jplib`'s whole life chassis turns on the 自動振替貸付, which advances the premium
+against the surrender value at the end of grace, so lapse there is a **funded** event. The
+Korean 자동대출납입 is a provision of the 생명보험 표준약관 as well, but the policyholder has
+to apply for it before the 납입최고기간 ends; it then runs for at most one year, and stops
+where loan and interest would exceed the 해약환급금 [REG-R25 제25조](#krlib-reg-r25). The one
+full Korean 약관 in the set handles non-payment through a 월대체보험료 deduction from the
+account instead, a 유니버셜 mechanic [S5 제24조]. `WholeLife_KR_S` models lapse as a
+**behavioural decrement at the end of a 14-day 납입최고기간** and leaves the loan out
+**[std]**, because no take-up rate was retrieved. The lapse vector is a rate for all
+terminations, so what is missing is the loan and not the lapse: the premiums an insurer would
+advance, and the balance it would deduct from a later payment. On a 무해지 contract the loan is
+no help during 납입기간, because there is no value to lend against: a policyholder who misses
+fourteen days receives **nothing**, which is the finding behind the FSS's 2019 소비자경보 [R4]
+[REG-R28].
 
 ---
 
@@ -707,14 +713,14 @@ anchor the difference between the two readings of that one month is a factor of 
 
 `check_cv_cliff()` asserts three things: that `CV(d) − B(d) = κ(d) W(d)` at every month-end,
 that the payable value net of any bonus **never exceeds the 표준형 twin's**, and that at
-`d = 12m` they are **equal**. It deliberately does **not** assert the FSC press-release framing 「전(全)
-보험기간 동안 표준형 보험의 환급률(기납입보험료대비) 이내로」 [REG-R28], because the
-denominators differ and the two statements can disagree: on `point_id = 3` the 무해지 form's
-post-완납 환급률 is **1.081135** against the 표준형's 0.843286, which satisfies
-제7-66조제4항제2호 나목 as recorded in the 고시 [REG-R19] and contradicts the press-release
-reading. `product-spec.md` records both statements as they stand and so does this document;
-neither resolves them, because the operative article text and the press-release sentence
-were retrieved from different documents and no third document reconciles them.
+`d = 12m` they are **equal**. It deliberately does **not** assert the limit on the 환급률 that
+제7-66조제4항제2호 sets and that the FSC's announcement puts as 「전(全) 보험기간 동안 표준형
+보험의 환급률(기납입보험료대비) 이내로」 [REG-R19] [REG-R28]. The two tests can disagree,
+because the denominators differ: on `point_id = 3` the 무해지 form's post-완납 환급률 is
+**1.081135** against the 표준형's 0.843286, on the same value. That point is a design from
+before the limit took effect on 2020-11-19. The model runs in-force contracts as well as new
+ones, so a design outside the limit is something it has to project, not an error it should
+raise.
 
 **Everything derived from the surrender value is suppressed with it.** The 보험계약대출
 limit and the 감액 proceeds are computed off `CV(d)`, so during 납입기간 both are `k` times
@@ -979,11 +985,12 @@ absence became a systemic problem.
   requirement on the assumption [REG-R27]. Modelling the first without the second is not a
   simplification, it is an error, and `lapse_spike()` is wired to `bonus_rate()` so it cannot
   be done by accident.
-- **Lapse is behavioural and terminal only by choice.** With no APL in evidence [S5]
-  [REG-R25], a Korean policyholder who misses the 14-day 납입최고기간 loses the contract
-  whatever its cash value. But 부활 within three years is available **even where the
-  해약환급금 was nil** [S5 제26조] [REG-R25 제27조](#krlib-reg-r25), so the exit is not terminal in the
-  contract. `reinstate_rate` is zero in the base run, which **understates** later-duration
+- **Lapse is behavioural and terminal only by choice.** A Korean policyholder who misses the
+  14-day 납입최고기간 without having applied for the 자동대출납입
+  [REG-R25 제25조](#krlib-reg-r25) loses the contract whatever its cash value. But 부활 within
+  three years is available **even where the 해약환급금 was nil** [S5 제26조]
+  [REG-R25 제27조](#krlib-reg-r25), so the exit is not terminal in the contract.
+  `reinstate_rate` is zero in the base run, which **understates** later-duration
   in force and therefore both premium income and claims. The bias is stated rather than
   corrected because no retrieved source gives a Korean reinstatement rate.
 - **보험계약대출 take-up is static, and the loan does not terminate the contract.** Korea
@@ -1546,21 +1553,23 @@ assets [REG-R36] [R7].
 |---|---|---|---|
 | 1 | M40, 1억, 20년납, `k = 0.50` | the anchor | cliff ratio exactly **2.0** at the month-end `d = 240` |
 | 2 | M40, 1억, 20년납, `k = 1.00` | the 표준형 comparison twin | 환급률 crosses 100% at **`d = 347`** against the anchor's 280, on the identical account |
-| 3 | M40, 1억, 20년납, `k = 0.00`, loan in policy year 10 | 무해지 + **the loan that cannot exist** | `cv_pp(239) = 0.0`; `loan_draw(108) = 0.0` |
+| 3 | M40, 1억, 20년납, `k = 0.00`, loan in policy year 10 | 무해지 + **the loan that cannot exist**; a design from before 2020-11-19 | `cv_pp(239) = 0.0`; `loan_draw(108) = 0.0` |
 | 4 | F30, 5,000만, 30년납, `k = 0.50` | female, long pay, the long horizon | `proj_len() = 1032` |
 | 5 | M65, 1,000만, **전기납**, `k = 0.50` | no 납입완료, so **no cliff at all** | `cv_mult(d) = 0.5` for life |
 | 6 | M40, 1억, 20년납, `k = 0.50`, loan in policy year 10 | the loan on a suppressed value | `loan_draw(108) = 8,265,310.25`; the balance passes `SA` at `d = 871` — the seventh month of policy year 73 — so every payment floors at zero from there |
 | 7 | M45, 1억, 20년납, waiver 0.4% p.a. | 납입면제 as a **state** | `pols_waived(240) = 0.044660` |
 | 8 | M40, 1억, **7년납**, bonus 13.8% | 단기납 유지보너스 + the mandatory spike | `lapse_rate_mth(83) = 0.300083` in **one month** and nowhere else; 환급률 0.972448 at 완납 |
 | 9 | F45, 1억, 20년납, **금리연동형** 2.75% | the declared-rate account | `pol_val_pp(240)` runs **9.12%** above its prospective form |
-| 10 | M50, **10억**, 10년납, `k = 0.30`, 감액 in policy year 15, 부활 20%, `flat` lapse, `mort_be_factor` 0.90 | 감액 + 부활 + the level basis + the SA ceiling | `claims_reduction(179) = 165,583,123.99`; `net_cf(179) = −166,799,687.05` |
+| 10 | M50, **10억**, 10년납, `k = 0.30`, 감액 in policy year 15, 부활 20%, `flat` lapse, `mort_be_factor` 0.90 | 감액 + 부활 + the level basis + the SA ceiling; a design from before 2020-11-19 | `claims_reduction(179) = 165,583,123.99`; `net_cf(179) = −166,799,687.05` |
 
 Point 3 is the one to read next after the anchor. On a **무해지** contract the payable
 value is zero throughout 납입기간, so the policy loan the point elects **draws exactly
 nothing** — `loan_util = 1.0`, `loan_draw(108) = 0.0` — which is the FSS's 2019 consumer
 alert reproduced as arithmetic [R4] [REG-R28]. At `d = 240` the value steps from zero to the
-full ₩52,023,973.59 and the 환급률 to **1.081135**, above the 표준형 twin's 0.843286:
-제7-66조제4항제2호 나목 is the article that permits it [REG-R19].
+full ₩52,023,973.59 and the 환급률 to **1.081135**, above the 표준형 twin's 0.843286. That is
+what 제7-66조제4항제2호 has ruled out for products on sale from **2020-11-19** [REG-R19], so
+the point is a contract from an older book. Point 10 is another: at `k = 0.30` it also steps up
+to the whole value, and its 환급률 passes 1 in policy year 14.
 
 ---
 
@@ -1684,10 +1693,13 @@ In rough order of leverage on this product:
    either. **부활 is likewise not modelled**, so later-duration in force is understated —
    Korean lapse is genuinely non-terminal, including on a 무해지 contract where there was no
    value to draw [S5 제26조] [REG-R25 제27조](#krlib-reg-r25).
-9. **The absence of an APL is [unverified].** If a 자동대출납입 article is found in the
-   생명보험 표준약관 in a later research pass, the lapse mechanics of this chassis change
-   **in kind**: lapse becomes a funded event with a continuation test, as in `jplib`, and
-   every suppressed-form conclusion about who reaches 납입완료 has to be re-derived.
+9. **The 자동대출납입 is left out.** It is a provision of the 생명보험 표준약관
+   [REG-R25 제25조](#krlib-reg-r25) that the policyholder has to apply for, and no take-up rate
+   was retrieved. `lapse_rate(t)` is a rate for all terminations, so what is missing is the
+   loan itself: the premiums the insurer would advance for up to a year, and the balance it
+   would deduct from a later payment. Adding it needs a take-up rate and the article's two
+   stopping rules, the one-year term and the 해약환급금 limit. On a 무해지 contract it changes
+   nothing during 납입기간, because there is no value to lend against.
 
 ### Known modeling pitfalls
 
@@ -1772,18 +1784,18 @@ and each is either asserted by a `check_*()` cells or by a test in
   paying cohort and everything else by the whole in-force count; the two are equal in the
   base run, so an implementation that weights premium by `pols_if(t)` reproduces this worked
   example exactly and fails only once the waiver module is switched on.
-- **Lapse is behavioural in Korea, not funded.** There is **no 자동대출납입** in any
-  retrieved Korean document [S5] [REG-R25], so no continuation test precedes the decrement
-  and a policyholder who misses fourteen days loses the contract whatever its cash value.
-  Importing `jplib`'s APL machinery models a mechanic Korea has not been shown to have — and
-  the reverse import is just as wrong: `jplib`'s lapse rate applied without the APL test
-  models a decrement **that** contract does not have.
+- **Lapse is behavioural in Korea, not funded.** The 자동대출납입 comes only on the
+  policyholder's application [REG-R25 제25조](#krlib-reg-r25), so no continuation test precedes
+  the decrement, and a policyholder who misses fourteen days without applying loses the
+  contract whatever its cash value. Importing `jplib`'s APL machinery gives every policyholder
+  a loan that in Korea has to be asked for — and the reverse import is just as wrong: `jplib`'s
+  lapse rate applied without the APL test models a decrement **that** contract does not have.
 - **감액완납 and 연장정기보험 are not Korean features on this evidence.** Neither appears in
-  the 60-article 약관 or in any 상품요약서 in the set [S5], and both are **[unverified]**
-  rather than established. A reader arriving from `jplib` — where 払済保険 and 延長定期保険
-  are both in the 約款 — will reach for them. What Korea offers in that slot is **감액**, a
-  partial surrender paying `k W(d)` during 납입기간 and nothing at all on a 무해지 contract
-  [S5 제20조].
+  the 60-page 약관 or in any 상품요약서 in the set [S5], nor in the 표준약관 [REG-R25], and
+  both are **[unverified]** as features of the market. A reader arriving from `jplib` — where
+  払済保険 and 延長定期保険 are both in the 約款 — will reach for them. What Korea offers in
+  that slot is **감액**, a partial surrender paying `k W(d)` during 납입기간 and nothing at all
+  on a 무해지 contract [S5 제20조].
 - **A refused claim is not a zero payment.** 상법 제736조 obliges the insurer to pay 「보험
   수익자를 위하여 적립한 금액」, in practice the 계약자적립액 [REG-R50] [REG-R25 제22조](#krlib-reg-r25).
   Modelling an exclusion as forfeiture overstates the insurer's position by the account, not
@@ -1794,12 +1806,12 @@ and each is either asserted by a `check_*()` cells or by a test in
   decrement at `SA` — the Japanese habit — invents a benefit and double-counts a decrement.
 - **The 환급률 test and the value test are not the same test.** `check_cv_cliff()` asserts
   that the payable **value** never exceeds the 표준형 twin's, which `k ≤ 1` guarantees. It
-  does **not** assert the press-release framing 「전(全) 보험기간 동안 표준형 보험의 환급률
-  이내로」 [REG-R28], because the denominators differ: on `point_id = 3` the 무해지 form's
-  post-완납 환급률 is **1.081135** against the 표준형's **0.843286**, which satisfies
-  제7-66조제4항제2호 나목 as recorded in the 고시 [REG-R19] and contradicts the press-release
-  reading. Both statements are recorded as they stand and **neither is resolved here**; a
-  model that asserts the press-release form will fail on a legal design.
+  does **not** assert the limit on the 환급률 [REG-R19] [REG-R28], because the denominators
+  differ: on `point_id = 3` the 무해지 form's post-완납 환급률 is **1.081135** against the
+  표준형's **0.843286**, on the same value. **Passing the value test does not make a form
+  lawful for new business.** That point passes it, and is a design that 제7-66조제4항제2호 has
+  ruled out since 2020-11-19. A model that asserted the limit, on the other hand, would stop on
+  the older contracts an in-force book still holds.
 - **Dividing an annual probability by twelve is not the monthly rate.** Every decrement on
   this chassis is tabulated as an **annual probability** and converted by
   `1 − (1 − q)^(1/12)`, so that twelve months compound back to exactly the year's figure.

@@ -29,8 +29,8 @@ here and inherited by ``CI_KR_S`` and ``Pension_KR_S``:
   are **deemed paid** for benefit and surrender-value purposes.
 
 Three structural facts separate this model from its Japanese sister. There is **no
-automatic premium loan**: no 자동대출납입 provision was found in any Korean document read
-for this library, so lapse here is a behavioural decrement acting at the end of a 14-day
+automatic premium loan**: the Korean 자동대출납입 has to be applied for, and the model
+leaves it out, so lapse here is a behavioural decrement acting at the end of a 14-day
 납입최고기간 rather than a funded event. There is **no severe-disability acceleration**;
 the slot Japanese whole life fills with a 高度障害保険金 is filled in Korea by the premium
 waiver, which continues the contract instead of extinguishing it. And there is **no
