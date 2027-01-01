@@ -1,5 +1,15 @@
 # Children's Insurance (어린이보험), with 태아가입
 
+This [short video](https://videos.lifelib.io/krlib/child.mp4)
+explains the product and how `Child_KR_S` models it.
+
+```{raw} html
+<p><video controls playsinline preload="metadata" width="1920" height="1080"
+  style="width: 100%; height: auto" aria-label="Children's Insurance (어린이보험), with 태아가입"
+  poster="https://videos.lifelib.io/krlib/child.png"
+  src="https://videos.lifelib.io/krlib/child.mp4"></video></p>
+```
+
 [Product Specification](product-spec.md) defines the representative product and
 [Technical Notes](technical-notes.md) derive its liability cash flow model.
 [Implementation Notes](model.md) explain how `Child_KR_S` implements those notes and what was
